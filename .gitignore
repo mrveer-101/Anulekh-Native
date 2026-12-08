@@ -45,3 +45,7 @@ example
 *.aab
 *.apk
 serve_spa.py
+*.ipa
+*.p8
+*CREDENTIALS*.md
+CREDENTIALS_SECRET.md

@@ -8,7 +8,6 @@
  *   - Unified EMAIL OR PHONE and PASSWORD fields.
  *   - "Forgot Password?" flow.
  *   - "Sign In →" pill CTA with automatic role-based dashboard redirection.
- *   - Social logins (Google & Apple) in elegant squircle containers.
  */
 import React, { useEffect, useState } from 'react';
 import {
@@ -28,7 +27,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { supabase, friendlyAuthError } from '@/core/supabase';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { announceForAccessibility } from '@/core/a11y';
 import Animated, {
@@ -42,7 +41,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { DotCluster, GoogleGLogo, WavingHandIcon } from '@/components/auth/AuthDecorations';
+import { DotCluster, WavingHandIcon } from '@/components/auth/AuthDecorations';
 
 const WEB_NO_OUTLINE = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as object;
 
@@ -72,11 +71,6 @@ export default function LoginScreen() {
   const [forgotError, setForgotError] = useState('');
   const [showForgotNewPass, setShowForgotNewPass] = useState(false);
   const [showForgotConfirmPass, setShowForgotConfirmPass] = useState(false);
-
-  // Google sign in modal state
-  const [googleModalVisible, setGoogleModalVisible] = useState(false);
-  const [googleRole, setGoogleRole] = useState<'student' | 'scribe'>('student');
-  const [googleError, setGoogleError] = useState('');
 
   // ── Animations ──
   const reduceMotion = useReducedMotion();
@@ -181,45 +175,6 @@ export default function LoginScreen() {
       setForgotError(friendlyAuthError(err, 'Failed to reset password.'));
     } finally {
       setForgotLoading(false);
-    }
-  };
-
-  // Google Sign-in flow (email-based only, no phone required)
-  const handleGoogleSignIn = async (roleVal: 'student' | 'scribe') => {
-    setLoading(true);
-    setErrorMessage('');
-    try {
-      const apiHost = process.env.EXPO_PUBLIC_API_URL || 'https://anulekh-axum.onrender.com';
-      const res = await fetch(`${apiHost}/api/auth/google-login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id_token: 'mock-google-token',
-          role: roleVal,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.message || data.error || 'Google login failed');
-
-      if (data.user) {
-        // Ensure profile role matches the chosen account type
-        try {
-          await supabase
-            .from('profiles')
-            .update({ role: roleVal })
-            .eq('id', data.user.id);
-        } catch {
-          // non-critical
-        }
-
-        data.user.role = roleVal;
-        await AsyncStorage.setItem('local_db_session', JSON.stringify({ user: data.user }));
-        router.replace(roleVal === 'scribe' ? '/console/scribe' : '/console/student');
-      }
-    } catch (err: any) {
-      setErrorMessage(friendlyAuthError(err, 'Failed Google authentication.'));
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -561,44 +516,6 @@ export default function LoginScreen() {
               <Text style={styles.registerLink}>Register here</Text>
             </TouchableOpacity>
           </Animated.View>
-
-          {/* Divider: or continue with */}
-          <Animated.View entering={enter(FadeInUp.duration(400).delay(260))} style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or continue with</Text>
-            <View style={styles.dividerLine} />
-          </Animated.View>
-
-          {/* Social Sign-in Buttons */}
-          <Animated.View entering={enter(FadeInUp.duration(400).delay(300))} style={styles.socialRow}>
-            {/* Google */}
-            <TouchableOpacity
-              onPress={() => {
-                setGoogleError('');
-                setGoogleRole('student');
-                setGoogleModalVisible(true);
-              }}
-              activeOpacity={0.75}
-              style={styles.socialButton}
-              accessibilityRole="button"
-              accessibilityLabel="Sign in with Google"
-            >
-              <GoogleGLogo size={24} />
-            </TouchableOpacity>
-
-            {/* Apple */}
-            <TouchableOpacity
-              onPress={() => {
-                Alert.alert('Apple Sign In', 'Apple Sign In is coming soon in the next release!');
-              }}
-              activeOpacity={0.75}
-              style={styles.socialButton}
-              accessibilityRole="button"
-              accessibilityLabel="Sign in with Apple"
-            >
-              <Ionicons name="logo-apple" size={26} color="#000000" />
-            </TouchableOpacity>
-          </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -717,213 +634,6 @@ export default function LoginScreen() {
                 </TouchableOpacity>
               </View>
             )}
-          </View>
-        </View>
-      </Modal>
-
-      {/* ── GOOGLE SIGN-IN MODAL (Role selection only, email-based, no phone required) ── */}
-      <Modal visible={googleModalVisible} animationType="fade" transparent onRequestClose={() => setGoogleModalVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            {/* Header */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <GoogleGLogo size={22} />
-                <Text style={{ fontFamily: 'Roboto', fontSize: 18, fontWeight: '800', color: '#0F172A' }}>Google Sign-In</Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setGoogleModalVisible(false)}
-                style={[{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' }, WEB_NO_OUTLINE]}
-                activeOpacity={0.7}
-              >
-                <Feather name="x" size={18} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            {googleError ? (
-              <View style={{ backgroundColor: '#FEE2E2', padding: 10, borderRadius: 10, marginBottom: 12 }}>
-                <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600' }}>{googleError}</Text>
-              </View>
-            ) : null}
-
-            <Text style={{ fontSize: 13, color: '#475569', lineHeight: 18, marginBottom: 14 }}>
-              Choose what type of account you want to create with your Google email:
-            </Text>
-
-            {/* Option 1: Student Account Card */}
-            <TouchableOpacity
-              onPress={() => setGoogleRole('student')}
-              activeOpacity={0.8}
-              style={[
-                {
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  padding: 12,
-                  borderRadius: 14,
-                  borderWidth: 1.5,
-                  borderColor: googleRole === 'student' ? '#2563EB' : '#E2E8F0',
-                  backgroundColor: googleRole === 'student' ? '#EFF6FF' : '#F8FAFC',
-                  marginBottom: 10,
-                },
-                WEB_NO_OUTLINE,
-              ]}
-            >
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 10,
-                  backgroundColor: googleRole === 'student' ? '#2563EB' : '#E2E8F0',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginRight: 10,
-                }}
-              >
-                <Ionicons
-                  name="school"
-                  size={20}
-                  color={googleRole === 'student' ? '#FFFFFF' : '#64748B'}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    fontFamily: 'Roboto',
-                    fontSize: 14,
-                    fontWeight: '800',
-                    color: googleRole === 'student' ? '#1D4ED8' : '#0F172A',
-                    marginBottom: 2,
-                  }}
-                >
-                  Student Account
-                </Text>
-                <Text style={{ fontSize: 11.5, color: '#64748B' }}>
-                  I need a verified scribe for my exams
-                </Text>
-              </View>
-              <View
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: 10,
-                  borderWidth: 2,
-                  borderColor: googleRole === 'student' ? '#2563EB' : '#CBD5E1',
-                  backgroundColor: googleRole === 'student' ? '#2563EB' : 'transparent',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {googleRole === 'student' && (
-                  <Feather name="check" size={12} color="#FFFFFF" />
-                )}
-              </View>
-            </TouchableOpacity>
-
-            {/* Option 2: Scribe Account Card */}
-            <TouchableOpacity
-              onPress={() => setGoogleRole('scribe')}
-              activeOpacity={0.8}
-              style={[
-                {
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  padding: 12,
-                  borderRadius: 14,
-                  borderWidth: 1.5,
-                  borderColor: googleRole === 'scribe' ? '#16A34A' : '#E2E8F0',
-                  backgroundColor: googleRole === 'scribe' ? '#DCFCE7' : '#F8FAFC',
-                  marginBottom: 14,
-                },
-                WEB_NO_OUTLINE,
-              ]}
-            >
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 10,
-                  backgroundColor: googleRole === 'scribe' ? '#16A34A' : '#E2E8F0',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginRight: 10,
-                }}
-              >
-                <Ionicons
-                  name="pencil"
-                  size={18}
-                  color={googleRole === 'scribe' ? '#FFFFFF' : '#64748B'}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    fontFamily: 'Roboto',
-                    fontSize: 14,
-                    fontWeight: '800',
-                    color: googleRole === 'scribe' ? '#15803D' : '#0F172A',
-                    marginBottom: 2,
-                  }}
-                >
-                  Scribe Account
-                </Text>
-                <Text style={{ fontSize: 11.5, color: '#64748B' }}>
-                  Volunteer to write exams for students
-                </Text>
-              </View>
-              <View
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: 10,
-                  borderWidth: 2,
-                  borderColor: googleRole === 'scribe' ? '#16A34A' : '#CBD5E1',
-                  backgroundColor: googleRole === 'scribe' ? '#16A34A' : 'transparent',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {googleRole === 'scribe' && (
-                  <Feather name="check" size={12} color="#FFFFFF" />
-                )}
-              </View>
-            </TouchableOpacity>
-
-            {/* Google Email notice */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                marginBottom: 14,
-              }}
-            >
-              <Feather name="shield" size={13} color="#94A3B8" />
-              <Text style={{ fontSize: 11.5, color: '#64748B' }}>
-                Created via Google Email • No phone required
-              </Text>
-            </View>
-
-            {/* Action CTA Button */}
-            <TouchableOpacity
-              onPress={() => {
-                setGoogleModalVisible(false);
-                handleGoogleSignIn(googleRole);
-              }}
-              activeOpacity={0.85}
-              style={[
-                styles.signInButton,
-                {
-                  height: 46,
-                  backgroundColor: googleRole === 'student' ? '#2563EB' : '#16A34A',
-                  shadowColor: googleRole === 'student' ? '#2563EB' : '#16A34A',
-                },
-              ]}
-            >
-              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
-                Continue as {googleRole === 'student' ? 'Student' : 'Scribe'} →
-              </Text>
-            </TouchableOpacity>
           </View>
         </View>
       </Modal>

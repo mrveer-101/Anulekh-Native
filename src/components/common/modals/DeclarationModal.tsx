@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, Text, Modal, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, Modal, ScrollView, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useLanguage } from '@/core/translation';
+import { shareDeclaration } from '@/core/declaration';
 
 interface DeclarationModalProps {
   visible: boolean;
@@ -318,7 +319,16 @@ export function DeclarationModal({
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => Alert.alert(t('download'), t('download_declaration'))}
+              onPress={() => shareDeclaration({
+                studentName: finalStudentName,
+                scribeName: finalScribeName,
+                subject: exam?.subject,
+                examDate: exam?.exam_date,
+                venue: exam?.exam_venue,
+                agreementText: t('declaration_agreement_text'),
+                fallbackTitle: t('download'),
+                fallbackMessage: t('download_declaration'),
+              })}
               style={{
                 flex: 1,
                 backgroundColor: accentColor,

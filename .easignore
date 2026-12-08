@@ -6,3 +6,6 @@ dist
 web-build
 builds
 android
+*.ipa
+*.apk
+*.aab

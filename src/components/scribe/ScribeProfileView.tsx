@@ -27,7 +27,7 @@ import { supabase } from '@/core/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLanguage, LanguageType } from '@/core/translation';
 import * as ImagePicker from 'expo-image-picker';
-import { fileLabel } from '@/services/storageService';
+import { fileLabel, openVerificationDocument } from '@/services/storageService';
 
 /** Exam languages a scribe can offer; saved as an array in `profiles.languages`. */
 const EXAM_LANGUAGES = ['English', 'Hindi', 'Gujarati'];
@@ -152,9 +152,9 @@ export default function ScribeProfileView() {
         setLocation(profile.location || 'Ahmedabad, Gujarat');
         setOccupation(profile.occupation || 'Working Professional');
         setEducationLevel(profile.education_level || 'Undergraduate - Completed');
-        setAadharNumber(profile.aadhar_number || '8102917340');
-        setCertificationProof(profile.certification_proof || 'educational_certificate.pdf');
-        setAadharImageProof(profile.aadhar_image_proof || 'government_id_proof.jpg');
+        setAadharNumber(profile.aadhar_number || '');
+        setCertificationProof(profile.certification_proof || '');
+        setAadharImageProof(profile.aadhar_image_proof || '');
       }
     } catch (err: any) {
       console.error('Error fetching profile:', err.message);
@@ -478,10 +478,10 @@ export default function ScribeProfileView() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
                     <Feather name="file-text" size={16} color="#16a34a" style={{ marginRight: 8 }} />
                     <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }} numberOfLines={1}>
-                      {fileLabel(aadharImageProof || 'government_id_proof.jpg')}
+                      {fileLabel(aadharImageProof, 'Not uploaded')}
                     </Text>
                   </View>
-                  <TouchableOpacity onPress={() => Alert.alert('Preview', 'Simulated document viewer opening.')} style={{ backgroundColor: '#16a34a', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 }}>
+                  <TouchableOpacity onPress={() => openVerificationDocument(aadharImageProof, 'Government ID Proof')} style={{ backgroundColor: '#16a34a', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 }}>
                     <Text style={{ fontSize: 11, fontWeight: '700', color: '#ffffff' }}>{t('view')}</Text>
                   </TouchableOpacity>
                 </View>
@@ -491,10 +491,10 @@ export default function ScribeProfileView() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
                     <Feather name="file-text" size={16} color="#16a34a" style={{ marginRight: 8 }} />
                     <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }} numberOfLines={1}>
-                      {fileLabel(certificationProof || 'educational_certificate.pdf')}
+                      {fileLabel(certificationProof, 'Not uploaded')}
                     </Text>
                   </View>
-                  <TouchableOpacity onPress={() => Alert.alert('Preview', 'Simulated document viewer opening.')} style={{ backgroundColor: '#16a34a', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 }}>
+                  <TouchableOpacity onPress={() => openVerificationDocument(certificationProof, 'Educational Certificate')} style={{ backgroundColor: '#16a34a', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 }}>
                     <Text style={{ fontSize: 11, fontWeight: '700', color: '#ffffff' }}>{t('view')}</Text>
                   </TouchableOpacity>
                 </View>

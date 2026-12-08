@@ -26,6 +26,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { supabase } from '@/core/supabase';
 import PolicyModal from '@/components/modals/PolicyModal';
+import { fileLabel, openVerificationDocument } from '@/services/storageService';
 import { useLanguage } from '@/core/translation';
 import { openGoogleMaps } from '@/core/maps';
 
@@ -482,12 +483,26 @@ export default function ScribeApplyDetailsPage() {
                     <Feather name="image" size={18} color="#059669" />
                   </View>
                   <View className="flex-1">
-                    <Text className="text-xs font-bold text-slate-800" numberOfLines={1}>{exam.admit_card_proof}</Text>
-                    <Text className="text-[9px] text-slate-400 mt-0.5">JPEG Image • 1.2 MB</Text>
+                    <Text className="text-xs font-bold text-slate-800" numberOfLines={1}>{fileLabel(exam.admit_card_proof, 'Admit Card')}</Text>
+                    <Text className="text-[9px] text-slate-400 mt-0.5">Student Admit Card / Proof</Text>
                   </View>
                 </View>
-                {/* Note: the type/size caption above is placeholder text and this eye button has no onPress yet */}
-                <TouchableOpacity className="p-2 bg-emerald-100/40 rounded-lg">
+                <TouchableOpacity
+                  onPress={() => {
+                    if (/^https?:\/\//i.test(exam.admit_card_proof)) {
+                      setSelectedAttachment({
+                        uri: exam.admit_card_proof,
+                        name: fileLabel(exam.admit_card_proof, 'Admit Card'),
+                        mimeType: exam.admit_card_proof.toLowerCase().includes('.pdf') ? 'application/pdf' : 'image/jpeg',
+                      });
+                    } else {
+                      openVerificationDocument(exam.admit_card_proof, 'Admit Card');
+                    }
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Preview Admit Card"
+                  className="p-2 bg-emerald-100/40 rounded-lg"
+                >
                   <Feather name="eye" size={14} color="#059669" />
                 </TouchableOpacity>
               </View>

@@ -38,6 +38,7 @@ import { CallSheetModal } from '@/components/common/modals/CallSheetModal';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { storageService, UploadKind } from '@/services/storageService';
+import { shareDeclaration } from '@/core/declaration';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import { ChatDoodlePattern } from '@/components/ui/ChatDoodlePattern';
 import { sendActionNotification, setActiveChatRequestId } from '@/core/notificationWatcher';
@@ -787,9 +788,6 @@ export default function ChatRoomScreen() {
               if (msg.message.startsWith('[file/image;')) {
                 const parts = msg.message.split(';base64]');
                 imageName = parts[0].replace('[file/image;name=', '');
-                if (!imageUrl) {
-                  imageUrl = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=500&auto=format&fit=crop&q=60';
-                }
               }
 
               const isPdf = msg.message_type === 'pdf' || msg.message.startsWith('[file/pdf;');
@@ -832,10 +830,16 @@ export default function ChatRoomScreen() {
                         />
                       ) : isImage ? (
                         <View style={{ width: 200, gap: 6 }}>
-                          <Image 
-                            source={{ uri: imageUrl }} 
-                            style={{ width: '100%', height: 130, borderRadius: 12, backgroundColor: '#f8fafc' }} 
-                          />
+                          {imageUrl ? (
+                            <Image 
+                              source={{ uri: imageUrl }} 
+                              style={{ width: '100%', height: 130, borderRadius: 12, backgroundColor: '#f8fafc' }} 
+                            />
+                          ) : (
+                            <View style={{ width: '100%', height: 90, borderRadius: 12, backgroundColor: isMine ? 'rgba(255,255,255,0.12)' : '#f8fafc', alignItems: 'center', justifyContent: 'center' }}>
+                              <Feather name="image" size={24} color={isMine ? '#fff' : '#94a3b8'} />
+                            </View>
+                          )}
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 2 }}>
                             <Feather name="image" size={12} color={isMine ? 'rgba(255,255,255,0.8)' : '#64748b'} />
                             <Text style={{ fontFamily: 'Roboto', fontSize: 11, fontWeight: '700', color: isMine ? '#fff' : '#1e293b' }} numberOfLines={1}>
@@ -1417,7 +1421,16 @@ export default function ChatRoomScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                onPress={() => Alert.alert(t('download'), t('download_declaration'))}
+                onPress={() => shareDeclaration({
+                  studentName: isStudent ? profile?.full_name : otherProfileData?.full_name,
+                  scribeName: isStudent ? otherProfileData?.full_name : profile?.full_name,
+                  subject: exam?.subject,
+                  examDate: exam?.exam_date,
+                  venue: exam?.exam_venue,
+                  agreementText: t('declaration_agreement_text'),
+                  fallbackTitle: t('download'),
+                  fallbackMessage: t('download_declaration'),
+                })}
                 activeOpacity={0.8}
                 style={{
                   flex: 1.3,

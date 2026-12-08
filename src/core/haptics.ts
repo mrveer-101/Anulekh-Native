@@ -6,6 +6,7 @@
  * The setting lives on the device (AsyncStorage) and defaults to on; the Account tab
  * (SharedSettingsView) shows the switch. Calls never throw — unsupported devices are ignored.
  */
+// @ts-ignore
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 

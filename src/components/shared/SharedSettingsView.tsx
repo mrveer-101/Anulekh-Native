@@ -25,7 +25,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLanguage, LanguageType } from '@/core/translation';
 import * as ImagePicker from 'expo-image-picker';
 import { triggerTestNotification } from '@/core/notifications';
-import { fileLabel, storageService } from '@/services/storageService';
+import { fileLabel, openVerificationDocument, storageService } from '@/services/storageService';
 import { haptic, HapticKind, loadHapticsEnabled, setHapticsEnabled } from '@/core/haptics';
 import { announceForAccessibility } from '@/core/a11y';
 import { gradient, portalCardStyle, PortalTheme, SCRIBE_THEME, STUDENT_THEME } from '@/core/portalTheme';
@@ -308,9 +308,9 @@ export default function SharedSettingsView() {
         setLocation(profile.location || 'Ahmedabad, Gujarat');
         setOccupation(profile.occupation || 'Working Professional');
         setEducationLevel(profile.education_level || 'Undergraduate - Completed');
-        setAadharNumber(profile.aadhar_number || '8102917340');
-        setCertificationProof(profile.certification_proof || 'educational_certificate.pdf');
-        setAadharImageProof(profile.aadhar_image_proof || 'government_id_proof.jpg');
+        setAadharNumber(profile.aadhar_number || '');
+        setCertificationProof(profile.certification_proof || '');
+        setAadharImageProof(profile.aadhar_image_proof || '');
 
         // Scribe specific fields
         setFirstTime(profile.first_time === 'yes');
@@ -1002,26 +1002,32 @@ export default function SharedSettingsView() {
                 <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 }}>
                   {t('verification_documents')}
                 </Text>
-                {[fileLabel(aadharImageProof || 'government_id_proof.jpg'), fileLabel(certificationProof || 'educational_certificate.pdf')].map((fileName, i) => (
-                  <View key={i} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.soft, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: theme.softBorder }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
-                      <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
-                        <Feather name="file-text" size={15} color={theme.accentText} />
+                {[
+                  { label: 'Government ID Proof', value: aadharImageProof },
+                  { label: 'Educational Certificate', value: certificationProof },
+                ].map((doc, i) => {
+                  const fileName = fileLabel(doc.value, 'Not uploaded');
+                  return (
+                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.soft, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: theme.softBorder }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
+                        <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+                          <Feather name="file-text" size={15} color={theme.accentText} />
+                        </View>
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#334155', flexShrink: 1 }} numberOfLines={1}>
+                          {fileName}
+                        </Text>
                       </View>
-                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#334155', flexShrink: 1 }} numberOfLines={1}>
-                        {fileName}
-                      </Text>
+                      <TouchableOpacity
+                        onPress={() => openVerificationDocument(doc.value, doc.label)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`View ${doc.label}`}
+                        style={{ backgroundColor: theme.solid, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 10 }}
+                      >
+                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#ffffff' }}>{t('view')}</Text>
+                      </TouchableOpacity>
                     </View>
-                    <TouchableOpacity
-                      onPress={() => Alert.alert('Preview', 'Simulated document viewer opening.')}
-                      accessibilityRole="button"
-                      accessibilityLabel={`View ${fileName}`}
-                      style={{ backgroundColor: theme.solid, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 10 }}
-                    >
-                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#ffffff' }}>{t('view')}</Text>
-                    </TouchableOpacity>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
 
               {/* Scribe Specific Configuration */}

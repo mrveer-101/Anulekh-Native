@@ -508,9 +508,26 @@ export default function StudentProfilePCView({
               <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>Account Security</Text>
             </View>
 
-            {/* Reset Password: currently only shows a message; no reset request is sent to the backend */}
+            {/* Reset Password: requests a password reset OTP from the backend */}
             <Pressable
-              onPress={() => Alert.alert('Password Reset', `Password reset instructions sent to ${email}`)}
+              onPress={async () => {
+                if (!email || email.endsWith('@anulekh.app')) {
+                  Alert.alert('Email Required', 'Please use the Forgot Password link on the sign-in screen with a registered email address.');
+                  return;
+                }
+                try {
+                  const apiHost = process.env.EXPO_PUBLIC_API_URL || 'https://anulekh-axum.onrender.com';
+                  const res = await fetch(`${apiHost}/api/auth/forgot-password`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email }),
+                  });
+                  if (!res.ok) throw new Error('Unable to send password reset code right now.');
+                  Alert.alert('Password Reset', `A 6-digit password reset code has been sent to ${email}.`);
+                } catch (err: any) {
+                  Alert.alert('Error', err?.message || 'Failed to send password reset instructions.');
+                }
+              }}
               style={({ hovered }: any) => ({
                 flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
                 backgroundColor: hovered ? '#f1f5f9' : 'rgba(248,250,252,0.85)',

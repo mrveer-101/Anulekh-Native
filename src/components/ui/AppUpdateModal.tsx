@@ -188,9 +188,9 @@ export const AppUpdateModal: React.FC = () => {
               {/* Description */}
               <Text style={styles.subtitle}>
                 {isForce
-                  ? 'A critical update is required to continue using Anulekh safely. Please update to the latest version from the Play Store.'
+                  ? `A critical update is required to continue using Anulekh safely. Please update to the latest version from the ${Platform.OS === 'ios' ? 'App Store' : 'Play Store'}.`
                   : info.message ||
-                    'A new version of Anulekh is available on the Play Store with new features and fixes.'}
+                    `A new version of Anulekh is available on the ${Platform.OS === 'ios' ? 'App Store' : 'Play Store'} with new features and fixes.`}
               </Text>
 
               {/* Feature List */}
