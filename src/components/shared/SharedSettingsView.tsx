@@ -146,6 +146,12 @@ export default function SharedSettingsView() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [showEmailOtpBox, setShowEmailOtpBox] = useState(false);
+  const [emailOtpInput, setEmailOtpInput] = useState('');
+  const [sendingEmailOtp, setSendingEmailOtp] = useState(false);
+  const [verifyingEmailOtp, setVerifyingEmailOtp] = useState(false);
+  const [emailOtpError, setEmailOtpError] = useState('');
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
 
   // Expanded Detail fields
@@ -274,6 +280,7 @@ export default function SharedSettingsView() {
         rawEmail.toLowerCase().startsWith('phone_') ||
         rawEmail.toLowerCase().startsWith('user_');
       setEmail(isSynthetic ? '' : rawEmail);
+      setEmailVerified(Boolean(session.user.email_verified) && !isSynthetic && rawEmail.length > 0);
 
       // Check any active 7-day deletion hold for this account
       checkDeletionHold(session.user.id);
@@ -411,14 +418,29 @@ export default function SharedSettingsView() {
 
       if (error) throw error;
 
-      // Keep local session email in sync if updated
-      if (email.trim() && user?.email !== email.trim()) {
+      // Update optional email on users table if it changed
+      const cleanEmail = email.trim().toLowerCase();
+      const prevEmail = (user?.email || '').trim().toLowerCase();
+      if (cleanEmail !== prevEmail) {
+        const emailRes = await fetch(`${API_URL}/api/auth/update-email`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: user.id, email: cleanEmail }),
+        });
+        if (!emailRes.ok) {
+          const errText = await emailRes.text();
+          throw new Error(errText || 'Failed to update email address.');
+        }
+        setEmail(cleanEmail);
+        setEmailVerified(false);
+        setShowEmailOtpBox(false);
         try {
           const val = await AsyncStorage.getItem('local_db_session');
           if (val) {
             const parsed = JSON.parse(val);
             if (parsed?.user) {
-              parsed.user.email = email.trim();
+              parsed.user.email = cleanEmail;
+              parsed.user.email_verified = false;
               await AsyncStorage.setItem('local_db_session', JSON.stringify(parsed));
               setUser(parsed.user);
             }
@@ -608,6 +630,77 @@ export default function SharedSettingsView() {
       Alert.alert(t('success'), t('account_recovered_success'));
     } catch (err) {
       Alert.alert(t('error'), 'Could not recover account. Please try again.');
+    }
+  };
+
+  const handleSendEmailOtp = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      Alert.alert(t('error'), 'Please enter a valid email address first.');
+      return;
+    }
+    setSendingEmailOtp(true);
+    setEmailOtpError('');
+    try {
+      const res = await fetch(`${API_URL}/api/auth/send-email-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user?.id, email: cleanEmail }),
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || 'Failed to send verification code.');
+      }
+      setShowEmailOtpBox(true);
+      setEmailOtpInput('');
+      Alert.alert(t('success'), `Verification code sent to ${cleanEmail}`);
+    } catch (err: any) {
+      Alert.alert(t('error'), err?.message || 'Could not send verification email.');
+    } finally {
+      setSendingEmailOtp(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    const otp = emailOtpInput.trim();
+    if (!otp || otp.length < 4) {
+      setEmailOtpError('Please enter the 6-digit verification code.');
+      return;
+    }
+    setVerifyingEmailOtp(true);
+    setEmailOtpError('');
+    try {
+      const res = await fetch(`${API_URL}/api/auth/verify-email-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user.id, email: cleanEmail, otp }),
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || 'Invalid verification code.');
+      }
+      setEmail(cleanEmail);
+      setEmailVerified(true);
+      setShowEmailOtpBox(false);
+      setEmailOtpInput('');
+      try {
+        const val = await AsyncStorage.getItem('local_db_session');
+        if (val) {
+          const parsed = JSON.parse(val);
+          if (parsed?.user) {
+            parsed.user.email = cleanEmail;
+            parsed.user.email_verified = true;
+            await AsyncStorage.setItem('local_db_session', JSON.stringify(parsed));
+            setUser(parsed.user);
+          }
+        }
+      } catch (_) {}
+      Alert.alert(t('success'), 'Your email address is now verified.');
+    } catch (err: any) {
+      setEmailOtpError(err?.message || 'Verification failed.');
+    } finally {
+      setVerifyingEmailOtp(false);
     }
   };
 
@@ -901,22 +994,86 @@ export default function SharedSettingsView() {
               entering={reduceMotion ? undefined : FadeInDown.duration(260)}
               style={{ gap: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#eef2f7', marginTop: 4 }}
             >
-              {/* Email Address - Primary Read-Only */}
+              {/* Email Address - Editable & Optionally Verifiable */}
               <View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
-                  <FieldLabel theme={theme} icon="mail" label={t('email_address_readonly')} />
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#f1f5f9', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' }}>
-                    <Feather name="lock" size={9} color="#64748b" />
-                    <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#64748b' }}>Primary</Text>
-                  </View>
+                  <FieldLabel theme={theme} icon="mail" label="Email Address (Optional)" />
+                  {emailVerified && email.trim() ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#dcfce7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#bbf7d0' }}>
+                      <Feather name="check-circle" size={9} color="#15803d" />
+                      <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#15803d' }}>Verified</Text>
+                    </View>
+                  ) : email.trim() ? (
+                    <TouchableOpacity
+                      onPress={handleSendEmailOtp}
+                      disabled={sendingEmailOtp}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#eff6ff', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#bfdbfe' }}
+                    >
+                      {sendingEmailOtp ? (
+                        <ActivityIndicator size="small" color="#2563eb" />
+                      ) : (
+                        <>
+                          <Feather name="shield" size={9} color="#2563eb" />
+                          <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#2563eb' }}>Verify Email</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  ) : (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#f1f5f9', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' }}>
+                      <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#64748b' }}>Optional</Text>
+                    </View>
+                  )}
                 </View>
                 <TextInput
                   value={email}
-                  placeholder="Not provided"
+                  onChangeText={(val) => {
+                    setEmail(val);
+                    if (emailVerified) setEmailVerified(false);
+                    if (showEmailOtpBox) setShowEmailOtpBox(false);
+                  }}
+                  placeholder="Add email address (optional)"
                   placeholderTextColor="#94a3b8"
-                  editable={false}
-                  style={[inputStyle(false, false), { backgroundColor: '#f1f5f9', color: email ? '#0f172a' : '#64748b' }]}
+                  editable={isEditing}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={inputStyle(true, isEditing)}
                 />
+                {showEmailOtpBox && (
+                  <View style={{ marginTop: 8, padding: 10, borderRadius: 10, backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0', gap: 8 }}>
+                    <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#334155' }}>
+                      Enter the 6-digit code sent to {email.trim().toLowerCase()}
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                      <TextInput
+                        value={emailOtpInput}
+                        onChangeText={(v) => {
+                          setEmailOtpInput(v);
+                          if (emailOtpError) setEmailOtpError('');
+                        }}
+                        placeholder="6-digit OTP"
+                        placeholderTextColor="#94a3b8"
+                        keyboardType="number-pad"
+                        maxLength={6}
+                        style={[inputStyle(true, true), { flex: 1, paddingVertical: 8 }]}
+                      />
+                      <TouchableOpacity
+                        onPress={handleVerifyEmailOtp}
+                        disabled={verifyingEmailOtp}
+                        style={{ backgroundColor: theme.solid, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 }}
+                      >
+                        {verifyingEmailOtp ? (
+                          <ActivityIndicator size="small" color="#ffffff" />
+                        ) : (
+                          <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 12 }}>Verify</Text>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                    {emailOtpError ? (
+                      <Text style={{ fontSize: 11, color: '#dc2626', fontWeight: '600' }}>{emailOtpError}</Text>
+                    ) : null}
+                  </View>
+                )}
               </View>
 
               {/* Date of Birth */}
