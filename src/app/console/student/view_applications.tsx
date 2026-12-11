@@ -18,8 +18,8 @@
  * backend's `POST /api/query`, not real Supabase. The request table is `exam_requests`, or
  * `assignment_requests` when `type=assignment`.
  *
- * Notes: no current caller passes `type=assignment`; StudentRequestsPCView passes `request_id=` and
- * StudentHomeView / StudentPlanView pass no id, so those entry points do not identify a request.
+ * Notes: no current caller passes `type=assignment`; StudentHomeView / StudentPlanView pass no id,
+ * so those entry points do not identify a request.
  * Styling mixes NativeWind `className` utilities and inline styles (no StyleSheet).
  */
 import React, { useState, useEffect } from 'react';
@@ -433,7 +433,7 @@ export default function ViewApplicationsPage() {
               shadowOpacity: 0.08, shadowRadius: 10, elevation: 4,
             }}>
               <Image 
-                source={require('../../../../assets/images/custom/Pen_Logo.jpg')} 
+                source={require('../../../../assets/images/Anulekh_Logo.png')} 
                 style={{ width: '100%', height: '100%', borderRadius: 11 }}
                 resizeMode="cover"
               />

@@ -82,7 +82,7 @@ export default function HeaderPC({ activeTab = 'home', onNavigateSection }: Head
           overflow: 'hidden',
         }}>
           <Image
-            source={require('../../../assets/images/custom/Pen_Logo.jpg')}
+            source={require('../../../assets/images/Anulekh_Logo.png')}
             style={{ width: '100%', height: '100%', borderRadius: 11 }}
             resizeMode="cover"
           />

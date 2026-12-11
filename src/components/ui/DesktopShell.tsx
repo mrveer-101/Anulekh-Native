@@ -125,7 +125,7 @@ function AuthBrandPanel() {
     >
       <View>
         <View style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: '#ffffff', padding: 4, overflow: 'hidden' }}>
-          <Image source={require('../../../assets/images/custom/Pen_Logo.jpg')} style={{ width: '100%', height: '100%', borderRadius: 14 }} resizeMode="cover" />
+          <Image source={require('../../../assets/images/Anulekh_Logo.png')} style={{ width: '100%', height: '100%', borderRadius: 14 }} resizeMode="cover" />
         </View>
         <Text style={{ fontFamily: 'Roboto', marginTop: 28, fontSize: 32, lineHeight: 38, fontWeight: '900', color: '#ffffff', letterSpacing: -0.6 }}>
           A Scribe for every Voice, dignity for every Exam.
@@ -185,7 +185,7 @@ export function DesktopPageFrame({ width, children }: { width?: DesktopFrameWidt
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, cursor: 'pointer' } as any}
         >
           <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: '#ffffff', overflow: 'hidden', borderWidth: 1, borderColor: '#e2e8f0' }}>
-            <Image source={require('../../../assets/images/custom/Pen_Logo.jpg')} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+            <Image source={require('../../../assets/images/Anulekh_Logo.png')} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
           </View>
           <Text style={{
             fontFamily: Platform.select({

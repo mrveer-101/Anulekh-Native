@@ -63,7 +63,7 @@ export default function FooterPC({ onNavigateSection }: FooterPCProps) {
                 overflow: 'hidden',
               }}>
                 <Image
-                  source={require('../../../assets/images/custom/Pen_Logo.jpg')}
+                  source={require('../../../assets/images/Anulekh_Logo.png')}
                   style={{ width: '100%', height: '100%', borderRadius: 9 }}
                   resizeMode="cover"
                 />

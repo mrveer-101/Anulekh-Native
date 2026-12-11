@@ -1,9 +1,10 @@
 import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-OUTPUT_DIR = r"d:\ANTI-GRAVITY\Anulekh\Native-Mobile\assets\apple_assets"
-ASSETS_DIR = r"d:\ANTI-GRAVITY\Anulekh\Native-Mobile\assets"
-PLAYSTORE_DIR = os.path.join(ASSETS_DIR, "playstore_assets")
+# Paths are relative to this script, so it runs from any checkout location.
+ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
+OUTPUT_DIR = os.path.join(ASSETS_DIR, "App_Store")
+PLAYSTORE_DIR = os.path.join(ASSETS_DIR, "Play_Store")
 IMAGES_DIR = os.path.join(ASSETS_DIR, "images")
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -41,7 +42,7 @@ def create_landing_mockup(inner_w, inner_h):
     draw.ellipse((int(inner_w * 0.88), int(inner_h * 0.022), int(inner_w * 0.92), int(inner_h * 0.038)), fill="#1C1B1F")
     
     # Logo
-    logo_path = os.path.join(IMAGES_DIR, "custom", "Pen_Logo.jpg")
+    logo_path = os.path.join(IMAGES_DIR, "Anulekh_Logo.png")
     if os.path.exists(logo_path):
         logo = Image.open(logo_path).convert("RGBA")
         logo_size = int(inner_w * 0.32)

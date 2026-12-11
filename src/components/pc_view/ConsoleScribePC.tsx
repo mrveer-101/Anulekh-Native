@@ -165,7 +165,7 @@ export default function ConsoleScribePC({
               shadowOpacity: 0.08, shadowRadius: 10, elevation: 4, borderWidth: 1.5, borderColor: '#F8FAFC',
             }}>
               <Image
-                source={require('../../../assets/images/custom/Pen_Logo.jpg')}
+                source={require('../../../assets/images/Anulekh_Logo.png')}
                 style={{ width: '100%', height: '100%', borderRadius: 9 }}
                 resizeMode="cover"
               />

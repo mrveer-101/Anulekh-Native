@@ -3,7 +3,7 @@
  *
  * Saved for future reference and alternative design presentation per user request.
  * Contains:
- * - Brand squircle Pen_Logo box (44x44, borderRadius 14, subtle shadow)
+ * - Brand squircle Anulekh logo box (44x44, borderRadius 14, subtle shadow)
  * - Inset vertical divider line (#CBD5E1)
  * - Wordmark title "Anulekh." with uppercase colored subtitle ("STUDENT PORTAL" / "SCRIBE PORTAL")
  * - Circular notification bell action button with unread badge counter
@@ -118,7 +118,7 @@ export function ClassicHeader({
             }}
           >
             <Image
-              source={require('../../../assets/images/custom/Pen_Logo.jpg')}
+              source={require('../../../assets/images/Anulekh_Logo.png')}
               style={{ width: '100%', height: '100%', borderRadius: 10 }}
               resizeMode="cover"
             />
