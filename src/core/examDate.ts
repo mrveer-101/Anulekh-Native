@@ -1,7 +1,7 @@
 /**
  * examDate — pure date helpers for exam scheduling rules (no network, no state).
  *
- * Used by the student views (StudentHomeView, StudentPlanView, StudentRequestsView, StudentHomePCView),
+ * Used by the student views (StudentHomeView, StudentPlanView, StudentRequestsView),
  * the scribe views (ScribeExploreView, ScribeCommitmentsView) and the chat screen
  * (app/console/common/chat.tsx) to decide things like "is this exam today / already over" and whether a
  * scribe may still withdraw (the 24-hour lock in `canScribeWithdraw`).

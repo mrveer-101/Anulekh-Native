@@ -85,7 +85,7 @@ Details: `Anulekh-Native/docs/plans/APL.md` (§5 = R2 setup) · `Anulekh-Native/
 - [ ] Approval bypass: the Home screens and both verification forms set `approved` themselves — make admin approval the only way.
 - [ ] `/api/query` has no login check — add proper session tokens (next big project).
 - [ ] Passwords are stored in plain text — hash them.
-- [ ] Delete unused code: `pc_view/StudentHomePCView.tsx`, `pc_view/StudentRequestsPCView.tsx`.
+- [x] Delete unused code: `pc_view/StudentHomePCView.tsx`, `pc_view/StudentRequestsPCView.tsx` (removed 2026-12-11).
 - [ ] Small fixes: Plan "today" uses UTC; some hard-coded Gujarati text; Apply page shows "(null)"; gender not saved.
 - [ ] `react-native-svg` is 15.15.5, Expo expects 15.15.4 (`npx expo install --fix`).
 - [ ] Render free plan sleeps (30–60 s first request) — consider a paid instance.
