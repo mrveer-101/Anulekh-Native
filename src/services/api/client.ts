@@ -17,7 +17,8 @@ import { Platform } from 'react-native';
 /**
  * Base URL of the Axum backend.
  *
- * - Web build opened on localhost / 127.0.0.1 → the local dev server on port 3000.
+ * - Web build opened on localhost / 127.0.0.1 → `EXPO_PUBLIC_API_URL` if set (e.g. the hosted
+ *   Render backend), otherwise the local dev server on port 3000.
  * - Everything else (native apps, deployed web) → `EXPO_PUBLIC_API_URL` if set,
  *   otherwise the hosted Render instance.
  *
@@ -28,7 +29,7 @@ export const API_BASE_URL = (
   typeof window !== 'undefined' &&
   (window?.location?.hostname === 'localhost' || window?.location?.hostname === '127.0.0.1')
 )
-  ? 'http://localhost:3000'
+  ? (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000')
   : (process.env.EXPO_PUBLIC_API_URL || 'https://anulekh-axum.onrender.com');
 
 /**

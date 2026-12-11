@@ -44,13 +44,14 @@ import { clearScreenCache } from '@/core/screenCache';
 
 /**
  * Base URL of the Rust/Axum backend.
- * - Web build served from localhost/127.0.0.1 -> a local backend on http://localhost:3000.
+ * - Web build served from localhost/127.0.0.1 -> EXPO_PUBLIC_API_URL if set (e.g. the hosted Render
+ *   backend), otherwise a local backend on http://localhost:3000.
  * - Everywhere else -> EXPO_PUBLIC_API_URL if set at build time, otherwise the hosted Render instance.
  */
 export const API_URL = (() => {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     if (window?.location?.hostname === 'localhost' || window?.location?.hostname === '127.0.0.1') {
-      return 'http://localhost:3000';
+      return process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
     }
     if (window?.location?.origin) {
       return window.location.origin;
