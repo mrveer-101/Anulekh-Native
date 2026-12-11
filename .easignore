@@ -9,3 +9,9 @@ android
 *.ipa
 *.apk
 *.aab
+
+# Secrets: never upload to EAS build servers (.easignore replaces .gitignore for uploads).
+# eas submit reads the Apple key from this machine, not from the build archive.
+*.p8
+*CREDENTIALS*.md
+.env.local
