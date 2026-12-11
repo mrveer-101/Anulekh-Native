@@ -394,15 +394,12 @@ export default function OnboardingCarousel() {
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: 24,
-              shadowColor: '#2563eb',
-              shadowOffset: { width: 0, height: 8 },
-              shadowOpacity: 0.12,
-              shadowRadius: 16,
-              elevation: 4,
+              // boxShadow fades with the tile; an Android `elevation` shadow stays dark while it fades in.
+              boxShadow: '0px 8px 16px rgba(37,99,235,0.12)',
               padding: 6,
             }}>
               <RNImage 
-                source={require('../../../assets/images/custom/Pen_Logo.jpg')} 
+                source={require('../../../assets/images/Anulekh_Logo.png')} 
                 style={{
                   width: '100%',
                   height: '100%',
@@ -448,13 +445,15 @@ export default function OnboardingCarousel() {
             <View  
               style={{
                 width: 96, height: 96,
-                backgroundColor: 'rgba(37,99,235,0.08)',
-                borderWidth: 1.5, borderColor: 'rgba(37,99,235,0.22)',
+                // Solid colours (the 8% / 22% blue tint pre-mixed on white) + boxShadow instead of
+                // `elevation`: Android drew the elevation shadow under the see-through tint, which
+                // showed through as an octagon.
+                backgroundColor: '#EEF3FD',
+                borderWidth: 1.5, borderColor: '#CFDDFB',
                 borderRadius: 48,
                 alignItems: 'center', justifyContent: 'center',
                 marginBottom: 28,
-                shadowColor: '#2563eb', shadowOffset: { width: 0, height: 8 },
-                shadowOpacity: 0.12, shadowRadius: 16, elevation: 4,
+                boxShadow: '0px 8px 16px rgba(37,99,235,0.12)',
               }}
             >
               <Feather name="book-open" size={42} color="#2563eb" />
@@ -494,13 +493,13 @@ export default function OnboardingCarousel() {
             <View  
               style={{
                 width: 96, height: 96,
-                backgroundColor: 'rgba(16,185,129,0.08)',
-                borderWidth: 1.5, borderColor: 'rgba(16,185,129,0.22)',
+                // Solid pre-mixed tint + boxShadow (see the slide 2 icon) so Android draws a true circle.
+                backgroundColor: '#ECF9F5',
+                borderWidth: 1.5, borderColor: '#CAF0E3',
                 borderRadius: 48,
                 alignItems: 'center', justifyContent: 'center',
                 marginBottom: 28,
-                shadowColor: '#10b981', shadowOffset: { width: 0, height: 8 },
-                shadowOpacity: 0.12, shadowRadius: 16, elevation: 4,
+                boxShadow: '0px 8px 16px rgba(16,185,129,0.12)',
               }}
             >
               <Feather name="users" size={42} color="#10b981" />
@@ -547,15 +546,11 @@ export default function OnboardingCarousel() {
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: 20,
-              shadowColor: '#64748b',
-              shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: 0.08,
-              shadowRadius: 12,
-              elevation: 2,
+              boxShadow: '0px 6px 12px rgba(100,116,139,0.08)',
               padding: 6,
             }}>
               <RNImage 
-                source={require('../../../assets/images/custom/Pen_Logo.jpg')} 
+                source={require('../../../assets/images/Anulekh_Logo.png')} 
                 style={{
                   width: '100%',
                   height: '100%',

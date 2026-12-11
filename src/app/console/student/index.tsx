@@ -334,8 +334,8 @@ export default function StudentDashboard() {
                 }}
               >
                 <View
+                  collapsable={false}
                   style={{
-                    backgroundColor: active ? '#eff6ff' : 'transparent',
                     borderRadius: 22,
                     paddingVertical: 7,
                     paddingHorizontal: 16,
@@ -344,6 +344,19 @@ export default function StudentDashboard() {
                     minWidth: 76,
                   }}
                 >
+                  {/* Active highlight: always mounted with a fixed radius and colour; only opacity changes.
+                      Toggling backgroundColor from 'transparent' let Android (new architecture) flatten the
+                      view and redraw the highlight with square corners. */}
+                  <View
+                    collapsable={false}
+                    style={{
+                      position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+                      borderRadius: 22,
+                      backgroundColor: '#eff6ff',
+                      opacity: active ? 1 : 0,
+                      pointerEvents: 'none',
+                    }}
+                  />
                   <Ionicons
                     name={(active ? tab.iconActive : tab.iconInactive) as any}
                     size={24}
