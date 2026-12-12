@@ -1,7 +1,7 @@
 /**
  * Desktop / wide-screen "Profile" tab for students.
  *
- * Rendered by components/pc_view/ConsoleStudentPC.tsx inside its 'profile' TabPane
+ * Rendered by desktop/ConsoleStudentPC.tsx inside its 'profile' TabPane
  * (the PC layout of the student console). Shows a glass-style header with avatar,
  * name, email and verification badge, an editable "Personal Details" form, a
  * verification-document status card and an account-security card (reset password,

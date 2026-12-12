@@ -40,7 +40,7 @@ const { data } = await supabase.from('exam_requests').select('*').eq('student_id
 | `PastScribesList` | Requests → Past Scribes: search, rating, View Profile, Invite Privately |
 | `RequestKit` | Shared UI for `request_form` / `assignment_form`: page, header, section cards, submit button, tab bar, request-type chooser |
 
-## Desktop (web ≥ 768 px) — `components/ui/DesktopShell.tsx`
+## Desktop (web ≥ 768 px) — `desktop/layout.tsx`
 
 * **Consoles** (`pc_view/ConsoleStudentPC`, `ConsoleScribePC`): sidebar + header around the **same tab
   screens** as the phone, so features never diverge. `useInDesktopShell()` → no own background,

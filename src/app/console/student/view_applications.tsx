@@ -29,7 +29,7 @@ import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/core/supabase';
-import { useInDesktopFrame } from '@/components/ui/DesktopShell';
+import { useInDesktopFrame } from '@/desktop/layout';
 import { useLanguage } from '@/core/translation';
 
 /** One `scribe_applications` row as shown on this screen, plus data added by fetchApplications. */

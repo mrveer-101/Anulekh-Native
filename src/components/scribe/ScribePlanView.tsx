@@ -1,7 +1,7 @@
 /**
  * ScribePlanView — the scribe's "Plan & Schedule" tab.
  *
- * Rendered inside the desktop scribe console (components/pc_view/ConsoleScribePC.tsx, 'plan'
+ * Rendered inside the desktop scribe console (desktop/ConsoleScribePC.tsx, 'plan'
  * tab, wrapped in a keep-alive TabPane). Shows the scribe's confirmed work as a month calendar
  * plus a filterable list of cards.
  *

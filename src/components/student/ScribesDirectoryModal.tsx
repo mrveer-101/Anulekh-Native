@@ -23,7 +23,7 @@ import { View, Text, Modal, TouchableOpacity, ScrollView, TextInput, ActivityInd
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/core/supabase';
-import { useIsDesktopWeb } from '@/components/ui/DesktopShell';
+import { useIsDesktopWeb } from '@/desktop/layout';
 
 /**
  * Props for ScribesDirectoryModal.

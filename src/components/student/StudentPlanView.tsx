@@ -2,7 +2,7 @@
  * StudentPlanView — the "Plan" tab of the student portal.
  *
  * Rendered inside a keep-alive <TabPane> by the student console on phones
- * (app/console/student/index.tsx) and on desktop (components/pc_view/ConsoleStudentPC.tsx).
+ * (app/console/student/index.tsx) and on desktop (desktop/ConsoleStudentPC.tsx).
  * Lists the student's confirmed plans — matched or completed exam and assignment requests, plus
  * pending SOS (emergency) requests — with a month calendar that marks exam days, All / Upcoming /
  * Completed filters, expandable plan cards (call, chat, declaration, SOS applications), and two
@@ -23,7 +23,7 @@ import { parseExamDate, isExamPast, isWithin24HoursOfExam } from '@/core/examDat
 import { schedule24HourExamReminder } from '@/core/notificationWatcher';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { gradient, STUDENT_THEME as THEME } from '@/core/portalTheme';
-import { useInDesktopShell } from '@/components/ui/DesktopShell';
+import { useInDesktopShell } from '@/desktop/layout';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
 import { getProfilesByIds } from '@/core/profileLookup';
@@ -73,7 +73,7 @@ interface StudentPlanSnapshot {
  * is visible (`useTabActive` + `useFocusEffect`), and on pull-to-refresh in the phone layout.
  */
 export default function StudentPlanView() {
-  // Inside the desktop console: no own page background, wider layout (see ui/DesktopShell).
+  // Inside the desktop console: no own page background, wider layout (see desktop/layout).
   const inShell = useInDesktopShell();
   const { t } = useLanguage();
   // True while this tab is visible (TabPane keep-alive) — data refreshes only then.

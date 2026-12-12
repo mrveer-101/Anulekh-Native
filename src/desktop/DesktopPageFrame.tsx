@@ -1,105 +1,17 @@
 /**
- * DesktopShell — lets the portal screens adapt when they are shown inside the desktop (PC) console.
+ * Desktop page frame (web only — see desktop/index.web.ts).
  *
- * The desktop consoles (components/pc_view/ConsoleStudentPC.tsx and ConsoleScribePC.tsx) wrap their
- * tab content in <DesktopShellProvider>. The tab screens are the same ones the phone uses
- * (StudentHomeView, StudentRequestsView, ScribeHomeView, ...), so every feature works the same on
- * both; they call `useInDesktopShell()` only to change layout:
- *   - skip their own full-page background (the desktop console already paints one), and
- *   - lay card lists out in columns with <DesktopGrid>.
- * On phones nothing here has any effect: the hook returns false and DesktopGrid renders its
- * children unchanged.
+ * Pages that open on top of the portals (chat, support, applications, profile forms, sign-in, ...)
+ * were designed for phones. On a wide browser window the root layout (app/_layout.tsx) wraps them
+ * in <DesktopPageFrame>: a brand bar on a soft background with the page centred in a rounded
+ * "window", instead of stretching it edge to edge. Narrow windows are unaffected.
  */
-import React, { createContext, useContext } from 'react';
+import React from 'react';
 import { Image, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
+import { DesktopFrameContext, DesktopFrameWidth, useIsDesktopWeb } from '@/desktop/layout';
 
-/** True while rendering inside a desktop console. Defaults to false (phone layout). */
-const DesktopShellContext = createContext(false);
-
-/** Whether the current screen is shown inside the desktop console. */
-export const useInDesktopShell = () => useContext(DesktopShellContext);
-
-/** Marks everything below it as being inside the desktop console. */
-export function DesktopShellProvider({ children }: { children: React.ReactNode }) {
-  return <DesktopShellContext.Provider value={true}>{children}</DesktopShellContext.Provider>;
-}
-
-// Space taken beside the content by the desktop console: sidebar (260) plus content padding (2 × 32).
-const SHELL_CHROME_WIDTH = 324;
-// Content narrower than this keeps a single column so cards never get cramped.
-const TWO_COLUMN_MIN_CONTENT = 860;
-// Horizontal space between columns.
-const COLUMN_GAP = 18;
-
-/**
- * Number of card columns the desktop console has room for: 2 on normal laptop/desktop screens,
- * 1 on narrow windows. Always 1 outside the desktop console.
- */
-export function useDesktopColumns(): number {
-  const inShell = useInDesktopShell();
-  const { width } = useWindowDimensions();
-  if (!inShell) return 1;
-  return width - SHELL_CHROME_WIDTH >= TWO_COLUMN_MIN_CONTENT ? 2 : 1;
-}
-
-/** Width of one cell in a row of `columns` cells, leaving room for the gaps between them. */
-const cellWidth = (columns: number) => `calc(${100 / columns}% - ${(COLUMN_GAP * (columns - 1)) / columns}px)` as any;
-
-/**
- * One cell of a desktop grid. With a single column it renders its child unchanged; otherwise
- * it gives it an equal share of the row. Used directly by FlatLists with `numColumns`
- * (e.g. StudentRequestsView) and internally by DesktopGrid.
- */
-export function DesktopCell({ columns, children }: { columns: number; children: React.ReactNode }) {
-  if (columns < 2) return <>{children}</>;
-  return <View style={{ width: cellWidth(columns) }}>{children}</View>;
-}
-
-/** FlatList `columnWrapperStyle` for a desktop grid row (undefined for one column). */
-export const desktopRowStyle = (columns: number) => (columns > 1 ? { columnGap: COLUMN_GAP } : undefined);
-
-/**
- * Lays its children out in columns inside the desktop console; on phones (or narrow windows)
- * it returns the children exactly as they are, so the phone layout is untouched.
- * Each child keeps its own bottom margin, which provides the spacing between rows.
- */
-export function DesktopGrid({ children }: { children: React.ReactNode }) {
-  const columns = useDesktopColumns();
-  if (columns < 2) return <>{children}</>;
-
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: COLUMN_GAP, alignItems: 'flex-start' }}>
-      {React.Children.toArray(children).map((child, i) => (
-        <DesktopCell key={(child as any)?.key ?? i} columns={columns}>
-          {child}
-        </DesktopCell>
-      ))}
-    </View>
-  );
-}
-
-// ── Desktop page frame ────────────────────────────────────────────────────────────────────────
-// Pages that open on top of the portals (chat, support, applications, profile forms, sign-in, ...)
-// were designed for phones. On a wide browser window the root layout (app/_layout.tsx) wraps them
-// in <DesktopPageFrame>: a brand bar on a soft background with the page centred in a rounded
-// "window", instead of stretching it edge to edge. Phones and narrow windows are unaffected.
-
-/** Same breakpoint as the portal consoles: web windows at least this wide get the desktop layout. */
-export const DESKTOP_MIN_WIDTH = 768;
-
-/** True on web when the window is wide enough for the desktop layout. */
-export function useIsDesktopWeb(): boolean {
-  const { width } = useWindowDimensions();
-  return Platform.OS === 'web' && width >= DESKTOP_MIN_WIDTH;
-}
-
-/**
- * Column widths for framed pages: 'page' for lists and chat, 'form' for forms, 'narrow' for small
- * pages, 'auth' for sign-in / sign-up (the form beside a brand panel on wide windows).
- */
-export type DesktopFrameWidth = 'page' | 'form' | 'narrow' | 'auth';
 const FRAME_MAX_WIDTH: Record<DesktopFrameWidth, number> = { page: 1040, form: 760, narrow: 520, auth: 1040 };
 // The 'auth' brand panel needs this much window width; below it the form is shown alone (narrow).
 const AUTH_PANEL_MIN_WINDOW = 1000;
@@ -125,7 +37,7 @@ function AuthBrandPanel() {
     >
       <View>
         <View style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: '#ffffff', padding: 4, overflow: 'hidden' }}>
-          <Image source={require('../../../assets/images/Anulekh_Logo.png')} style={{ width: '100%', height: '100%', borderRadius: 14 }} resizeMode="cover" />
+          <Image source={require('@/assets/images/Anulekh_Logo.png')} style={{ width: '100%', height: '100%', borderRadius: 14 }} resizeMode="cover" />
         </View>
         <Text style={{ fontFamily: 'Roboto', marginTop: 28, fontSize: 32, lineHeight: 38, fontWeight: '900', color: '#ffffff', letterSpacing: -0.6 }}>
           A Scribe for every Voice, dignity for every Exam.
@@ -152,13 +64,9 @@ function AuthBrandPanel() {
   );
 }
 
-/** True while rendering inside a DesktopPageFrame (pages use it to hide phone-only chrome). */
-const DesktopFrameContext = createContext(false);
-export const useInDesktopFrame = () => useContext(DesktopFrameContext);
-
 /**
  * Centres a phone-designed page in a desktop window frame.
- * @param width Column width preset; when undefined (or on phones) the page is returned unchanged.
+ * @param width Column width preset; when undefined (or on narrow windows) the page is returned unchanged.
  */
 export function DesktopPageFrame({ width, children }: { width?: DesktopFrameWidth; children: React.ReactNode }) {
   const isDesktop = useIsDesktopWeb();
@@ -185,7 +93,7 @@ export function DesktopPageFrame({ width, children }: { width?: DesktopFrameWidt
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, cursor: 'pointer' } as any}
         >
           <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: '#ffffff', overflow: 'hidden', borderWidth: 1, borderColor: '#e2e8f0' }}>
-            <Image source={require('../../../assets/images/Anulekh_Logo.png')} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+            <Image source={require('@/assets/images/Anulekh_Logo.png')} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
           </View>
           <Text style={{
             fontFamily: Platform.select({
@@ -228,3 +136,5 @@ export function DesktopPageFrame({ width, children }: { width?: DesktopFrameWidt
     </View>
   );
 }
+
+export default DesktopPageFrame;

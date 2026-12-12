@@ -13,7 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { gradient, portalCardStyle, STUDENT_THEME as THEME } from '@/core/portalTheme';
-import { useInDesktopFrame } from '@/components/ui/DesktopShell';
+import { useInDesktopFrame } from '@/desktop/layout';
 import { useLanguage } from '@/core/translation';
 
 type FeatherName = React.ComponentProps<typeof Feather>['name'];

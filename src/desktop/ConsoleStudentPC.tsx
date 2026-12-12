@@ -21,14 +21,14 @@ import { supabase } from '@/core/supabase';
 
 // Home and Requests use the same full-featured screens as the phone app (chat, edit, delete,
 // assignments, ratings, SOS, past scribes, ...); DesktopShellProvider gives them a wide layout.
-import StudentHomeView from '../student/StudentHomeView';
-import StudentRequestsView from '../student/StudentRequestsView';
+import StudentHomeView from '@/components/student/StudentHomeView';
+import StudentRequestsView from '@/components/student/StudentRequestsView';
 import StudentProfilePCView from './StudentProfilePCView';
 import SharedNotificationsPCView from './SharedNotificationsPCView';
-import StudentPlanView from '../student/StudentPlanView';
-import SharedSettingsView from '../shared/SharedSettingsView';
+import StudentPlanView from '@/components/student/StudentPlanView';
+import SharedSettingsView from '@/components/shared/SharedSettingsView';
 import { TabPane } from '@/components/ui/TabPane';
-import { DesktopShellProvider } from '@/components/ui/DesktopShell';
+import { DesktopShellProvider } from '@/desktop/layout';
 import { useLanguage } from '@/core/translation';
 
 /**
@@ -172,7 +172,7 @@ export default function ConsoleStudentPC({
               shadowOpacity: 0.08, shadowRadius: 10, elevation: 4, borderWidth: 1.5, borderColor: '#F8FAFC',
             }}>
               <Image
-                source={require('../../../assets/images/Anulekh_Logo.png')}
+                source={require('@/assets/images/Anulekh_Logo.png')}
                 style={{ width: '100%', height: '100%', borderRadius: 9 }}
                 resizeMode="cover"
               />

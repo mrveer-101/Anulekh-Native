@@ -25,7 +25,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { announceForAccessibility } from '@/core/a11y';
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { gradient, STUDENT_THEME as THEME } from '@/core/portalTheme';
-import { DesktopGrid, useInDesktopShell } from '@/components/ui/DesktopShell';
+import { DesktopGrid, useInDesktopShell } from '@/desktop/layout';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
 import { getProfilesByIds } from '@/core/profileLookup';
@@ -67,7 +67,7 @@ interface StudentHomeSnapshot {
  * proof are redirected to the complete-profile screen.
  */
 export default function StudentHomeView({ hideInlineHero = false }: { hideInlineHero?: boolean } = {}) {
-  // Inside the desktop console: no own page background, wider layout (see ui/DesktopShell).
+  // Inside the desktop console: no own page background, wider layout (see desktop/layout).
   const inShell = useInDesktopShell();
   const { t } = useLanguage();
   // True while this tab is visible (TabPane keep-alive) — data refreshes only then.

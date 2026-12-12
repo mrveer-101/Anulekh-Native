@@ -1,7 +1,7 @@
 /**
  * FooterPC — dark site footer for the desktop/web ("PC view") landing page.
  *
- * Rendered at the bottom of `components/pc_view/LandingPC.tsx`, which passes
+ * Rendered at the bottom of `desktop/LandingPC.tsx`, which passes
  * its `scrollToSection` helper so in-page links can scroll instead of route.
  * Purely presentational: loads no data. Contains a four-column grid (brand &
  * mission, platform links, emergency/SOS info, partners & accessibility) and a
@@ -63,7 +63,7 @@ export default function FooterPC({ onNavigateSection }: FooterPCProps) {
                 overflow: 'hidden',
               }}>
                 <Image
-                  source={require('../../../assets/images/Anulekh_Logo.png')}
+                  source={require('@/assets/images/Anulekh_Logo.png')}
                   style={{ width: '100%', height: '100%', borderRadius: 9 }}
                   resizeMode="cover"
                 />

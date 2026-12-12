@@ -45,7 +45,7 @@ import ScribeCommitmentsView from '@/components/scribe/ScribeCommitmentsView';
 import SharedSettingsView from '@/components/shared/SharedSettingsView';
 import SharedNotificationsView from '@/components/shared/SharedNotificationsView';
 import { useWindowDimensions } from 'react-native';
-import ConsoleScribePC from '@/components/pc_view/ConsoleScribePC';
+import ConsoleScribePC from '@/desktop/ConsoleScribePC';
 import { TabPane } from '@/components/ui/TabPane';
 import { ClassicHeader } from '@/components/navigation/ClassicHeader';
 

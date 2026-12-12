@@ -52,7 +52,7 @@ import StudentProfileView from '@/components/student/StudentProfileView';
 import SharedSettingsView from '@/components/shared/SharedSettingsView';
 import SharedNotificationsView from '@/components/shared/SharedNotificationsView';
 import StudentPlanView from '@/components/student/StudentPlanView';
-import ConsoleStudentPC from '@/components/pc_view/ConsoleStudentPC';
+import ConsoleStudentPC from '@/desktop/ConsoleStudentPC';
 import { TabPane } from '@/components/ui/TabPane';
 import { ClassicHeader } from '@/components/navigation/ClassicHeader';
 

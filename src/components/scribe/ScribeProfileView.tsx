@@ -1,7 +1,7 @@
 /**
  * ScribeProfileView - the volunteer scribe's "My Account" / profile tab.
  *
- * Mounted (inside a TabPane) by the desktop shell components/pc_view/ConsoleScribePC.tsx
+ * Mounted (inside a TabPane) by the desktop shell desktop/ConsoleScribePC.tsx
  * for the 'profile' tab. The mobile scribe console (app/console/scribe/index.tsx) does
  * not render it.
  *

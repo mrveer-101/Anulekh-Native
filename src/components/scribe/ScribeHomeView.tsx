@@ -7,7 +7,7 @@ import { useLanguage } from '@/core/translation';
 import PolicyModal from '@/components/modals/PolicyModal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { gradient, SCRIBE_THEME as THEME } from '@/core/portalTheme';
-import { DesktopGrid, useInDesktopShell } from '@/components/ui/DesktopShell';
+import { DesktopGrid, useInDesktopShell } from '@/desktop/layout';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
 import { CallSheetModal } from '@/components/common/modals/CallSheetModal';
@@ -60,7 +60,7 @@ interface ScribeHomeSnapshot {
 }
 
 export default function ScribeHomeView() {
-  // Inside the desktop console: no own page background, wider layout (see ui/DesktopShell).
+  // Inside the desktop console: no own page background, wider layout (see desktop/layout).
   const inShell = useInDesktopShell();
   const { t } = useLanguage();
   // True while this tab is visible (TabPane keep-alive): refresh only then, and pause animations when hidden.

@@ -38,7 +38,7 @@ import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { supabase } from '@/core/supabase';
 import { Feather } from '@expo/vector-icons';
-import LandingPC from '@/components/pc_view/LandingPC';
+import LandingPC from '@/desktop/LandingPC';
 
 /** Pressable that accepts Reanimated animated styles (used for the scaling "Get Started" button). */
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);

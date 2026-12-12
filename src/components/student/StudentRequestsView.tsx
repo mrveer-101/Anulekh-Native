@@ -37,7 +37,7 @@ import { showInAppAlert } from '@/core/inAppAlert';
 import ScribesDirectoryModal from './ScribesDirectoryModal';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { gradient, STUDENT_THEME as THEME } from '@/core/portalTheme';
-import { DesktopCell, desktopRowStyle, useDesktopColumns, useInDesktopShell } from '@/components/ui/DesktopShell';
+import { DesktopCell, desktopRowStyle, useDesktopColumns, useInDesktopShell } from '@/desktop/layout';
 import PastScribesList from '@/components/student/PastScribesList';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
@@ -96,7 +96,7 @@ interface StudentRequestsSnapshot {
  * (declaration, call sheet, rating, private invite, scribe profile) plus ScribesDirectoryModal.
  */
 export default function StudentRequestsView() {
-  // Inside the desktop console: no own page background, wider layout (see ui/DesktopShell).
+  // Inside the desktop console: no own page background, wider layout (see desktop/layout).
   const inShell = useInDesktopShell();
   // Card columns for the request lists (1 on phones, 2 on wide desktop screens).
   const columns = useDesktopColumns();

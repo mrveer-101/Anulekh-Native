@@ -12,7 +12,8 @@
  */
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { DefaultTheme, ThemeProvider, Stack } from 'expo-router';
-import { DesktopPageFrame, DesktopFrameWidth } from '@/components/ui/DesktopShell';
+import { DesktopPageFrame } from '@/desktop/DesktopPageFrame';
+import type { DesktopFrameWidth } from '@/desktop/layout';
 import { Alert, Platform, View, Text, TextInput, ScrollView, LogBox } from 'react-native';
 import {
   useFonts,
@@ -143,7 +144,7 @@ import { UniversalVoiceAssistant, openVoiceAssistant } from '@/components/common
 import { AppUpdateModal } from '@/components/ui/AppUpdateModal';
 
 /**
- * Pages shown in a centred desktop frame on wide browser windows (see ui/DesktopShell), keyed by
+ * Pages shown in a centred desktop frame on wide browser windows (see desktop/layout), keyed by
  * route name, with the column width for each. Routes not listed render as before: the two portal
  * dashboards (they draw the desktop console) and the landing page (its own design, LandingPC).
  */

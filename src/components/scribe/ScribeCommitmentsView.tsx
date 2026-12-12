@@ -2,7 +2,7 @@
  * ScribeCommitmentsView — the scribe portal's "Applied" tab.
  *
  * Rendered inside a keep-alive <TabPane> by the scribe console (app/console/scribe/index.tsx), its
- * desktop counterpart (components/pc_view/ConsoleScribePC.tsx) and the standalone route
+ * desktop counterpart (desktop/ConsoleScribePC.tsx) and the standalone route
  * app/console/scribe/commitments.tsx. Shows a month calendar of the scribe's exam/assignment dates,
  * status filter pills and one expandable card per application (with call, chat, declaration,
  * withdraw and rate-student actions), plus three modals: scribe declaration, call sheet, rate student.
@@ -28,7 +28,7 @@ import { openGoogleMaps } from '@/core/maps';
 import { CallRestrictionBanner } from '@/components/common/CallRestrictionBanner';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { gradient, SCRIBE_THEME as THEME } from '@/core/portalTheme';
-import { useDesktopColumns, useInDesktopShell } from '@/components/ui/DesktopShell';
+import { useDesktopColumns, useInDesktopShell } from '@/desktop/layout';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
 import { CallSheetModal } from '@/components/common/modals/CallSheetModal';
@@ -81,7 +81,7 @@ interface CommitmentsSnapshot {
  * snapshot first and then fetching fresh data. Takes no props; the user comes from the current session.
  */
 export default function ScribeCommitmentsView() {
-  // Inside the desktop console: no own page background, wider layout (see ui/DesktopShell).
+  // Inside the desktop console: no own page background, wider layout (see desktop/layout).
   const inShell = useInDesktopShell();
   // Wide desktop screens show the calendar beside the list instead of above it.
   const twoColumns = useDesktopColumns() > 1;

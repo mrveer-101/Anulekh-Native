@@ -3,7 +3,7 @@
  *
  * Rendered inside `<TabPane active={activeTab === 'settings'}>` (keep-alive tab body, see
  * components/ui/TabPane.tsx) by app/console/student/index.tsx, app/console/scribe/index.tsx and their
- * desktop counterparts components/pc_view/ConsoleStudentPC.tsx and ConsoleScribePC.tsx. The colour theme
+ * desktop counterparts desktop/ConsoleStudentPC.tsx and ConsoleScribePC.tsx. The colour theme
  * follows the account's role (STUDENT_THEME or SCRIBE_THEME from core/portalTheme.ts).
  *
  * Sections: profile header with the profile photo (uploaded to storage, `profiles.avatar_url`), editable "Basic Information" (with scribe-only
@@ -29,7 +29,7 @@ import { fileLabel, openVerificationDocument, storageService } from '@/services/
 import { haptic, HapticKind, loadHapticsEnabled, setHapticsEnabled } from '@/core/haptics';
 import { announceForAccessibility } from '@/core/a11y';
 import { gradient, portalCardStyle, PortalTheme, SCRIBE_THEME, STUDENT_THEME } from '@/core/portalTheme';
-import { useInDesktopShell } from '@/components/ui/DesktopShell';
+import { useInDesktopShell } from '@/desktop/layout';
 
 // ---- Shared style helper and small presentational components used by the cards below ----
 
@@ -136,7 +136,7 @@ function Chip({ theme, label, selected, onPress }: { theme: PortalTheme; label: 
  * their `profiles` row (which also picks the colour theme and shows the scribe-only options).
  */
 export default function SharedSettingsView() {
-  // Inside the desktop console: no own page background, wider layout (see ui/DesktopShell).
+  // Inside the desktop console: no own page background, wider layout (see desktop/layout).
   const inShell = useInDesktopShell();
   const scrollViewRef = useRef<ScrollView>(null);
   // Translation: current language, language switcher and the t() string lookup.

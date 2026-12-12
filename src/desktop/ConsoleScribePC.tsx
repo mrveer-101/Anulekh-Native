@@ -20,15 +20,15 @@ import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { supabase } from '@/core/supabase';
 
-import ScribeHomeView from '../scribe/ScribeHomeView';
-import ScribeExploreView from '../scribe/ScribeExploreView';
-import ScribeCommitmentsView from '../scribe/ScribeCommitmentsView';
-import ScribeProfileView from '../scribe/ScribeProfileView';
-import SharedSettingsView from '../shared/SharedSettingsView';
+import ScribeHomeView from '@/components/scribe/ScribeHomeView';
+import ScribeExploreView from '@/components/scribe/ScribeExploreView';
+import ScribeCommitmentsView from '@/components/scribe/ScribeCommitmentsView';
+import ScribeProfileView from '@/components/scribe/ScribeProfileView';
+import SharedSettingsView from '@/components/shared/SharedSettingsView';
 import SharedNotificationsPCView from './SharedNotificationsPCView';
-import ScribePlanView from '../scribe/ScribePlanView';
+import ScribePlanView from '@/components/scribe/ScribePlanView';
 import { TabPane } from '@/components/ui/TabPane';
-import { DesktopShellProvider } from '@/components/ui/DesktopShell';
+import { DesktopShellProvider } from '@/desktop/layout';
 import { useLanguage } from '@/core/translation';
 
 /**
@@ -165,7 +165,7 @@ export default function ConsoleScribePC({
               shadowOpacity: 0.08, shadowRadius: 10, elevation: 4, borderWidth: 1.5, borderColor: '#F8FAFC',
             }}>
               <Image
-                source={require('../../../assets/images/Anulekh_Logo.png')}
+                source={require('@/assets/images/Anulekh_Logo.png')}
                 style={{ width: '100%', height: '100%', borderRadius: 9 }}
                 resizeMode="cover"
               />

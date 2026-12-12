@@ -8,7 +8,7 @@ import { parseExamDate } from '@/core/examDate';
 import DateRangeCalendarModal from '@/components/modals/DateRangeCalendarModal';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { gradient, SCRIBE_THEME as THEME } from '@/core/portalTheme';
-import { DesktopGrid, useInDesktopShell } from '@/components/ui/DesktopShell';
+import { DesktopGrid, useInDesktopShell } from '@/desktop/layout';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
 import { openGoogleMaps } from '@/core/maps';
@@ -134,7 +134,7 @@ interface ExploreSnapshot {
 }
 
 export default function ScribeExploreView() {
-  // Inside the desktop console: no own page background, wider layout (see ui/DesktopShell).
+  // Inside the desktop console: no own page background, wider layout (see desktop/layout).
   const inShell = useInDesktopShell();
   const { t } = useLanguage();
   // True while this tab is visible (TabPane keep-alive) — data refreshes only then.

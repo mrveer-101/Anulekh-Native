@@ -9,7 +9,7 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable, FlatList } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { gradient, STUDENT_THEME as THEME } from '@/core/portalTheme';
-import { DesktopCell, desktopRowStyle, useDesktopColumns, useInDesktopShell } from '@/components/ui/DesktopShell';
+import { DesktopCell, desktopRowStyle, useDesktopColumns, useInDesktopShell } from '@/desktop/layout';
 
 type Props = {
   scribes: any[];                      // `profiles` rows of scribes from the student's past exams

@@ -2,7 +2,7 @@
  * HeaderPC — sticky top navigation bar for the desktop (wide-screen web)
  * landing page.
  *
- * Rendered by components/pc_view/LandingPC.tsx, which app/landing/index.tsx
+ * Rendered by desktop/LandingPC.tsx, which app/landing/index.tsx
  * shows instead of the mobile landing layout on wide screens. Contains:
  *  - the Anulekh logo + tagline (click → "/"),
  *  - in-page section links (How It Works, Features & SOS, NGOs, FAQ) that ask
@@ -82,7 +82,7 @@ export default function HeaderPC({ activeTab = 'home', onNavigateSection }: Head
           overflow: 'hidden',
         }}>
           <Image
-            source={require('../../../assets/images/Anulekh_Logo.png')}
+            source={require('@/assets/images/Anulekh_Logo.png')}
             style={{ width: '100%', height: '100%', borderRadius: 11 }}
             resizeMode="cover"
           />
