@@ -119,3 +119,16 @@ PR #2 `NEXT → main` (https://github.com/ArionGD/Anulekh-Native/pull/2) is open
 - **Mobile number for new Google accounts:** the "One last step" card now asks Student/Scribe, then a +91 mobile number (validated on the device). Backend requires role + phone for new Google accounts, stores `+91` + 10 digits and refuses numbers already used (409). App commit `9c716bc`; backend commit `8c321ad` → PR https://github.com/mrveer-101/Anulekh-Axum/pull/6 (merge to deploy).
 - **Builds:** preview APK `c8fb7b62` cancelled (built before the phone step); replaced by `3ec1f377` → https://expo.dev/accounts/orion-celestial/projects/anulekh/builds/3ec1f377-3be1-4c81-872d-8a943387e8f8
 - **How backend changes reach Render:** push a branch to `mrveer-101/Anulekh-Axum` (the ArionGD account has no write access there; the mrveer-101 account does), open a PR into `main`, owner merges → Render auto-deploys in ~10–20 min.
+
+## 9. Code clean-up (12 Dec 2026, branch `refactor/cleanup-phases`)
+
+| Commit | Change |
+|---|---|
+| `fa1f99b` | Renamed the data client `core/supabase.ts` → `core/api.ts` (`supabase` → `api`, 296 refs). No Supabase code/package was in use — data is Turso via the Rust backend, files R2/Oracle. |
+| `e8405fc` | **Bug:** web visitors without a session were signed into a shared fake account (`std_test_id`, "Hi, Test"). Removed. |
+| `5a11720` | **Bug:** `Alert.alert` does nothing on web (errors/confirmations invisible). New `core/alertBox()`; all 184 calls switched. |
+| `42c3285` | Dead code: unused `services/api` layer (608 lines), 29 unused imports, duplicate imports; logs tidied. Lint 251 → 203. |
+| `7628733` | Every Android `elevation` shadow (193 groups, 43 files) → `boxShadow` (new `core/shadow.ts` for dynamic ones). Fixes dark/heavy look on phones app-wide. |
+| `eaeb8c9` | Session kept in memory; identical simultaneous reads share one request. |
+
+Next (planned): split the five 1,500–2,200-line screens; theme colours + shared Card/Pill/EmptyState; merge student/scribe duplicates; fix lint/types per file.
