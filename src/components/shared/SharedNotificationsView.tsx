@@ -373,7 +373,7 @@ export default function SharedNotificationsView({ onOpenTab, onUnreadChange }: S
 const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8FAFC' },
   screen: { flex: 1, backgroundColor: '#F8FAFC' },
-  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 110 },
+  content: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 110 },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   title: { fontFamily: 'Roboto', fontSize: 26, fontWeight: '900', color: '#0F172A', letterSpacing: -0.5 },
   subtitle: { fontFamily: 'Roboto', fontSize: 13.5, color: '#475569', marginTop: 3, lineHeight: 19 },

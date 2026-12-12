@@ -858,7 +858,7 @@ export default function ScribeCommitmentsView() {
       {/* Scrollable content; pull-to-refresh reloads everything */}
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: inShell ? 0 : 24, paddingTop: 16, paddingBottom: 100 }}
+        contentContainerStyle={{ paddingHorizontal: inShell ? 0 : 16, paddingTop: 16, paddingBottom: 100 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#059669']} />
         }

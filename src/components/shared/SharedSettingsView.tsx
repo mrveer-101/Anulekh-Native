@@ -782,7 +782,7 @@ export default function SharedSettingsView() {
       {!inShell && <View pointerEvents="none" style={{ position: 'absolute', top: -70, right: -80, width: 240, height: 240, borderRadius: 120, backgroundColor: theme.orb }} />}
 
     {/* Scrollable column of cards; each card rises in with rise(index) */}
-    <ScrollView ref={scrollViewRef} style={{ flex: 1, paddingHorizontal: inShell ? 0 : 20 }} contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={scrollViewRef} style={{ flex: 1, paddingHorizontal: inShell ? 0 : 16 }} contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
 
       {/* Profile Header Card (soft gradient banner) */}
       <Animated.View entering={rise(0)} style={[{
