@@ -508,7 +508,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
               <View style={S.heroBottom}>
                 <View style={{ flex: 1 }}>
                   <Text style={S.heroTitle} numberOfLines={1}>{t('hello_user', { name: firstName })}!</Text>
-                  <Text style={S.heroSubtitle}>{t('home_subtitle')}</Text>
+                  <Text style={S.heroSubtitle} numberOfLines={1}>{t('home_subtitle')}</Text>
                 </View>
                 <View style={S.capGlow}>
                   <FontAwesome5 name="graduation-cap" size={44} color="#1E40AF" />
@@ -558,12 +558,14 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
               <React.Fragment key={s.key}>
                 {i > 0 && <View style={S.statDivider} />}
                 <View style={S.stat}>
-                  <View style={[S.statIcon, { backgroundColor: s.tint }]}>
-                    <Ionicons name={s.icon} size={22} color={s.color} />
+                  <View style={S.statTop}>
+                    <View style={[S.statIcon, { backgroundColor: s.tint }]}>
+                      <Ionicons name={s.icon} size={17} color={s.color} />
+                    </View>
+                    <Animated.View key={`stat-${s.key}-${s.value}`} entering={pop}>
+                      <Text style={[S.statValue, { color: s.color }]}>{s.value}</Text>
+                    </Animated.View>
                   </View>
-                  <Animated.View key={`stat-${s.key}-${s.value}`} entering={pop}>
-                    <Text style={[S.statValue, { color: s.color }]}>{s.value}</Text>
-                  </Animated.View>
                   <Text style={S.statLabel} numberOfLines={1}>{s.label}</Text>
                 </View>
               </React.Fragment>
@@ -584,8 +586,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
             <View style={S.createIcon}>
               <Feather name="plus" size={18} color="#FFFFFF" />
             </View>
-            <Text style={S.createText} numberOfLines={1}>{t('create_request')}</Text>
-            <Feather name="chevron-right" size={20} color="#FFFFFF" />
+            <Text style={S.createText} numberOfLines={1}>{t('request_short')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -721,8 +722,8 @@ const S = StyleSheet.create({
   },
   statusPillText: { fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800' },
   heroBottom: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
-  heroTitle: { fontFamily: 'Roboto', fontSize: 32, fontWeight: '900', color: '#0F172A', letterSpacing: -0.8 },
-  heroSubtitle: { fontFamily: 'Roboto', fontSize: 14.5, color: '#334155', marginTop: 4, lineHeight: 20 },
+  heroTitle: { fontFamily: 'Roboto', fontSize: 26, fontWeight: '900', color: '#0F172A', letterSpacing: -0.6 },
+  heroSubtitle: { fontFamily: 'Roboto', fontSize: 14, color: '#334155', marginTop: 4, lineHeight: 19 },
   capGlow: {
     width: 84, height: 84, borderRadius: 42,
     backgroundColor: 'rgba(255,255,255,0.55)',
@@ -743,18 +744,19 @@ const S = StyleSheet.create({
   statsCard: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: '#FFFFFF', borderRadius: 24, borderWidth: 1, borderColor: '#E4EBFA',
-    paddingVertical: 16, paddingHorizontal: 6,
+    paddingVertical: 12, paddingHorizontal: 6,
     boxShadow: '0px 6px 16px rgba(37,99,235,0.07)',
   },
-  stat: { flex: 1, alignItems: 'center', gap: 6 },
-  statDivider: { width: 1, alignSelf: 'stretch', marginVertical: 10, backgroundColor: '#E2E8F0' },
-  statIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  stat: { flex: 1, alignItems: 'center', gap: 4 },
+  statTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  statDivider: { width: 1, alignSelf: 'stretch', marginVertical: 6, backgroundColor: '#E2E8F0' },
+  statIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   statValue: { fontFamily: 'Roboto', fontSize: 26, fontWeight: '900', lineHeight: 30 },
   statLabel: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '600', color: '#475569' },
 
   actionsRow: { flexDirection: 'row', gap: 12 },
   createButton: {
-    flex: 1.45, flexDirection: 'row', alignItems: 'center', gap: 10,
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
     backgroundColor: '#2563EB', borderRadius: 20, height: 58, paddingHorizontal: 14,
     boxShadow: '0px 6px 14px rgba(37,99,235,0.28)',
   },
@@ -762,7 +764,7 @@ const S = StyleSheet.create({
     width: 32, height: 32, borderRadius: 16,
     backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center',
   },
-  createText: { flex: 1, fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
+  createText: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
   aiButton: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     backgroundColor: '#DDD6FE', borderRadius: 20, height: 58, paddingHorizontal: 12,
