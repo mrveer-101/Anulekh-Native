@@ -170,7 +170,7 @@ export default function StudentProfileView() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, paddingHorizontal: 16 }} contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
       {/* Profile Header Card (3-Column Layout) */}
       <View style={{
         backgroundColor: '#ffffff',

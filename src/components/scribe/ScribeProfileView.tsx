@@ -243,7 +243,7 @@ export default function ScribeProfileView() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, paddingHorizontal: 16, backgroundColor: '#f8fafc' }} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={{ flex: 1, backgroundColor: '#f8fafc' }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
       
       {/* Profile Header Card */}
       <View style={{
