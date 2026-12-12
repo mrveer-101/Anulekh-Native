@@ -483,35 +483,29 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[THEME.primary]} tintColor={THEME.primary} />}
       >
-        {/* ── Hero: portal pill, verification pill, greeting, cap illustration ── */}
+        {/* ── Hero: verification pill, greeting, cap illustration ── */}
         {!hideInlineHero && (
           <Animated.View entering={rise(0)}>
             <View
               style={[S.hero, gradient('linear-gradient(135deg, #E6EEFF 0%, #ECE8FF 100%)')]}
               accessible
               accessibilityRole="header"
-              accessibilityLabel={`${t('hello_user', { name: firstName })}! ${t('home_subtitle')}. ${t('student_portal')}, ${statusPill.label}`}
+              accessibilityLabel={`${t('hello_user', { name: firstName })}! ${t('home_subtitle')}. ${statusPill.label}`}
             >
               <View style={[S.heroRing, { width: 210, height: 210, borderRadius: 105, right: -60, top: -40 }]} />
               <View style={[S.heroRing, { width: 150, height: 150, borderRadius: 75, right: -30, top: -10 }]} />
 
-              <View style={S.heroTop}>
-                <View style={S.portalPill}>
-                  <Text style={S.portalPillText}>{t('student_portal').toUpperCase()}</Text>
-                </View>
-                <View style={[S.statusPill, { backgroundColor: statusPill.bg, borderColor: statusPill.border }]}>
-                  <Ionicons name={statusPill.icon} size={16} color={statusPill.color} />
-                  <Text style={[S.statusPillText, { color: statusPill.color }]}>{statusPill.label}</Text>
-                </View>
-              </View>
-
-              <View style={S.heroBottom}>
+              <View style={S.heroRow}>
                 <View style={{ flex: 1 }}>
+                  <View style={[S.statusPill, { backgroundColor: statusPill.bg, borderColor: statusPill.border }]}>
+                    <Ionicons name={statusPill.icon} size={14} color={statusPill.color} />
+                    <Text style={[S.statusPillText, { color: statusPill.color }]}>{statusPill.label}</Text>
+                  </View>
                   <Text style={S.heroTitle} numberOfLines={1}>{t('hello_user', { name: firstName })}!</Text>
                   <Text style={S.heroSubtitle} numberOfLines={1}>{t('home_subtitle')}</Text>
                 </View>
                 <View style={S.capGlow}>
-                  <FontAwesome5 name="graduation-cap" size={44} color="#1E40AF" />
+                  <FontAwesome5 name="graduation-cap" size={30} color="#1E40AF" />
                   <View style={S.tassel} />
                 </View>
               </View>
@@ -708,27 +702,25 @@ const S = StyleSheet.create({
     borderRadius: 26,
     borderWidth: 1,
     borderColor: 'rgba(37,99,235,0.14)',
-    padding: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     overflow: 'hidden',
   },
   heroRing: { position: 'absolute', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.7)' },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  portalPill: { backgroundColor: 'rgba(37,99,235,0.12)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
-  portalPillText: { fontFamily: 'Roboto', fontSize: 11.5, fontWeight: '800', color: '#1D4ED8', letterSpacing: 0.6 },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   statusPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, borderWidth: 1,
+    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 8,
+    paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1,
   },
-  statusPillText: { fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800' },
-  heroBottom: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
+  statusPillText: { fontFamily: 'Roboto', fontSize: 12, fontWeight: '800' },
   heroTitle: { fontFamily: 'Roboto', fontSize: 26, fontWeight: '900', color: '#0F172A', letterSpacing: -0.6 },
   heroSubtitle: { fontFamily: 'Roboto', fontSize: 14, color: '#334155', marginTop: 4, lineHeight: 19 },
   capGlow: {
-    width: 84, height: 84, borderRadius: 42,
+    width: 62, height: 62, borderRadius: 31,
     backgroundColor: 'rgba(255,255,255,0.55)',
     alignItems: 'center', justifyContent: 'center',
   },
-  tassel: { position: 'absolute', right: 16, top: 42, width: 4, height: 20, borderRadius: 2, backgroundColor: '#F59E0B' },
+  tassel: { position: 'absolute', right: 12, top: 31, width: 3, height: 14, borderRadius: 2, backgroundColor: '#F59E0B' },
 
   noticeCard: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
