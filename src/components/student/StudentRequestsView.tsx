@@ -34,7 +34,7 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
-import { hoursUntilExam, isWithin24HoursOfExam, isExamPast } from '@/core/examDate';
+import { hoursUntilExam, isWithin24HoursOfExam, isExamPast, parseExamDate } from '@/core/examDate';
 import { showInAppAlert } from '@/core/inAppAlert';
 import ScribesDirectoryModal from './ScribesDirectoryModal';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
@@ -79,6 +79,30 @@ interface ExamRequest {
     phone: string;
     education_level: string;
     occupation: string;
+  };
+}
+
+/**
+ * Splits requests into active (not completed) and completed.
+ * Active: upcoming exams soonest first, then past-dated ones (most recent first), then undated.
+ * Completed: most recent first.
+ */
+function orderByDate(items: any[], dateField: 'exam_date' | 'deadline') {
+  const now = Date.now();
+  const time = (item: any) => parseExamDate(item[dateField])?.getTime() ?? null;
+  const rank = (item: any) => {
+    const t = time(item);
+    if (t === null) return [2, 0];
+    return t >= now ? [0, t] : [1, -t];
+  };
+  const byRank = (a: any, b: any) => {
+    const [ra, ta] = rank(a); const [rb, tb] = rank(b);
+    return ra - rb || ta - tb;
+  };
+  const isDone = (item: any) => String(item.status || '').toLowerCase() === 'completed';
+  return {
+    active: items.filter((i) => !isDone(i)).sort(byRank),
+    completed: items.filter(isDone).sort((a, b) => (time(b) ?? 0) - (time(a) ?? 0)),
   };
 }
 
@@ -719,188 +743,14 @@ export default function StudentRequestsView() {
     );
   }
 
-  // Layout: themed gradient page -> top action/sub-tab panel -> list for the selected sub-tab -> modals.
-  return (
-    <View style={inShell ? { flex: 1 } : [{ flex: 1, backgroundColor: THEME.page }, gradient(THEME.pageGradient)]}>
-      {/* Soft colour orb for depth behind the cards */}
-      {!inShell && <View pointerEvents="none" style={{ position: 'absolute', top: -70, right: -80, width: 240, height: 240, borderRadius: 120, backgroundColor: THEME.orb }} />}
+  // Selected sub-tab's list: active requests soonest-first on top, completed ones in their own block below.
+  const { active: activeItems, completed: completedItems } = orderByDate(
+    activeTab === 'requests' ? requests : assignmentRequests,
+    activeTab === 'requests' ? 'exam_date' : 'deadline',
+  );
 
-      {/* Top Filter & Action Panel */}
-      <Animated.View entering={rise(0)} style={{
-        backgroundColor: '#ffffff',
-        marginHorizontal: inShell ? 0 : 16,
-        marginTop: 16,
-        marginBottom: 12,
-        borderRadius: 24,
-        borderWidth: 1.5,
-        borderColor: THEME.cardBorder,
-        padding: 16,
-        boxShadow: shadowCss(THEME.shadow, 0.1, 0, 6, 14),
-      }}>
-        {/* Row 1: 2 equal-width 50/50 action buttons */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-          {/* Find Scribes: opens the scribe directory without a pre-selected request */}
-          <TouchableOpacity
-            onPress={() => setShowScribeDirectory(true)}
-            style={{
-              flex: 1,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              borderWidth: 1.5,
-              borderColor: '#2563eb',
-              paddingVertical: 10,
-              borderRadius: 14,
-              backgroundColor: '#ffffff'
-            }}
-          >
-            <Feather name="search" size={14} color="#2563eb" />
-            <Text style={{ fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#2563eb' }}>{t('find_scribes')}</Text>
-          </TouchableOpacity>
-
-          {/* New Request: asks whether to create an exam scribe or an assignment writer request */}
-          <TouchableOpacity
-            onPress={() => {
-              alertBox(
-                'Select Request Type',
-                'What type of request would you like to create?',
-                [
-                  { text: t('cancel'), style: 'cancel' },
-                  { text: 'Exam Scribe', onPress: () => router.push('/console/student/request_form' as any) },
-                  { text: 'Assignment Writer', onPress: () => router.push('/console/student/assignment_form' as any) }
-                ]
-              );
-            }}
-            style={{ 
-              flex: 1,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              backgroundColor: '#2563eb',
-              ...gradient(THEME.buttonGradient),
-              paddingVertical: 10, 
-              borderRadius: 14,
-              boxShadow: '0px 4px 8px rgba(37,99,235,0.25)'}}
-          >
-            <Feather name="plus" size={14} color="#fff" />
-            <Text style={{ fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#fff' }}>{t('new_request')}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Tab Switcher Slider */}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {[
-            { 
-              key: 'requests', 
-              label: t('exams'), 
-              icon: 'file-text' as const,
-              activeBg: '#2563eb', 
-              activeBorder: '#2563eb', 
-              inactiveBg: '#eff6ff', 
-              inactiveBorder: '#bfdbfe', 
-              inactiveText: '#2563eb' 
-            },
-            { 
-              key: 'assignments', 
-              label: t('assignments'), 
-              icon: 'edit-3' as const,
-              activeBg: '#f97316', 
-              activeBorder: '#f97316', 
-              inactiveBg: '#fff7ed', 
-              inactiveBorder: '#fed7aa', 
-              inactiveText: '#ea580c' 
-            },
-            { 
-              key: 'past_scribes', 
-              label: t('past_scribes'), 
-              icon: 'users' as const,
-              activeBg: '#16a34a', 
-              activeBorder: '#16a34a', 
-              inactiveBg: '#f0fdf4', 
-              inactiveBorder: '#bbf7d0', 
-              inactiveText: '#16a34a' 
-            },
-          ].map((tab) => {
-            // This local isActive is the sub-tab highlight, not the TabPane flag from useTabActive().
-            const isActive = activeTab === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                onPress={() => setActiveTab(tab.key as any)}
-                style={{
-                  flex: 1,
-                  paddingVertical: 9,
-                  borderRadius: 14,
-                  flexDirection: 'row',
-                  gap: 5,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: isActive ? tab.activeBg : tab.inactiveBg,
-                  borderWidth: 1.5,
-                  borderColor: isActive ? tab.activeBorder : tab.inactiveBorder,
-                  boxShadow: shadowCss(isActive ? tab.activeBg : 'transparent', isActive ? 0.35 : 0, 0, 4, 8)}}
-              >
-                <Feather name={tab.icon} size={13} color={isActive ? '#ffffff' : tab.inactiveText} />
-                <Text numberOfLines={1} style={{
-                  fontFamily: 'Roboto',
-                  fontSize: 11.5,
-                  fontWeight: '900',
-                  color: isActive ? '#ffffff' : tab.inactiveText
-                }}>
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </Animated.View>
-
-      {/* Exams and Assignments share one FlatList (pull-to-refresh, empty state, per-type card renderer);
-          the Past Scribes sub-tab renders a search bar and its own list in the else branch. */}
-      {activeTab === 'requests' || activeTab === 'assignments' ? (
-      <FlatList
-        // Desktop: cards in columns (the key remounts the list when the column count changes).
-        key={`cols-${columns}`}
-        numColumns={columns}
-        columnWrapperStyle={desktopRowStyle(columns)}
-        style={{ flex: 1 }}
-        data={activeTab === 'requests' ? requests : assignmentRequests}
-        keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={{ paddingHorizontal: inShell ? 0 : 16, paddingTop: 8, paddingBottom: 100 }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />
-        }
-        ListEmptyComponent={
-          <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.06, 0, 6, 16), alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
-            <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: THEME.soft, ...gradient(THEME.heroGradient), borderWidth: 1, borderColor: THEME.softBorder, alignItems: 'center', justifyContent: 'center' }}>
-              <Feather name="inbox" size={28} color={THEME.accentText} />
-            </View>
-            <Text style={{ fontFamily: 'Roboto', fontSize: 16, fontWeight: '900', color: '#0f172a', marginTop: 12 }}>
-              {activeTab === 'requests' ? t('no_requests_found') : 'No assignments found'}
-            </Text>
-            <Text style={{ fontFamily: 'Roboto', fontSize: 12, color: '#64748b', marginTop: 4, textAlign: 'center' }}>
-              {activeTab === 'requests' ? t('no_requests_desc') : 'Request a helper to write or complete assignments for you.'}
-            </Text>
-            <TouchableOpacity
-              onPress={() => {
-                if (activeTab === 'requests') {
-                  router.push('/console/student/request_form' as any);
-                } else {
-                  router.push('/console/student/assignment_form' as any);
-                }
-              }}
-              style={{ marginTop: 16, backgroundColor: '#2563eb', ...gradient(THEME.buttonGradient), flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 20, borderRadius: 12, boxShadow: shadowCss(THEME.shadow, 0.2, 0, 4, 8)}}
-            >
-              <Feather name="plus" size={14} color="#ffffff" />
-              <Text style={{ fontFamily: 'Roboto', color: '#fff', fontWeight: '800', fontSize: 12.5 }}>
-                {activeTab === 'requests' ? 'Create Request' : 'Create Assignment'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        }
-        renderItem={(info) => <DesktopCell columns={columns}>{(({ item, index }) => {
+  /** One card in the list (exam or assignment, depending on the sub-tab). */
+  const renderListItem = (info: { item: any; index: number }) => <DesktopCell columns={columns}>{(({ item, index }) => {
           // Assignments use their own card renderer; everything below builds the exam card.
           if (activeTab === 'assignments') {
             return renderAssignmentCard(item, index);
@@ -1073,7 +923,208 @@ export default function StudentRequestsView() {
               onSOS={isToday ? handleSOS : undefined}
             />
           );
-        })(info)}</DesktopCell>}
+        })(info)}</DesktopCell>;
+
+  // Layout: themed gradient page -> top action/sub-tab panel -> list for the selected sub-tab -> modals.
+  return (
+    <View style={inShell ? { flex: 1 } : [{ flex: 1, backgroundColor: THEME.page }, gradient(THEME.pageGradient)]}>
+      {/* Soft colour orb for depth behind the cards */}
+      {!inShell && <View pointerEvents="none" style={{ position: 'absolute', top: -70, right: -80, width: 240, height: 240, borderRadius: 120, backgroundColor: THEME.orb }} />}
+
+      {/* Top Filter & Action Panel */}
+      <Animated.View entering={rise(0)} style={{
+        backgroundColor: '#ffffff',
+        marginHorizontal: inShell ? 0 : 16,
+        marginTop: 16,
+        marginBottom: 12,
+        borderRadius: 24,
+        borderWidth: 1.5,
+        borderColor: THEME.cardBorder,
+        padding: 16,
+        boxShadow: shadowCss(THEME.shadow, 0.1, 0, 6, 14),
+      }}>
+        {/* Row 1: 2 equal-width 50/50 action buttons */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+          {/* Find Scribes: opens the scribe directory without a pre-selected request */}
+          <TouchableOpacity
+            onPress={() => setShowScribeDirectory(true)}
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              borderWidth: 1.5,
+              borderColor: '#2563eb',
+              paddingVertical: 10,
+              borderRadius: 14,
+              backgroundColor: '#ffffff'
+            }}
+          >
+            <Feather name="search" size={14} color="#2563eb" />
+            <Text style={{ fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#2563eb' }}>{t('find_scribes')}</Text>
+          </TouchableOpacity>
+
+          {/* New Request: asks whether to create an exam scribe or an assignment writer request */}
+          <TouchableOpacity
+            onPress={() => {
+              alertBox(
+                'Select Request Type',
+                'What type of request would you like to create?',
+                [
+                  { text: t('cancel'), style: 'cancel' },
+                  { text: 'Exam Scribe', onPress: () => router.push('/console/student/request_form' as any) },
+                  { text: 'Assignment Writer', onPress: () => router.push('/console/student/assignment_form' as any) }
+                ]
+              );
+            }}
+            style={{ 
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              backgroundColor: '#2563eb',
+              ...gradient(THEME.buttonGradient),
+              paddingVertical: 10, 
+              borderRadius: 14,
+              boxShadow: '0px 4px 8px rgba(37,99,235,0.25)'}}
+          >
+            <Feather name="plus" size={14} color="#fff" />
+            <Text style={{ fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#fff' }}>{t('new_request')}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Tab Switcher Slider */}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {[
+            { 
+              key: 'requests', 
+              label: t('exams'), 
+              icon: 'file-text' as const,
+              activeBg: '#2563eb', 
+              activeBorder: '#2563eb', 
+              inactiveBg: '#eff6ff', 
+              inactiveBorder: '#bfdbfe', 
+              inactiveText: '#2563eb' 
+            },
+            { 
+              key: 'assignments', 
+              label: t('assignments'), 
+              icon: 'edit-3' as const,
+              activeBg: '#f97316', 
+              activeBorder: '#f97316', 
+              inactiveBg: '#fff7ed', 
+              inactiveBorder: '#fed7aa', 
+              inactiveText: '#ea580c' 
+            },
+            { 
+              key: 'past_scribes', 
+              label: t('past_scribes'), 
+              icon: 'users' as const,
+              activeBg: '#16a34a', 
+              activeBorder: '#16a34a', 
+              inactiveBg: '#f0fdf4', 
+              inactiveBorder: '#bbf7d0', 
+              inactiveText: '#16a34a' 
+            },
+          ].map((tab) => {
+            // This local isActive is the sub-tab highlight, not the TabPane flag from useTabActive().
+            const isActive = activeTab === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                onPress={() => setActiveTab(tab.key as any)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 9,
+                  borderRadius: 14,
+                  flexDirection: 'row',
+                  gap: 5,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: isActive ? tab.activeBg : tab.inactiveBg,
+                  borderWidth: 1.5,
+                  borderColor: isActive ? tab.activeBorder : tab.inactiveBorder,
+                  boxShadow: shadowCss(isActive ? tab.activeBg : 'transparent', isActive ? 0.35 : 0, 0, 4, 8)}}
+              >
+                <Feather name={tab.icon} size={13} color={isActive ? '#ffffff' : tab.inactiveText} />
+                <Text numberOfLines={1} style={{
+                  fontFamily: 'Roboto',
+                  fontSize: 11.5,
+                  fontWeight: '900',
+                  color: isActive ? '#ffffff' : tab.inactiveText
+                }}>
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </Animated.View>
+
+      {/* Exams and Assignments share one FlatList (pull-to-refresh, empty state, per-type card renderer);
+          the Past Scribes sub-tab renders a search bar and its own list in the else branch. */}
+      {activeTab === 'requests' || activeTab === 'assignments' ? (
+      <FlatList
+        // Desktop: cards in columns (the key remounts the list when the column count changes).
+        key={`cols-${columns}`}
+        numColumns={columns}
+        columnWrapperStyle={desktopRowStyle(columns)}
+        style={{ flex: 1 }}
+        data={activeItems}
+        keyExtractor={(item) => item.id.toString()}
+        contentContainerStyle={{ paddingHorizontal: inShell ? 0 : 16, paddingTop: 8, paddingBottom: 100 }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />
+        }
+        ListFooterComponent={completedItems.length > 0 ? (
+          <View style={{ marginTop: activeItems.length > 0 ? 8 : 0 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, paddingHorizontal: 2 }}>
+              <Feather name="check-circle" size={16} color="#16a34a" />
+              <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '800', color: '#0f172a' }} accessibilityRole="header">
+                {t('status_completed')}
+              </Text>
+              <View style={{ backgroundColor: '#dcfce7', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
+                <Text style={{ fontFamily: 'Roboto', fontSize: 11.5, fontWeight: '800', color: '#15803d' }}>{completedItems.length}</Text>
+              </View>
+            </View>
+            <View style={columns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', gap: 16 } : undefined}>
+              {completedItems.map((item, index) => (
+                <React.Fragment key={`done-${item.id}`}>{renderListItem({ item, index })}</React.Fragment>
+              ))}
+            </View>
+          </View>
+        ) : null}
+        ListEmptyComponent={completedItems.length > 0 ? null : 
+          <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.06, 0, 6, 16), alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
+            <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: THEME.soft, ...gradient(THEME.heroGradient), borderWidth: 1, borderColor: THEME.softBorder, alignItems: 'center', justifyContent: 'center' }}>
+              <Feather name="inbox" size={28} color={THEME.accentText} />
+            </View>
+            <Text style={{ fontFamily: 'Roboto', fontSize: 16, fontWeight: '900', color: '#0f172a', marginTop: 12 }}>
+              {activeTab === 'requests' ? t('no_requests_found') : 'No assignments found'}
+            </Text>
+            <Text style={{ fontFamily: 'Roboto', fontSize: 12, color: '#64748b', marginTop: 4, textAlign: 'center' }}>
+              {activeTab === 'requests' ? t('no_requests_desc') : 'Request a helper to write or complete assignments for you.'}
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                if (activeTab === 'requests') {
+                  router.push('/console/student/request_form' as any);
+                } else {
+                  router.push('/console/student/assignment_form' as any);
+                }
+              }}
+              style={{ marginTop: 16, backgroundColor: '#2563eb', ...gradient(THEME.buttonGradient), flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 20, borderRadius: 12, boxShadow: shadowCss(THEME.shadow, 0.2, 0, 4, 8)}}
+            >
+              <Feather name="plus" size={14} color="#ffffff" />
+              <Text style={{ fontFamily: 'Roboto', color: '#fff', fontWeight: '800', fontSize: 12.5 }}>
+                {activeTab === 'requests' ? 'Create Request' : 'Create Assignment'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        }
+        renderItem={renderListItem}
       />
       ) : (
         // Past Scribes sub-tab: search + one card per scribe (components/student/PastScribesList)
