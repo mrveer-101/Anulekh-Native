@@ -386,8 +386,6 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
     );
   };
 
-  // SOS Emergency Scribe Broadcast
-  const [sosSendingId, setSosSendingId] = useState<number | null>(null);
   // Which schedule cards are expanded (the featured "next exam" card starts collapsed)
   const [expandedExamIds, setExpandedExamIds] = useState<Set<string>>(new Set());
 
@@ -399,68 +397,6 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
       if (next.has(key)) next.delete(key); else next.add(key);
       return next;
     });
-  };
-
-  /**
-   * Emergency SOS for a confirmed exam whose scribe dropped out.
-   * After the student confirms, it reopens the exam request (status 'pending', scribe cleared,
-   * is_emergency 'yes'), inserts a high-priority `notifications` row for every approved scribe,
-   * then reloads the home so the card shows as SOS. `sosSendingId` drives the button spinner.
-   */
-  const handleSosBroadcast = (exam: any) => {
-    alertBox(
-      '🚨 Emergency SOS Broadcast',
-      `Your scribe for "${exam.subject || 'your exam'}" cancelled? This sends a high-priority alert to all nearby volunteer scribes and reopens your request so someone can step in. Continue?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Send SOS',
-          style: 'destructive',
-          onPress: async () => {
-            setSosSendingId(exam.id);
-            try {
-              // 1. Reopen the request so a new scribe can apply, and flag it as emergency SOS.
-              const { error: reqErr } = await api
-                .from('exam_requests')
-                .update({ status: 'pending', scribe_id: null, is_emergency: 'yes' })
-                .eq('id', exam.id);
-              if (reqErr) throw reqErr;
-
-              // 2. Alert all approved scribes with a high-priority notification.
-              const { data: scribes } = await api
-                .from('profiles')
-                .select('*')
-                .eq('role', 'scribe')
-                .eq('verification_status', 'approved');
-
-              const title = '🚨 URGENT: Scribe Needed';
-              const message = `A candidate urgently needs a scribe for "${exam.subject || 'an exam'}" on ${exam.exam_date || 'the exam day'} at ${exam.exam_venue || 'the venue'}. Open now to help.`;
-
-              // One notification per scribe, inserted one after another.
-              for (const scribe of scribes || []) {
-                await api.from('notifications').insert({
-                  user_id: scribe.id,
-                  title,
-                  message,
-                  is_read: 0,
-                  created_at: new Date().toISOString(),
-                });
-              }
-
-              alertBox(
-                'SOS Sent',
-                `Your emergency request was broadcast to ${(scribes || []).length} available scribe(s). You'll be notified as soon as someone applies.`
-              );
-              await fetchSession();
-            } catch (err: any) {
-              alertBox(t('error'), err.message || 'Failed to send SOS broadcast.');
-            } finally {
-              setSosSendingId(null);
-            }
-          },
-        },
-      ]
-    );
   };
 
   // First load with no cached snapshot yet: full-screen spinner.

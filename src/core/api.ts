@@ -152,22 +152,6 @@ class QueryBuilder {
   }
 
   /**
-   * Intended as a `field >= value` filter.
-   * Caveat: the backend currently only distinguishes 'neq'; any other operator (including 'gte')
-   * is applied as equality, so this behaves like `.eq()` today. Unused in the app at present.
-   */
-  gte(field: string, value: any) {
-    this.filters.push({ column: field, operator: 'gte', value });
-    return this;
-  }
-
-  /** Intended as a `field <= value` filter. Same caveat as `gte`: the backend treats it as equality. */
-  lte(field: string, value: any) {
-    this.filters.push({ column: field, operator: 'lte', value });
-    return this;
-  }
-
-  /**
    * Sorts SELECT results by one column (a later call replaces an earlier one).
    * @param field     Column name (the backend strips anything that isn't alphanumeric or `_`).
    * @param ascending Defaults to true.
