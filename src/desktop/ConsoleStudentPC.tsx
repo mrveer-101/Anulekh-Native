@@ -14,7 +14,7 @@
  * states via Pressable), so this component is meant for react-native-web.
  */
 import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, Image, Platform } from 'react-native';
+import { View, Text, Pressable, ScrollView, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { supabase } from '@/core/supabase';
@@ -30,6 +30,7 @@ import SharedSettingsView from '@/components/shared/SharedSettingsView';
 import { TabPane } from '@/components/ui/TabPane';
 import { DesktopShellProvider } from '@/desktop/layout';
 import { useLanguage } from '@/core/translation';
+import { AnulekhLogo } from '@/components/ui/AnulekhLogo';
 
 /**
  * Props for {@link ConsoleStudentPC}.
@@ -163,20 +164,7 @@ export default function ConsoleStudentPC({
               transform: [{ scale: hovered ? 1.02 : 1 }],
             })}
           >
-            <View style={{
-              width: 40, height: 40, borderRadius: 12,
-              backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center',
-              padding: 1.5,
-              overflow: 'hidden',
-              shadowColor: '#0F172A', shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.08, shadowRadius: 10, elevation: 4, borderWidth: 1.5, borderColor: '#F8FAFC',
-            }}>
-              <Image
-                source={require('@/assets/images/Anulekh_Logo.png')}
-                style={{ width: '100%', height: '100%', borderRadius: 9 }}
-                resizeMode="cover"
-              />
-            </View>
+            <AnulekhLogo size={40} />
             {!isCollapsed && (
               <>
                 <View style={{ width: 1.5, height: 24, backgroundColor: '#CBD5E1', marginHorizontal: 10 }} />

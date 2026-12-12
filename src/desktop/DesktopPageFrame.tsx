@@ -7,10 +7,11 @@
  * "window", instead of stretching it edge to edge. Narrow windows are unaffected.
  */
 import React from 'react';
-import { Image, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { DesktopFrameContext, DesktopFrameWidth, useIsDesktopWeb } from '@/desktop/layout';
+import { AnulekhLogo } from '@/components/ui/AnulekhLogo';
 
 const FRAME_MAX_WIDTH: Record<DesktopFrameWidth, number> = { page: 1040, form: 760, narrow: 520, auth: 1040 };
 // The 'auth' brand panel needs this much window width; below it the form is shown alone (narrow).
@@ -36,9 +37,7 @@ function AuthBrandPanel() {
       } as any}
     >
       <View>
-        <View style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: '#ffffff', padding: 4, overflow: 'hidden' }}>
-          <Image source={require('@/assets/images/Anulekh_Logo.png')} style={{ width: '100%', height: '100%', borderRadius: 14 }} resizeMode="cover" />
-        </View>
+        <AnulekhLogo size={64} />
         <Text style={{ fontFamily: 'Roboto', marginTop: 28, fontSize: 32, lineHeight: 38, fontWeight: '900', color: '#ffffff', letterSpacing: -0.6 }}>
           A Scribe for every Voice, dignity for every Exam.
         </Text>
@@ -92,9 +91,7 @@ export function DesktopPageFrame({ width, children }: { width?: DesktopFrameWidt
           accessibilityLabel="Anulekh home"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, cursor: 'pointer' } as any}
         >
-          <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: '#ffffff', overflow: 'hidden', borderWidth: 1, borderColor: '#e2e8f0' }}>
-            <Image source={require('@/assets/images/Anulekh_Logo.png')} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-          </View>
+          <AnulekhLogo size={36} accessibilityLabel={null} />
           <Text style={{
             fontFamily: Platform.select({
               ios: 'System',

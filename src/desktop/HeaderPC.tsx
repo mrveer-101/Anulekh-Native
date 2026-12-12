@@ -14,9 +14,10 @@
  * styles (cast to `any` because React Native's types don't include them).
  */
 import React from 'react';
-import { View, Text, Pressable, Image } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
+import { AnulekhLogo } from '@/components/ui/AnulekhLogo';
 
 /**
  * Props for HeaderPC.
@@ -71,22 +72,7 @@ export default function HeaderPC({ activeTab = 'home', onNavigateSection }: Head
           transform: [{ scale: hovered ? 1.02 : 1 }],
         })}
       >
-        <View style={{
-          width: 44, height: 44, borderRadius: 14,
-          backgroundColor: '#ffffff',
-          borderWidth: 1.5, borderColor: 'rgba(37,99,235,0.25)',
-          alignItems: 'center', justifyContent: 'center',
-          padding: 1,
-          shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.15, shadowRadius: 10, elevation: 3,
-          overflow: 'hidden',
-        }}>
-          <Image
-            source={require('@/assets/images/Anulekh_Logo.png')}
-            style={{ width: '100%', height: '100%', borderRadius: 11 }}
-            resizeMode="cover"
-          />
-        </View>
+        <AnulekhLogo size={44} />
 
         <View>
           <Text style={{

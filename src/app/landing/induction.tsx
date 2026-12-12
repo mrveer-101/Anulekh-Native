@@ -19,7 +19,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { View, Text, TouchableOpacity, ScrollView, Image as RNImage, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -38,6 +38,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useLanguage } from '@/core/translation';
+import { AnulekhLogo } from '@/components/ui/AnulekhLogo';
 
 // Translation dictionary for English, Hindi, and Gujarati
 /**
@@ -382,34 +383,9 @@ export default function OnboardingCarousel() {
             width: '100%', maxWidth: 340, alignSelf: 'center',
             minHeight: 400, justifyContent: 'center',
           }}>
-            {/* Clean rounded container for the logo — fades in once */}
+            {/* Logo — the badge image as designed (no extra box around it); fades in once */}
             <Animated.View entering={enter(FadeIn.delay(120).duration(300))}>
-            <View style={{
-              width: 110,
-              height: 110,
-              backgroundColor: '#ffffff',
-              borderWidth: 1.5,
-              borderColor: '#e2e8f0',
-              borderRadius: 24,
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 24,
-              // boxShadow fades with the tile; an Android `elevation` shadow stays dark while it fades in.
-              boxShadow: '0px 8px 16px rgba(37,99,235,0.12)',
-              padding: 6,
-            }}>
-              <RNImage 
-                source={require('../../../assets/images/Anulekh_Logo.png')} 
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  borderRadius: 18,
-                }}
-                resizeMode="contain"
-                accessible={true}
-                accessibilityLabel="Anulekh Logo"
-              />
-            </View>
+            <AnulekhLogo size={96} style={{ marginBottom: 24 }} />
             </Animated.View>
 
             <Animated.View entering={enter(FadeInDown.delay(180).duration(420))} style={{ width: '100%', alignItems: 'center' }}>
@@ -534,33 +510,9 @@ export default function OnboardingCarousel() {
             width: '100%', maxWidth: 340, alignSelf: 'center',
             minHeight: 450, justifyContent: 'center',
           }}>
-            {/* White rounded corner square container for the logo — fades in once */}
+            {/* Logo — the badge image as designed (no extra box around it); fades in once */}
             <Animated.View entering={enter(FadeIn.delay(120).duration(300))}>
-            <View style={{
-              width: 100,
-              height: 100,
-              backgroundColor: '#ffffff',
-              borderWidth: 1.5,
-              borderColor: '#e2e8f0',
-              borderRadius: 22,
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 20,
-              boxShadow: '0px 6px 12px rgba(100,116,139,0.08)',
-              padding: 6,
-            }}>
-              <RNImage 
-                source={require('../../../assets/images/Anulekh_Logo.png')} 
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  borderRadius: 14,
-                }}
-                resizeMode="contain"
-                accessible={true}
-                accessibilityLabel="Anulekh Logo"
-              />
-            </View>
+            <AnulekhLogo size={88} style={{ marginBottom: 20 }} />
             </Animated.View>
             
             <Text 

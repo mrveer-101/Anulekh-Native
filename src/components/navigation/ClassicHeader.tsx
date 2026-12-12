@@ -22,6 +22,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '@/core/translation';
+import { AnulekhLogo } from '@/components/ui/AnulekhLogo';
 
 export interface ClassicHeaderProps {
   /** Role theme: 'student' (blue accents) or 'scribe' (green accents). */
@@ -97,32 +98,8 @@ export function ClassicHeader({
       >
         {/* Logo & Modern Brand Wordmark with Subtitle */}
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          {/* Brand Logo with shiny white border and deep shade */}
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 14,
-              backgroundColor: '#ffffff',
-              borderWidth: 2,
-              borderColor: '#ffffff',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 1.5,
-              overflow: 'hidden',
-              shadowColor: '#0f172a',
-              shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: 0.16,
-              shadowRadius: 14,
-              elevation: 6,
-            }}
-          >
-            <Image
-              source={require('../../../assets/images/Anulekh_Logo.png')}
-              style={{ width: '100%', height: '100%', borderRadius: 10 }}
-              resizeMode="cover"
-            />
-          </View>
+          {/* Brand logo — the badge image as designed (it has its own white tile and shadow) */}
+          <AnulekhLogo size={44} />
 
           {/* Inset vertical divider line */}
           <View style={{ width: 1.5, height: 24, backgroundColor: '#CBD5E1', marginHorizontal: 12 }} />

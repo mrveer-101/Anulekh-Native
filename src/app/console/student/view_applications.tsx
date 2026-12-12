@@ -23,7 +23,7 @@
  * Styling mixes NativeWind `className` utilities and inline styles (no StyleSheet).
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Modal, TextInput, Image, Platform } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Modal, TextInput, Platform } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -31,6 +31,7 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/core/supabase';
 import { useInDesktopFrame } from '@/desktop/layout';
 import { useLanguage } from '@/core/translation';
+import { AnulekhLogo } from '@/components/ui/AnulekhLogo';
 
 /** One `scribe_applications` row as shown on this screen, plus data added by fetchApplications. */
 interface Application {
@@ -422,22 +423,7 @@ export default function ViewApplicationsPage() {
         }}>
           {/* Logo & Modern Brand Wordmark with Subtitle */}
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={{
-              width: 44, height: 44, borderRadius: 14,
-              backgroundColor: '#ffffff',
-              borderWidth: 1.5, borderColor: '#F8FAFC',
-              alignItems: 'center', justifyContent: 'center',
-              padding: 1.5,
-              overflow: 'hidden',
-              shadowColor: '#0F172A', shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.08, shadowRadius: 10, elevation: 4,
-            }}>
-              <Image 
-                source={require('../../../../assets/images/Anulekh_Logo.png')} 
-                style={{ width: '100%', height: '100%', borderRadius: 11 }}
-                resizeMode="cover"
-              />
-            </View>
+            <AnulekhLogo size={44} />
 
             {/* Inset vertical divider line */}
             <View style={{ width: 1.5, height: 24, backgroundColor: '#CBD5E1', marginHorizontal: 12 }} />

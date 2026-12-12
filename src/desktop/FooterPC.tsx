@@ -9,9 +9,10 @@
  * passed to Pressable's style/children functions (no effect on native).
  */
 import React from 'react';
-import { View, Text, Pressable, Image } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
+import { AnulekhLogo } from '@/components/ui/AnulekhLogo';
 
 /**
  * Props for FooterPC.
@@ -55,19 +56,7 @@ export default function FooterPC({ onNavigateSection }: FooterPCProps) {
           {/* Column 1: Brand Info & Mission Statement */}
           <View style={{ width: 320 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-              <View style={{
-                width: 38, height: 38, borderRadius: 12,
-                backgroundColor: '#ffffff',
-                alignItems: 'center', justifyContent: 'center',
-                padding: 1,
-                overflow: 'hidden',
-              }}>
-                <Image
-                  source={require('@/assets/images/Anulekh_Logo.png')}
-                  style={{ width: '100%', height: '100%', borderRadius: 9 }}
-                  resizeMode="cover"
-                />
-              </View>
+              <AnulekhLogo size={38} />
               <Text style={{ fontSize: 22, fontWeight: '900', color: '#ffffff', letterSpacing: -0.5 }}>
                 Anulekh
               </Text>
