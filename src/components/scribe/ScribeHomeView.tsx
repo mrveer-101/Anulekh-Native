@@ -286,14 +286,21 @@ export default function ScribeHomeView() {
           return getStudentAvgRating(b.student_id) - getStudentAvgRating(a.student_id);
         });
 
-      // Attach the exam/assignment each invitation refers to (in parallel)
-      const enrichedInvitations = await Promise.all(
-        (invitations || []).map(async (invite: any) => {
-          const table = invite.type === 'assignment' ? 'assignment_requests' : 'exam_requests';
-          const { data } = await api.from(table).select('*').eq('id', invite.request_id).single();
-          return { ...invite, details: data };
-        })
-      );
+      // Attach the exam/assignment each invitation refers to: two requests in total (`in` filter)
+      const invites = invitations || [];
+      const inviteIds = (type: 'exam' | 'assignment') => invites.filter((i: any) => (i.type === 'assignment') === (type === 'assignment')).map((i: any) => i.request_id);
+      const [{ data: inviteExams }, { data: inviteAssigns }] = await Promise.all([
+        api.from('exam_requests').select('*').in('id', inviteIds('exam')),
+        api.from('assignment_requests').select('*').in('id', inviteIds('assignment')),
+      ]);
+      const inviteDetails = new Map<string, any>([
+        ...(inviteExams || []).map((e: any) => [`exam-${e.id}`, e] as [string, any]),
+        ...(inviteAssigns || []).map((a: any) => [`assignment-${a.id}`, a] as [string, any]),
+      ]);
+      const enrichedInvitations: any[] = invites.map((invite: any) => ({
+        ...invite,
+        details: inviteDetails.get(`${invite.type === 'assignment' ? 'assignment' : 'exam'}-${invite.request_id}`) ?? null,
+      }));
 
       // Only confirmed commitments where this scribe hasn't rejected the request and is not still unaccepted (invited/pending)
       const validCommitments = (committed || []).filter((exam: any) => {

@@ -228,43 +228,41 @@ export default function ScribeCommitmentsView() {
       ]);
       if (error) throw error;
 
-      // Attach each application's request details (assignments are mapped into the exam card shape)
-      const enriched = await Promise.all(
-        (data || []).map(async (app: any) => {
-          let details = null;
-          if (app.type === 'assignment') {
-            const { data: assign } = await api
-              .from('assignment_requests')
-              .select('*')
-              .eq('id', app.request_id)
-              .single();
-            if (assign) {
-              details = {
-                id: assign.id,
-                subject: assign.subject || 'Assignment',
-                exam_type: 'Assignment: ' + assign.academic_level,
-                exam_date: assign.deadline,
-                exam_venue: assign.description || 'No instructions provided.',
-                exam_language: 'Written',
-                student_name: assign.student_name || 'Student',
-                education_grade: assign.academic_level,
-                status: assign.status
-              };
-            }
-          } else {
-            const { data: exam } = await api
-              .from('exam_requests')
-              .select('*')
-              .eq('id', app.request_id)
-              .single();
-            details = exam;
+      // Attach each application's request details: all exams and all assignments in two requests
+      // (`in` filter) instead of one per application. Assignments are mapped into the exam card shape.
+      const apps = data || [];
+      const idsOf = (type: 'exam' | 'assignment') => apps.filter((app: any) => (app.type === 'assignment') === (type === 'assignment')).map((app: any) => app.request_id);
+      const [{ data: examRows }, { data: assignRows }] = await Promise.all([
+        api.from('exam_requests').select('*').in('id', idsOf('exam')),
+        api.from('assignment_requests').select('*').in('id', idsOf('assignment')),
+      ]);
+      const examsById = new Map((examRows || []).map((e: any) => [String(e.id), e]));
+      const assignsById = new Map((assignRows || []).map((a: any) => [String(a.id), a]));
+      const enriched = apps.map((app: any) => {
+        let details = null;
+        if (app.type === 'assignment') {
+          const assign: any = assignsById.get(String(app.request_id));
+          if (assign) {
+            details = {
+              id: assign.id,
+              subject: assign.subject || 'Assignment',
+              exam_type: 'Assignment: ' + assign.academic_level,
+              exam_date: assign.deadline,
+              exam_venue: assign.description || 'No instructions provided.',
+              exam_language: 'Written',
+              student_name: assign.student_name || 'Student',
+              education_grade: assign.academic_level,
+              status: assign.status
+            };
           }
-          return {
-            ...app,
-            examDetails: details || undefined
-          };
-        })
-      );
+        } else {
+          details = examsById.get(String(app.request_id)) || null;
+        }
+        return {
+          ...app,
+          examDetails: details || undefined
+        };
+      });
 
       // 3. Show the fresh data and save it for the next visit.
       const snapshot: CommitmentsSnapshot = {

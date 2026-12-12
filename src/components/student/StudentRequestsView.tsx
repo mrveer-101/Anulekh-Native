@@ -244,25 +244,26 @@ export default function StudentRequestsView() {
 
       // 3. Scribe profiles (matched assignments, matched exams, past scribes) in one batch + applicant counts
       const pastScribeIds = Array.from(new Set((pastExams || []).map((e: any) => e.scribe_id)));
-      const [scribes, applicantResults] = await Promise.all([
+      const [scribes, { data: allApps }] = await Promise.all([
         getProfilesByIds([
           ...(assignmentData || []).filter((a: any) => a.status === 'matched').map((a: any) => a.scribe_id),
           ...(data || []).filter((e: any) => e.status === 'matched').map((e: any) => e.scribe_id),
           ...pastScribeIds,
         ]),
-        Promise.all((data || []).map((exam: any) =>
-          api.from('scribe_applications').select('id').eq('request_id', exam.id)
-        )),
+        // Every application on these requests in one request; counted per request below
+        api.from('scribe_applications').select('request_id').in('request_id', (data || []).map((exam: any) => exam.id)),
       ]);
+      const appCounts = new Map<string, number>();
+      (allApps || []).forEach((app: any) => appCounts.set(String(app.request_id), (appCounts.get(String(app.request_id)) || 0) + 1));
 
-      // Attach matched scribe profiles and applicant counts (applicantResults is index-aligned with data).
+      // Attach matched scribe profiles and applicant counts.
       const enrichedAssignments = (assignmentData || []).map((assign: any) => ({
         ...assign,
         scribeProfile: (assign.status === 'matched' && assign.scribe_id && scribes.get(assign.scribe_id)) || undefined,
       }));
-      const enrichedRequests = (data || []).map((exam: any, i: number) => ({
+      const enrichedRequests = (data || []).map((exam: any) => ({
         ...exam,
-        applicationCount: applicantResults[i]?.data ? applicantResults[i].data.length : 0,
+        applicationCount: appCounts.get(String(exam.id)) || 0,
         scribeProfile: (exam.status === 'matched' && exam.scribe_id && scribes.get(exam.scribe_id)) || undefined,
       }));
 

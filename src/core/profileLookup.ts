@@ -13,9 +13,9 @@ import { profileMemo as cache } from '@/core/screenCache';
  * Batched, short-lived lookup of other users' profiles (e.g. the scribe matched to each exam).
  *
  * Several screens need the same handful of profiles. Instead of one request per card, this helper
- * de-duplicates the ids, fetches the missing ones in parallel, and remembers results for a couple of
- * minutes so switching between Home, Plan and Requests doesn't fetch them again. Cleared on sign-out.
- * (The backend has no `in (...)` filter yet, so one request per *unique* id is the floor for now.)
+ * de-duplicates the ids, fetches all the missing ones in one request (`in` filter), and remembers
+ * results for a couple of minutes so switching between Home, Plan and Requests doesn't fetch them
+ * again. Cleared on sign-out.
  */
 
 /** How long a cached profile (or a cached "not found") is reused before being refetched: 2 minutes. */
@@ -31,18 +31,15 @@ export async function getProfilesByIds(ids: (string | null | undefined)[]): Prom
     return !hit || now - hit.at > TTL_MS;
   });
 
-  // Fetch each missing profile in parallel (GET profiles?id=eq.<id>, single row). Failures are cached
-  // as null too, so a broken id is not retried on every render within the TTL.
-  await Promise.all(
-    missing.map(async (id) => {
-      try {
-        const { data } = await api.from('profiles').select('*').eq('id', id).single();
-        cache.set(id, { profile: data ?? null, at: now });
-      } catch {
-        cache.set(id, { profile: null, at: now });
-      }
-    }),
-  );
+  // Fetch all missing profiles in one request. Ids not found are cached as null so they are not
+  // retried on every render within the TTL; on a failed request nothing is cached (retried next time).
+  if (missing.length > 0) {
+    const { data, error } = await api.from('profiles').select('*').in('id', missing);
+    if (!error) {
+      const found = new Map<string, any>((data || []).map((p: any) => [String(p.id), p]));
+      missing.forEach((id) => cache.set(id, { profile: found.get(id) ?? null, at: now }));
+    }
+  }
 
   // Build the answer from the (now up-to-date) cache.
   const result = new Map<string, any>();

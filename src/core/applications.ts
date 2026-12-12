@@ -2,7 +2,7 @@
  * core/applications — a student's actions on scribe applications, shared by the Home tab cards and
  * the full applications page (console/student/view_applications).
  *
- *  - `fetchPendingApplications(requests)`: pending applications for the given requests, each tagged with
+ *  - `fetchPendingApplications(requests)`: pending applications for the given requests (one request), each tagged with
  *    its request (`request`) so a card can show the subject.
  *  - `acceptApplication(app, request, table)`: accepts one scribe — the others are rejected, the request
  *    becomes `matched` with that scribe, and everyone involved is notified.
@@ -22,19 +22,17 @@ const notify = (userId: string, title: string, message: string) =>
     created_at: new Date().toISOString(),
   });
 
-/** Pending applications for these requests (one small query per request, run in parallel). */
+/** Pending applications for these requests, in one request (`in` filter). */
 export async function fetchPendingApplications(requests: any[]): Promise<any[]> {
-  const lists = await Promise.all(
-    requests.map(async (request) => {
-      const { data } = await api
-        .from('scribe_applications')
-        .select('*')
-        .eq('request_id', request.id)
-        .eq('status', 'pending');
-      return (data || []).map((app: any) => ({ ...app, request }));
-    })
-  );
-  return lists.flat();
+  const byId = new Map(requests.map((r) => [String(r.id), r]));
+  const { data } = await api
+    .from('scribe_applications')
+    .select('*')
+    .in('request_id', requests.map((r) => r.id))
+    .eq('status', 'pending');
+  return (data || [])
+    .filter((app: any) => byId.has(String(app.request_id)))
+    .map((app: any) => ({ ...app, request: byId.get(String(app.request_id)) }));
 }
 
 /** Accepts `app` for `request`. Throws if the request could not be updated. */

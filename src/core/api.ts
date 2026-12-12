@@ -152,6 +152,18 @@ class QueryBuilder {
   }
 
   /**
+   * Adds a `field IN (values)` filter, to load related rows in one request instead of one per row.
+   * Duplicates and empty values are dropped; an empty list returns no rows without a request.
+   * On a backend without `in` support the select is split into one `eq` request per value (results
+   * merged, so ordering/limit then apply per value) — see backendSupportsIn().
+   */
+  in(field: string, values: any[]) {
+    const unique = Array.from(new Set((values || []).filter((v) => v !== null && v !== undefined && v !== '')));
+    this.filters.push({ column: field, operator: 'in', value: unique });
+    return this;
+  }
+
+  /**
    * Sorts SELECT results by one column (a later call replaces an earlier one).
    * @param field     Column name (the backend strips anything that isn't alphanumeric or `_`).
    * @param ascending Defaults to true.
@@ -184,7 +196,12 @@ class QueryBuilder {
    * `{ data, error: null }`. Never rejects: network errors, non-2xx responses and non-JSON bodies all
    * resolve to `{ data: null, error: <string> }` (via friendlyAuthError).
    */
-  async execute() {
+  async execute(): Promise<any> {
+    const inFilter = this.filters.find((flt) => flt.operator === 'in');
+    if (inFilter && this.action === 'select') {
+      if (inFilter.value.length === 0) return { data: this.isSingle ? null : [], error: null };
+      if (!(await backendSupportsIn())) return this.executeInFallback(inFilter);
+    }
     // Only insert/update carry a row payload; select/delete send `data: undefined` (omitted).
     const data = this.action === 'insert' ? this.insertData : (this.action === 'update' ? this.updateData : undefined);
     const body = JSON.stringify({
@@ -209,10 +226,47 @@ class QueryBuilder {
     return result == null ? result : JSON.parse(JSON.stringify(result));
   }
 
+  /** Older backend: one `eq` request per value of the `in` filter, results merged. */
+  private async executeInFallback(inFilter: { column: string; operator: string; value: any[] }): Promise<any> {
+    const others = this.filters.filter((flt) => flt !== inFilter);
+    const results: any[] = await Promise.all(inFilter.value.map((v): Promise<any> => {
+      const q = new QueryBuilder(this.table);
+      q.filters = [...others, { column: inFilter.column, operator: 'eq', value: v }];
+      q.sortField = this.sortField;
+      q.sortAscending = this.sortAscending;
+      q.limitVal = this.limitVal;
+      return q.execute();
+    }));
+    const failed = results.find((r) => r?.error);
+    if (failed) return failed;
+    const rows = results.flatMap((r) => r?.data || []);
+    return { data: this.isSingle ? (rows[0] ?? null) : rows, error: null };
+  }
+
   // Support thenable for direct await calls
   then(onfulfilled?: (value: any) => any, onrejected?: (reason: any) => any) {
     return this.execute().then(onfulfilled, onrejected);
   }
+}
+
+/**
+ * Whether the backend understands the `in` filter (asked once, then remembered). Servers that support
+ * it reject a non-array `in` value with "'in' filter value must be an array"; older servers treat it
+ * as a normal equality and answer without an error. A network failure is not remembered.
+ */
+let inSupport: Promise<boolean> | null = null;
+function backendSupportsIn(): Promise<boolean> {
+  if (!inSupport) {
+    inSupport = sendQuery(JSON.stringify({
+      table: 'profiles', action: 'select', limit: 1,
+      filters: [{ column: 'id', operator: 'in', value: 'probe' }],
+    })).then((r) => {
+      if (typeof r?.error === 'string' && r.error.includes("'in' filter")) return true;
+      if (r?.error) { inSupport = null; return false; } // network/other error: ask again next time
+      return false;
+    });
+  }
+  return inSupport;
 }
 
 /** Identical in-flight SELECT requests, keyed by request body (see QueryBuilder.execute). */

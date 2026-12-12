@@ -31,6 +31,7 @@ import { ClassicHeader } from '@/components/navigation/ClassicHeader';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { api } from '@/core/api';
 import { acceptApplication, rejectApplication } from '@/core/applications';
+import { getProfilesByIds } from '@/core/profileLookup';
 import { useInDesktopFrame } from '@/desktop/layout';
 import { useLanguage } from '@/core/translation';
 
@@ -174,68 +175,43 @@ export default function ViewApplicationsPage() {
 
         if (error) throw error;
 
-        // Enrich each application with Scribe profile, achievements, and ratings
-        const enrichedApps = await Promise.all(
-          (apps || []).map(async (app: any) => {
-            // The applicant's profile.
-            const { data: profile } = await api
-              .from('profiles')
-              .select('*')
-              .eq('id', app.scribe_id)
-              .single();
+        // Enrich every application with the scribe's profile, achievement badges and rating.
+        // Four requests in total (profiles, completed exams, completed assignments, reviews), each
+        // covering all applicants at once, instead of four per applicant.
+        const scribeIds = (apps || []).map((app: any) => app.scribe_id);
+        const [profiles, { data: doneExams }, { data: doneAsgs }, { data: allReviews }] = await Promise.all([
+          getProfilesByIds(scribeIds),
+          api.from('exam_requests').select('scribe_id').in('scribe_id', scribeIds).eq('status', 'completed'),
+          api.from('assignment_requests').select('scribe_id').in('scribe_id', scribeIds).eq('status', 'completed'),
+          api.from('scribe_reviews').select('*').in('scribe_id', scribeIds),
+        ]);
+        const countBy = (rows: any[] | null, id: string) => (rows || []).filter((r: any) => r.scribe_id === id).length;
 
-            // Completed exams and assignments, counted to award achievement badges.
-            const { data: completedExams } = await api
-              .from('exam_requests')
-              .select('id')
-              .eq('scribe_id', app.scribe_id)
-              .eq('status', 'completed');
+        const enrichedApps = (apps || []).map((app: any) => {
+          const examCount = countBy(doneExams, app.scribe_id);
+          const asgCount = countBy(doneAsgs, app.scribe_id);
 
-            const { data: completedAsgs } = await api
-              .from('assignment_requests')
-              .select('id')
-              .eq('scribe_id', app.scribe_id)
-              .eq('status', 'completed');
+          // Badge thresholds: 5 / 15 / 30 completed exams, 1 / 5 completed assignments.
+          const achievements: string[] = [];
+          if (examCount >= 5) achievements.push('Bronze Volunteer');
+          if (examCount >= 15) achievements.push('Silver Volunteer');
+          if (examCount >= 30) achievements.push('Gold Elite Scribe');
+          if (asgCount >= 1) achievements.push('Assignment Ally');
+          if (asgCount >= 5) achievements.push('Submission Hero');
 
-            const examCount = completedExams ? completedExams.length : 0;
-            const asgCount = completedAsgs ? completedAsgs.length : 0;
+          // Rating = mean over reviews of each review's average of its five category scores (0 when unreviewed).
+          const reviews = (allReviews || []).filter((r: any) => r.scribe_id === app.scribe_id);
+          const finalRating = reviews.length === 0 ? 0 : reviews.reduce((sum: number, r: any) =>
+            sum + ((r.rating_punctuality || 0) + (r.rating_communication || 0) + (r.rating_speed || 0)
+              + (r.rating_behavior || 0) + (r.rating_overall || 0)) / 5.0, 0) / reviews.length;
 
-            // Badge thresholds: 5 / 15 / 30 completed exams, 1 / 5 completed assignments.
-            const achievements: string[] = [];
-            if (examCount >= 5) achievements.push('Bronze Volunteer');
-            if (examCount >= 15) achievements.push('Silver Volunteer');
-            if (examCount >= 30) achievements.push('Gold Elite Scribe');
-            if (asgCount >= 1) achievements.push('Assignment Ally');
-            if (asgCount >= 5) achievements.push('Submission Hero');
-            
-            // Rating = mean over reviews of each review's average of its five category scores (0 when unreviewed).
-            const { data: reviews } = await api
-              .from('scribe_reviews')
-              .select('*')
-              .eq('scribe_id', app.scribe_id);
-
-            let finalRating = 0;
-            if (reviews && reviews.length > 0) {
-              let sumExamAverages = 0;
-              reviews.forEach((r: any) => {
-                const punct = r.rating_punctuality || 0;
-                const comm = r.rating_communication || 0;
-                const speed = r.rating_speed || 0;
-                const behavior = r.rating_behavior || 0;
-                const overall = r.rating_overall || 0;
-                sumExamAverages += (punct + comm + speed + behavior + overall) / 5.0;
-              });
-              finalRating = sumExamAverages / reviews.length;
-            }
-
-            return {
-              ...app,
-              profile: profile || undefined,
-              rating: finalRating,
-              achievements
-            };
-          })
-        );
+          return {
+            ...app,
+            profile: profiles.get(app.scribe_id) || undefined,
+            rating: finalRating,
+            achievements,
+          };
+        });
 
         setApplications(enrichedApps);
       }
