@@ -83,27 +83,39 @@ interface ExamRequest {
 }
 
 /**
- * Splits requests into active (not completed) and completed.
- * Active: upcoming exams soonest first, then past-dated ones (most recent first), then undated.
- * Completed: most recent first.
+ * Splits requests into three blocks for the list:
+ *  - upcoming: not completed and the date is still ahead (soonest first; undated at the end)
+ *  - completed: most recent first
+ *  - expired: not completed but the date has passed (most recent first)
  */
 function orderByDate(items: any[], dateField: 'exam_date' | 'deadline') {
   const now = Date.now();
   const time = (item: any) => parseExamDate(item[dateField])?.getTime() ?? null;
-  const rank = (item: any) => {
-    const t = time(item);
-    if (t === null) return [2, 0];
-    return t >= now ? [0, t] : [1, -t];
-  };
-  const byRank = (a: any, b: any) => {
-    const [ra, ta] = rank(a); const [rb, tb] = rank(b);
-    return ra - rb || ta - tb;
-  };
   const isDone = (item: any) => String(item.status || '').toLowerCase() === 'completed';
+  const newestFirst = (x: any, y: any) => (time(y) ?? 0) - (time(x) ?? 0);
+  const upcoming = items.filter((i) => !isDone(i) && (time(i) ?? Infinity) >= now);
+  upcoming.sort((x, y) => (time(x) ?? Infinity) - (time(y) ?? Infinity));
   return {
-    active: items.filter((i) => !isDone(i)).sort(byRank),
-    completed: items.filter(isDone).sort((a, b) => (time(b) ?? 0) - (time(a) ?? 0)),
+    upcoming,
+    completed: items.filter(isDone).sort(newestFirst),
+    expired: items.filter((i) => !isDone(i) && (time(i) ?? Infinity) < now).sort(newestFirst),
   };
+}
+
+/** Heading that separates the blocks of the list: tinted icon, title, count and a rule to the edge. */
+function SectionHeader({ icon, title, count, color, bg }: { icon: React.ComponentProps<typeof Feather>['name']; title: string; count: number; color: string; bg: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 10 }}>
+      <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Feather name={icon} size={15} color={color} />
+      </View>
+      <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '800', color: '#0f172a' }} accessibilityRole="header">{title}</Text>
+      <View style={{ backgroundColor: bg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
+        <Text style={{ fontFamily: 'Roboto', fontSize: 11.5, fontWeight: '800', color }}>{count}</Text>
+      </View>
+      <View style={{ flex: 1, height: 1, backgroundColor: '#E2E8F0', marginLeft: 4 }} />
+    </View>
+  );
 }
 
 /** Everything the Requests tab shows, cached so the next visit paints instantly (see core/screenCache). */
@@ -744,7 +756,7 @@ export default function StudentRequestsView() {
   }
 
   // Selected sub-tab's list: active requests soonest-first on top, completed ones in their own block below.
-  const { active: activeItems, completed: completedItems } = orderByDate(
+  const { upcoming: activeItems, completed: completedItems, expired: expiredItems } = orderByDate(
     activeTab === 'requests' ? requests : assignmentRequests,
     activeTab === 'requests' ? 'exam_date' : 'deadline',
   );
@@ -1078,25 +1090,27 @@ export default function StudentRequestsView() {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />
         }
-        ListFooterComponent={completedItems.length > 0 ? (
-          <View style={{ marginTop: activeItems.length > 0 ? 8 : 0 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, paddingHorizontal: 2 }}>
-              <Feather name="check-circle" size={16} color="#16a34a" />
-              <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '800', color: '#0f172a' }} accessibilityRole="header">
-                {t('status_completed')}
-              </Text>
-              <View style={{ backgroundColor: '#dcfce7', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
-                <Text style={{ fontFamily: 'Roboto', fontSize: 11.5, fontWeight: '800', color: '#15803d' }}>{completedItems.length}</Text>
+        ListHeaderComponent={activeItems.length > 0 && (completedItems.length > 0 || expiredItems.length > 0) ? (
+          <SectionHeader icon="clock" title={t('section_upcoming')} count={activeItems.length} color="#2563eb" bg="#dbeafe" />
+        ) : null}
+        ListFooterComponent={completedItems.length + expiredItems.length > 0 ? (
+          <View style={{ marginTop: activeItems.length > 0 ? 10 : 0 }}>
+            {[
+              { key: 'done', items: completedItems, icon: 'check-circle' as const, title: t('status_completed'), color: '#15803d', bg: '#dcfce7' },
+              { key: 'expired', items: expiredItems, icon: 'alert-circle' as const, title: t('section_expired'), color: '#b45309', bg: '#fef3c7' },
+            ].filter((block) => block.items.length > 0).map((block) => (
+              <View key={block.key} style={{ marginBottom: 6 }}>
+                <SectionHeader icon={block.icon} title={block.title} count={block.items.length} color={block.color} bg={block.bg} />
+                <View style={[columns > 1 && { flexDirection: 'row', flexWrap: 'wrap', gap: 16 }, block.key === 'expired' && { opacity: 0.85 }]}>
+                  {block.items.map((item, index) => (
+                    <React.Fragment key={`${block.key}-${item.id}`}>{renderListItem({ item, index })}</React.Fragment>
+                  ))}
+                </View>
               </View>
-            </View>
-            <View style={columns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', gap: 16 } : undefined}>
-              {completedItems.map((item, index) => (
-                <React.Fragment key={`done-${item.id}`}>{renderListItem({ item, index })}</React.Fragment>
-              ))}
-            </View>
+            ))}
           </View>
         ) : null}
-        ListEmptyComponent={completedItems.length > 0 ? null : 
+        ListEmptyComponent={completedItems.length + expiredItems.length > 0 ? null : 
           <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.06, 0, 6, 16), alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
             <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: THEME.soft, ...gradient(THEME.heroGradient), borderWidth: 1, borderColor: THEME.softBorder, alignItems: 'center', justifyContent: 'center' }}>
               <Feather name="inbox" size={28} color={THEME.accentText} />
