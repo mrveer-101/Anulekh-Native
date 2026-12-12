@@ -24,7 +24,8 @@
  * AUTH
  * `supabase.auth.*` calls the backend's /api/auth/* routes. There are no tokens: a "session" is just
  * `{ user }` saved under the AsyncStorage key 'local_db_session', and `getSession()` reads it back.
- * Other auth flows (OTP signup, password reset, Google login, account deletion) are not wrapped here;
+ * Google sign-in is wrapped as `supabase.auth.signInWithGoogle` (token from core/googleAuth).
+ * Other auth flows (OTP signup, password reset, account deletion) are not wrapped here;
  * screens such as app/auth/register.tsx and app/auth/login.tsx call /api/auth/... with fetch directly
  * (or via services/api/*).
  *
@@ -41,6 +42,7 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearScreenCache } from '@/core/screenCache';
+import { signOutGoogle } from '@/core/googleAuth';
 
 /**
  * Base URL of the Rust/Axum backend.
@@ -330,6 +332,52 @@ const mockAuth = {
   },
 
   /**
+   * Signs in with a Google ID token via POST /api/auth/google-login (token from
+   * core/googleAuth `getGoogleIdToken`). The backend verifies the token with Google.
+   *
+   * - Existing account (matched by the Google email): signs in.
+   * - New account: the backend needs a role first. Without `role` it answers 428 `ROLE_REQUIRED`,
+   *   returned here as `needsRole: true` so the screen can ask "Student or Scribe?" and call again
+   *   with the same token and the chosen role.
+   *
+   * On success stores `{ user }` under 'local_db_session', like `signInWithPassword`.
+   * @returns `{ data: { user }, error: null }`, `{ data: { user: null }, error: null, needsRole: true }`
+   *   or `{ data: { user: null }, error: <string> }`.
+   */
+  signInWithGoogle: async ({
+    idToken,
+    role,
+  }: {
+    idToken: string;
+    role?: 'student' | 'scribe';
+  }): Promise<{ data: { user: any }; error: string | null; needsRole?: boolean }> => {
+    try {
+      const res = await fetch(`${API_URL}/api/auth/google-login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_token: idToken, role }),
+      });
+      const resText = await res.text();
+      if (res.status === 428 && resText.trim() === 'ROLE_REQUIRED') {
+        return { data: { user: null }, error: null, needsRole: true };
+      }
+      let data: any = {};
+      try {
+        data = JSON.parse(resText);
+      } catch {
+        data = { error: resText };
+      }
+      if (!res.ok || !data.user) throw new Error(data.error || data.message || 'Google sign-in failed');
+
+      const session = { user: data.user };
+      await AsyncStorage.setItem('local_db_session', JSON.stringify(session));
+      return { data: session, error: null };
+    } catch (err: any) {
+      return { data: { user: null }, error: friendlyAuthError(err, 'Google sign-in failed') };
+    }
+  },
+
+  /**
    * Reads the locally stored session (no network call).
    * @returns `{ data: { session } }` where session is `{ user }` or null when signed out.
    */
@@ -350,14 +398,15 @@ const mockAuth = {
   },
 
   /**
-   * Signs out locally: removes the stored session and wipes per-user screen/profile caches.
-   * Makes no backend call.
+   * Signs out locally: removes the stored session, wipes per-user screen/profile caches and clears
+   * the native Google session. Makes no backend call.
    */
   signOut: async () => {
     try {
       await AsyncStorage.removeItem('local_db_session');
       // Cached screens/profiles belong to this user — never show them to the next one.
       await clearScreenCache();
+      await signOutGoogle();
       return { error: null };
     } catch (err: any) {
       return { error: err.message || err };
