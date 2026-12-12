@@ -201,22 +201,46 @@ class QueryBuilder {
    * resolve to `{ data: null, error: <string> }` (via friendlyAuthError).
    */
   async execute() {
+    // Only insert/update carry a row payload; select/delete send `data: undefined` (omitted).
+    const data = this.action === 'insert' ? this.insertData : (this.action === 'update' ? this.updateData : undefined);
+    const body = JSON.stringify({
+      table: this.table,
+      action: this.action,
+      filters: this.filters,
+      data,
+      sortField: this.sortField,
+      sortAscending: this.sortAscending,
+      limit: this.limitVal,
+      single: this.isSingle
+    });
+    if (this.action !== 'select') return sendQuery(body);
+    // Identical reads made at the same moment (e.g. several tabs loading the profile) share one
+    // request. Nothing is cached afterwards, so data is never stale. Each caller gets its own copy.
+    let pending = inflightSelects.get(body);
+    if (!pending) {
+      pending = sendQuery(body).finally(() => inflightSelects.delete(body));
+      inflightSelects.set(body, pending);
+    }
+    const result = await pending;
+    return result == null ? result : JSON.parse(JSON.stringify(result));
+  }
+
+  // Support thenable for direct await calls
+  then(onfulfilled?: (value: any) => any, onrejected?: (reason: any) => any) {
+    return this.execute().then(onfulfilled, onrejected);
+  }
+}
+
+/** Identical in-flight SELECT requests, keyed by request body (see QueryBuilder.execute). */
+const inflightSelects = new Map<string, Promise<any>>();
+
+/** POSTs one query to /api/query. Never throws: failures resolve to `{ data: null, error }`. */
+async function sendQuery(body: string): Promise<any> {
     try {
-      // Only insert/update carry a row payload; select/delete send `data: undefined` (omitted).
-      const data = this.action === 'insert' ? this.insertData : (this.action === 'update' ? this.updateData : undefined);
       const res = await fetch(`${API_URL}/api/query`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          table: this.table,
-          action: this.action,
-          filters: this.filters,
-          data,
-          sortField: this.sortField,
-          sortAscending: this.sortAscending,
-          limit: this.limitVal,
-          single: this.isSingle
-        })
+        body,
       });
       
       // The backend replies with JSON on success but a plain-text message on errors, so parse defensively.
@@ -235,12 +259,6 @@ class QueryBuilder {
     } catch (err: any) {
       return { data: null, error: friendlyAuthError(err, 'Query failed') };
     }
-  }
-
-  // Support thenable for direct await calls
-  then(onfulfilled?: (value: any) => any, onrejected?: (reason: any) => any) {
-    return this.execute().then(onfulfilled, onrejected);
-  }
 }
 
 /**
@@ -248,6 +266,27 @@ class QueryBuilder {
  * The stored "session" ('local_db_session') is simply `{ user }` — there is no token or expiry, and
  * other requests are not authenticated with it.
  */
+const SESSION_KEY = 'local_db_session';
+
+/** The saved session kept in memory after the first read (undefined = not read yet, null = signed out). */
+let memSession: any | null | undefined = undefined;
+
+/** Saves the session to memory and to AsyncStorage (the only place that writes it). */
+async function saveSession(session: any | null): Promise<void> {
+  memSession = session;
+  if (session) await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  else await AsyncStorage.removeItem(SESSION_KEY);
+}
+
+/** Loads the session once from AsyncStorage; later calls use the in-memory copy. */
+async function loadSession(): Promise<any | null> {
+  if (memSession === undefined) {
+    const val = await AsyncStorage.getItem(SESSION_KEY);
+    memSession = val ? JSON.parse(val) : null;
+  }
+  return memSession;
+}
+
 const authClient = {
   /**
    * Creates an account via POST /api/auth/signup and, on success, stores `{ user }` as the session
@@ -276,7 +315,7 @@ const authClient = {
       }
 
       const session = { user: data.user };
-      await AsyncStorage.setItem('local_db_session', JSON.stringify(session));
+      await saveSession(session);
       return { data: { user: data.user }, error: null };
     } catch (err: any) {
       return { data: { user: null }, error: friendlyAuthError(err, 'Signup failed') };
@@ -323,7 +362,7 @@ const authClient = {
       }
 
       const session = { user: data.user };
-      await AsyncStorage.setItem('local_db_session', JSON.stringify(session));
+      await saveSession(session);
       return { data: session, error: null };
     } catch (err: any) {
       return { data: { user: null }, error: friendlyAuthError(err, 'Signin failed') };
@@ -375,7 +414,7 @@ const authClient = {
       if (!res.ok || !data.user) throw new Error(data.error || data.message || 'Google sign-in failed');
 
       const session = { user: data.user };
-      await AsyncStorage.setItem('local_db_session', JSON.stringify(session));
+      await saveSession(session);
       return { data: session, error: null };
     } catch (err: any) {
       return { data: { user: null }, error: friendlyAuthError(err, 'Google sign-in failed') };
@@ -388,8 +427,9 @@ const authClient = {
    */
   getSession: async () => {
     try {
-      const val = await AsyncStorage.getItem('local_db_session');
-      const session = val ? JSON.parse(val) : null;
+      const stored = await loadSession();
+      // A copy, so callers can never change the saved session by accident.
+      const session = stored ? JSON.parse(JSON.stringify(stored)) : null;
       if (session?.user?.email) {
         const lower = String(session.user.email).toLowerCase();
         if (lower.endsWith('@anulekh.app') || lower.endsWith('@anulekh.internal') || lower.startsWith('phone_') || lower.startsWith('user_')) {
@@ -406,9 +446,21 @@ const authClient = {
    * Signs out locally: removes the stored session, wipes per-user screen/profile caches and clears
    * the native Google session. Makes no backend call.
    */
+  /**
+   * Merges fields into the signed-in user of the saved session (e.g. after changing the email) and
+   * returns the updated user, or null when nobody is signed in.
+   */
+  updateSessionUser: async (patch: Record<string, any>): Promise<any | null> => {
+    const stored = await loadSession();
+    if (!stored?.user) return null;
+    const next = { ...stored, user: { ...stored.user, ...patch } };
+    await saveSession(next);
+    return { ...next.user };
+  },
+
   signOut: async () => {
     try {
-      await AsyncStorage.removeItem('local_db_session');
+      await saveSession(null);
       // Cached screens/profiles belong to this user — never show them to the next one.
       await clearScreenCache();
       await signOutGoogle();

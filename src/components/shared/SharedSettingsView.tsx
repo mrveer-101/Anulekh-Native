@@ -433,16 +433,8 @@ export default function SharedSettingsView() {
         setEmailVerified(false);
         setShowEmailOtpBox(false);
         try {
-          const val = await AsyncStorage.getItem('local_db_session');
-          if (val) {
-            const parsed = JSON.parse(val);
-            if (parsed?.user) {
-              parsed.user.email = cleanEmail;
-              parsed.user.email_verified = false;
-              await AsyncStorage.setItem('local_db_session', JSON.stringify(parsed));
-              setUser(parsed.user);
-            }
-          }
+          const updated = await api.auth.updateSessionUser({ email: cleanEmail, email_verified: false });
+          if (updated) setUser(updated);
         } catch (_) {}
       }
 
@@ -683,16 +675,8 @@ export default function SharedSettingsView() {
       setShowEmailOtpBox(false);
       setEmailOtpInput('');
       try {
-        const val = await AsyncStorage.getItem('local_db_session');
-        if (val) {
-          const parsed = JSON.parse(val);
-          if (parsed?.user) {
-            parsed.user.email = cleanEmail;
-            parsed.user.email_verified = true;
-            await AsyncStorage.setItem('local_db_session', JSON.stringify(parsed));
-            setUser(parsed.user);
-          }
-        }
+        const updated = await api.auth.updateSessionUser({ email: cleanEmail, email_verified: true });
+        if (updated) setUser(updated);
       } catch (_) {}
       alertBox(t('success'), 'Your email address is now verified.');
     } catch (err: any) {
