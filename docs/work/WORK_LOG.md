@@ -102,7 +102,7 @@ PR #2 `NEXT → main` (https://github.com/ArionGD/Anulekh-Native/pull/2) is open
 
 ## 7. Open items
 
-- [ ] Owner: create the 4 Android OAuth clients (see GOOGLE_SIGN_IN.md §2).
+- [x] Owner: create the 4 Android OAuth clients (done 12 Dec 2026).
 - [ ] Owner: Render → Environment → `GOOGLE_CLIENT_IDS`; tell which repo/branch Render deploys from.
 - [ ] Push backend `chore/cleanup` + app `refactor/desktop-split`, open PRs, owner merges, Render deploys.
 - [ ] New preview APK → test Google sign-in with two accounts.

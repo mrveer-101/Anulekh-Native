@@ -49,10 +49,10 @@ No secrets here — the client secret is in the git-ignored `Native-Mobile/CREDE
 | Client | Type | Details |
 |---|---|---|
 | **Anulekh Web** | Web application | **Client ID `230556106549-32qd7fsj7u93hda8l3oiitah5amhcn5i.apps.googleusercontent.com`** · JS origins: `http://localhost:8081` (+ add the production web address) · no redirect URIs |
-| Anulekh Android (Expo) | Android | package `com.celestialsteam.anulekh` · SHA-1 `8E:C2:FC:32:BD:FE:33:17:A8:DF:11:53:6A:02:93:FC:BB:09:60:44` |
-| Anulekh Android (Play 1) | Android | package `com.celestialsteam.anulekh` · SHA-1 `ED:C7:66:E3:65:C2:71:BB:5C:4A:B8:5C:8A:CF:B1:F3:3C:59:3E:1C` |
-| Anulekh Android (Play 2) | Android | package `com.celestialsteam.anulekh` · SHA-1 `6D:A7:AD:8E:82:20:C3:45:0F:32:66:02:EE:2A:F9:85:87:80:4C:5E` |
-| Anulekh Android (Play 3) | Android | package `com.celestialsteam.anulekh` · SHA-1 `B2:CB:2F:D9:0D:46:09:27:96:EF:D6:1D:86:00:FF:60:CF:90:D5:17` |
+| Anulekh Android (Expo) | Android | package `com.celestialsteam.anulekh` · SHA-1 `8E:C2:FC:32:BD:FE:33:17:A8:DF:11:53:6A:02:93:FC:BB:09:60:44` · client ID `230556106549-40ol5jttlsfllb054qceh56b30u85bav.apps.googleusercontent.com` |
+| Anulekh Android (Play 1) | Android | package `com.celestialsteam.anulekh` · SHA-1 `ED:C7:66:E3:65:C2:71:BB:5C:4A:B8:5C:8A:CF:B1:F3:3C:59:3E:1C` · client ID `230556106549-efid5e4ukjog5ppgrtehf0mvs0ul2jqj.apps.googleusercontent.com` |
+| Anulekh Android (Play 2) | Android | package `com.celestialsteam.anulekh` · SHA-1 `6D:A7:AD:8E:82:20:C3:45:0F:32:66:02:EE:2A:F9:85:87:80:4C:5E` · client ID `230556106549-0ju53s1e5436bgtekfjnkhplmkmi6mts.apps.googleusercontent.com` |
+| Anulekh Android (Play 3) | Android | package `com.celestialsteam.anulekh` · SHA-1 `B2:CB:2F:D9:0D:46:09:27:96:EF:D6:1D:86:00:FF:60:CF:90:D5:17` · client ID `230556106549-vs0fd09ego7gju8a8g18s9b1sdrnic7p.apps.googleusercontent.com` |
 
 The Web Client ID is what the app and backend use. Android clients are matched by package + SHA-1 of the
 key that signed the installed app — they are needed even though their IDs are not in the code.
