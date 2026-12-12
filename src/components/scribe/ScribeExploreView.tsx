@@ -7,7 +7,7 @@ import { subjectIcon } from '@/core/subjectIcon';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
-import { parseExamDate } from '@/core/examDate';
+import { parseExamDate, isExamDayOver } from '@/core/examDate';
 import DateRangeCalendarModal from '@/components/modals/DateRangeCalendarModal';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { gradient, SCRIBE_THEME as THEME } from '@/core/portalTheme';
@@ -221,8 +221,9 @@ export default function ScribeExploreView() {
   const applySnapshot = (snap: ExploreSnapshot) => {
     setScribeProfile(snap.profile);
     setAppMap(new Map(snap.appMapEntries));
-    setAvailableExams(snap.exams);
-    setAvailableAssignments(snap.assignments);
+    // Requests whose exam day / deadline is over are no longer open to scribes (kept only as records)
+    setAvailableExams((snap.exams || []).filter((e: any) => !isExamDayOver(e.exam_date)));
+    setAvailableAssignments((snap.assignments || []).filter((a: any) => !isExamDayOver(a.deadline)));
   };
 
   /**

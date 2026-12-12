@@ -75,6 +75,16 @@ export function isExamToday(examDate?: string | null): boolean {
   );
 }
 
+// True once the exam's calendar day is over (exam on 10 Dec -> true from 11 Dec). Requests like this
+// are no longer open to scribes; they stay in the database as records. false when there is no date.
+export function isExamDayOver(examDate?: string | null): boolean {
+  const d = parseExamDate(examDate);
+  if (!d) return false;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() < today;
+}
+
 // True when the exam's date/time is already in the past.
 // For exams with a specified start time, standard exam duration is 3-4 hours;
 // we treat 4 hours after the scheduled start time as the exam conclusion cutoff.

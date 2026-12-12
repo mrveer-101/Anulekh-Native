@@ -14,7 +14,7 @@ import { DesktopGrid, useInDesktopShell } from '@/desktop/layout';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
 import { CallSheetModal } from '@/components/common/modals/CallSheetModal';
-import { isWithin24HoursOfExam } from '@/core/examDate';
+import { isWithin24HoursOfExam, isExamDayOver } from '@/core/examDate';
 import { openGoogleMaps } from '@/core/maps';
 import { CallRestrictionBanner } from '@/components/common/CallRestrictionBanner';
 import Animated, {
@@ -179,7 +179,8 @@ export default function ScribeHomeView() {
     if (snap.profile && snap.profile.is_sos_registered !== undefined && snap.profile.is_sos_registered !== null) {
       setIsSosRegistered(snap.profile.is_sos_registered !== 0);
     }
-    setAvailableExams(snap.availableExams);
+    // Exams whose day is over are no longer open to scribes (kept only as records)
+    setAvailableExams((snap.availableExams || []).filter((e: any) => !isExamDayOver(e.exam_date)));
     setScribeCommitments(snap.scribeCommitments);
     setPendingApplicationsCount(snap.pendingApplicationsCount);
     setCompletedExamsCount(snap.completedExamsCount);
