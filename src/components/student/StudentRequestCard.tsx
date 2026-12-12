@@ -396,44 +396,31 @@ export function StudentRequestCard({
       {isExpanded && (
         <View>
           {/* Divider */}
-          <View style={{ height: 1, backgroundColor: '#f1f5f9', marginHorizontal: 18 }} />
+          <View style={{ height: 1, backgroundColor: '#f1f5f9', marginHorizontal: 16 }} />
 
           {/* Exam Center block (the featured header already shows it) */}
-          <View style={{ paddingHorizontal: 18, paddingVertical: featured ? 4 : 14 }}>
+          <View style={{ paddingHorizontal: 16, paddingVertical: featured ? 4 : 12 }}>
             {!featured && (
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-              <Feather name="map-pin" size={18} color="#ef4444" style={{ marginTop: 1 }} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: 'Roboto', fontSize: 14, fontWeight: '900', color: '#0f172a' }}>
-                  Exam Center
-                </Text>
-                <Text style={{ fontFamily: 'Roboto', fontSize: 12, color: '#64748b', marginTop: 2 }} numberOfLines={2}>
-                  {item.exam_venue || 'Exam Center / Venue not specified'}
-                </Text>
-                {item.exam_venue ? (
-                  <TouchableOpacity
-                    onPress={() => openGoogleMaps(item.google_maps_url || item.exam_venue)}
-                    style={{
-                      marginTop: 6,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                      backgroundColor: '#eff6ff',
-                      borderWidth: 1,
-                      borderColor: '#bfdbfe',
-                      paddingHorizontal: 8,
-                      paddingVertical: 4,
-                      borderRadius: 8,
-                      alignSelf: 'flex-start',
-                    }}
-                  >
-                    <Feather name="navigation" size={11} color="#2563eb" />
-                    <Text style={{ fontFamily: 'Roboto', fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>
-                      Open in Google Maps ↗
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
+            <View style={F.venueRow}>
+              <View style={F.venueIcon}>
+                <Ionicons name="location" size={17} color="#EF4444" />
               </View>
+              <View style={{ flex: 1 }}>
+                <Text style={F.venueLabel}>{t('exam_center')}</Text>
+                <Text style={F.venueText} numberOfLines={2}>{item.exam_venue || 'Venue not specified'}</Text>
+              </View>
+              {item.exam_venue ? (
+                <TouchableOpacity
+                  onPress={() => openGoogleMaps(item.google_maps_url || item.exam_venue)}
+                  activeOpacity={0.8}
+                  style={F.mapsButton}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${t('open_in_maps')}: ${item.exam_venue}`}
+                >
+                  <Feather name="navigation" size={13} color="#1D4ED8" />
+                  <Text style={F.mapsText}>{t('maps_short')}</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
             )}
 
@@ -467,7 +454,7 @@ export function StudentRequestCard({
           </View>
 
           {/* Action Buttons */}
-          <View style={{ paddingHorizontal: 18, paddingBottom: 18, gap: 10 }}>
+          <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 10 }}>
             {/* If pending with no scribe */}
             {!isMatched && !isCompleted ? (
               <View style={{ gap: 10 }}>
@@ -758,6 +745,10 @@ export function StudentRequestCard({
 /** Styles for the featured (Home tab) card. */
 const F = StyleSheet.create({
   body: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 },
+  venueRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  venueIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: '#FEE2E2', alignItems: 'center', justifyContent: 'center' },
+  venueLabel: { fontFamily: 'Roboto', fontSize: 11, fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.4 },
+  venueText: { fontFamily: 'Roboto', fontSize: 13.5, fontWeight: '700', color: '#0F172A', marginTop: 1, lineHeight: 18 },
   iconTile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   title: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#0F172A', letterSpacing: -0.2 },
