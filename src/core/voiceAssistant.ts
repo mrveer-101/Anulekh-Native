@@ -10,7 +10,7 @@
  * 6. Intent parser: interprets spoken sentences into concrete actions.
  */
 
-import * as Speech from 'expo-speech';
+import { speak, stopVoice } from '@/core/voice';
 import { api } from '@/core/api';
 import { sendActionNotification } from '@/core/notificationWatcher';
 import { router } from 'expo-router';
@@ -23,31 +23,14 @@ export type VoiceActionResult = {
   data?: any;
 };
 
-/**
- * Speak text aloud using natural system speech synthesis (Apple AVFoundation on iOS)
- */
-export async function speakAloud(text: string, language: string = 'en-US'): Promise<void> {
-  try {
-    await Speech.stop();
-    Speech.speak(text, {
-      language,
-      pitch: 1.0,
-      rate: 0.95,
-    });
-  } catch (err) {
-    console.warn('Speech error:', err);
-  }
+/** Speak text aloud with the device's most natural female voice (see core/voice). */
+export async function speakAloud(text: string, language: string = 'en-IN'): Promise<void> {
+  await speak(text, language);
 }
 
-/**
- * Stop any ongoing speech playback
- */
+/** Stop any ongoing speech playback. */
 export function stopSpeech(): void {
-  try {
-    Speech.stop();
-  } catch (err) {
-    // quiet
-  }
+  stopVoice();
 }
 
 /**

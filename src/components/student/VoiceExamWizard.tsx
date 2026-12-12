@@ -13,12 +13,12 @@ import {
 import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import * as Speech from 'expo-speech';
 import * as Location from 'expo-location';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { api } from '@/core/api';
 import { announceForAccessibility } from '@/core/a11y';
 import { useLanguage } from '@/core/translation';
+import { playPrompt, speak, stopVoice, normalizeAnswer, isYes, SPEECH_HINTS, type PromptKey } from '@/core/voice';
 
 interface VoiceExamWizardProps {
   profile: any;
@@ -31,7 +31,7 @@ type WizardStep = 'subject' | 'type' | 'date' | 'time' | 'venue' | 'confirm';
 const EXAM_TYPE_OPTIONS = ['University', 'School', 'Competitive', 'Government'];
 
 export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceExamWizardProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   // Wizard conversational steps
   const [step, setStep] = useState<WizardStep>('subject');
@@ -41,6 +41,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
   const [transcript, setTranscript] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [isChecking, setIsChecking] = useState(false);
 
   // Collected fields
   const [subject, setSubject] = useState('');
@@ -138,77 +139,49 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
     };
   }, []);
 
-  // Stop speaking on native and web
+  // Stop any prompt that is playing
   const stopSpeaking = () => {
-    try {
-      if (Speech && typeof Speech.stop === 'function') {
-        Speech.stop();
-      }
-    } catch {}
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    } catch {}
+    stopVoice();
     setIsSpeaking(false);
   };
 
-  // Text-To-Speech helper: uses native Android/iOS TTS via expo-speech, with web fallback
-  const speakPrompt = (text: string, onEnd?: () => void) => {
-    announceForAccessibility(text);
-
+  // Speaks a fixed prompt (app language, natural clip when bundled) and then listens
+  const askPrompt = (key: PromptKey, onEnd?: () => void) => {
     if (voiceMuted) {
       if (onEnd) setTimeout(onEnd, 300);
       return;
     }
-
-    try {
-      stopSpeaking();
-      setIsSpeaking(true);
-
-      // 1. Native / universal TTS via expo-speech
-      if (Speech && typeof Speech.speak === 'function') {
-        Speech.speak(text, {
-          language: 'en-IN',
-          pitch: 1.05,
-          rate: 1.0,
-          onStart: () => setIsSpeaking(true),
-          onDone: () => {
-            setIsSpeaking(false);
-            if (onEnd) onEnd();
-          },
-          onError: () => {
-            setIsSpeaking(false);
-            if (onEnd) onEnd();
-          },
-        });
-        return;
-      }
-
-      // 2. Browser fallback via window.speechSynthesis
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 1.0;
-        utterance.pitch = 1.05;
-        utterance.lang = 'en-IN';
-        utterance.onstart = () => setIsSpeaking(true);
-        utterance.onend = () => {
-          setIsSpeaking(false);
-          if (onEnd) onEnd();
-        };
-        utterance.onerror = () => {
-          setIsSpeaking(false);
-          if (onEnd) onEnd();
-        };
-        window.speechSynthesis.speak(utterance);
-        return;
-      }
-
-      if (onEnd) setTimeout(onEnd, 300);
-    } catch {
+    setIsSpeaking(true);
+    playPrompt(key, lang, () => {
       setIsSpeaking(false);
-      if (onEnd) onEnd();
+      onEnd?.();
+    });
+  };
+
+  // Speaks free English text (names, dates, venues) with the device's female voice
+  const speakPrompt = (text: string, onEnd?: () => void) => {
+    announceForAccessibility(text);
+    if (voiceMuted) {
+      if (onEnd) setTimeout(onEnd, 300);
+      return;
     }
+    setIsSpeaking(true);
+    speak(text, 'en-IN', () => {
+      setIsSpeaking(false);
+      onEnd?.();
+    });
+  };
+
+  // Prompt for the current step (also used by the "repeat" button)
+  const promptForStep = (current: WizardStep) => {
+    if (current === 'confirm') {
+      speakPrompt(
+        `${subject}, ${examType} exam, on ${examDate} at ${examTime}, at ${examVenue || 'the venue'}.`,
+        () => askPrompt('confirm', () => startListening())
+      );
+      return;
+    }
+    askPrompt(current, () => startListening());
   };
 
   // Start Speech Recognition (Native via expo-speech-recognition, with web fallback)
@@ -236,6 +209,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
         continuous: false,
         androidIntent: 'android.speech.action.RECOGNIZE_SPEECH',
         addsPunctuation: false,
+        contextualStrings: SPEECH_HINTS,
       });
       setIsListening(true);
       setTranscript('');
@@ -421,8 +395,13 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
     if (currentStep === 'subject') {
       const cleanSubject = cleaned.replace(/^(my exam is|it is|subject is|subject|exam for)\s+/i, '');
       setSubject(cleanSubject);
-      setCurrentInput('');
-      setStep('type');
+      setIsChecking(true);
+      normalizeAnswer('subject', cleanSubject).then((fixed) => {
+        setIsChecking(false);
+        setSubject(fixed);
+        setCurrentInput('');
+        setStep('type');
+      });
       return;
     }
 
@@ -463,15 +442,18 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
       }
       const cleanVenue = cleaned.replace(/^(the venue is|at|venue|location)\s+/i, '');
       setExamVenue(cleanVenue);
-      setCurrentInput('');
-      setStep('confirm');
+      setIsChecking(true);
+      normalizeAnswer('venue', cleanVenue).then((fixed) => {
+        setIsChecking(false);
+        setExamVenue(fixed);
+        setCurrentInput('');
+        setStep('confirm');
+      });
       return;
     }
 
     if (currentStep === 'confirm') {
-      if (cleaned.toLowerCase().includes('yes') || cleaned.toLowerCase().includes('confirm') || cleaned.toLowerCase().includes('submit')) {
-        submitVoiceRequest();
-      }
+      if (isYes(cleaned)) submitVoiceRequest();
     }
   };
 
@@ -483,37 +465,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
     stopListening();
     setCurrentInput('');
 
-    if (step === 'subject') {
-      speakPrompt(
-        "Hello! Let's create your exam scribe request. What is the name of your exam or subject?",
-        () => startListening()
-      );
-    } else if (step === 'type') {
-      speakPrompt(
-        `Got it, ${subject || 'exam'}. What type of exam is this? You can say School, University, Competitive, or Government.`,
-        () => startListening()
-      );
-    } else if (step === 'date') {
-      speakPrompt(
-        "Which date is the exam on? You can say tomorrow, day after tomorrow, or a specific date.",
-        () => startListening()
-      );
-    } else if (step === 'time') {
-      speakPrompt(
-        "What time does the exam start? For example, 10 AM or 2:30 PM.",
-        () => startListening()
-      );
-    } else if (step === 'venue') {
-      speakPrompt(
-        "Where is the exam venue? Name your college or say current location to use your device GPS.",
-        () => startListening()
-      );
-    } else if (step === 'confirm') {
-      speakPrompt(
-        `Please confirm your request: ${subject}, ${examType} exam, on ${examDate} at ${examTime} at ${examVenue || 'the venue'}. Say confirm, or tap Submit.`,
-        () => startListening()
-      );
-    }
+    promptForStep(step);
   }, [step]);
 
   // GPS auto-geocoding for venue
@@ -597,9 +549,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
       const { error } = await api.from('exam_requests').insert(payload);
       if (error) throw error;
 
-      speakPrompt('Success! Your exam scribe request has been created and is now active.', () => {
-        onSuccess();
-      });
+      askPrompt('done', () => onSuccess());
     } catch (err: any) {
       alertBox('Submission Failed', err.message || 'Could not save exam request.');
       setSubmitting(false);
@@ -755,19 +705,12 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
                 <Ionicons name="mic" size={16} color="#ffffff" />
               </View>
               <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: '#93c5fd' }}>
-                {isSpeaking ? 'Anulekh is speaking...' : isListening ? 'Anulekh is listening...' : 'Anulekh AI'}
+                {isChecking ? 'Checking spelling...' : isSpeaking ? 'Anulekh is speaking...' : isListening ? 'Anulekh is listening...' : 'Anulekh AI'}
               </Text>
             </View>
 
             <TouchableOpacity
-              onPress={() => {
-                if (step === 'subject') speakPrompt("What is the name of your exam or subject?", () => startListening());
-                else if (step === 'type') speakPrompt("What type of exam is this? School, University, Competitive, or Government.", () => startListening());
-                else if (step === 'date') speakPrompt("Which date is the exam on? You can say tomorrow, or a date like October 25th.", () => startListening());
-                else if (step === 'time') speakPrompt("What time does the exam start? For example, 10 AM or 2:30 PM.", () => startListening());
-                else if (step === 'venue') speakPrompt("Where is the exam venue? Name your college or say current location.", () => startListening());
-                else if (step === 'confirm') speakPrompt(`Please confirm your request for ${subject} on ${examDate} at ${examTime}. Say confirm or tap submit.`, () => startListening());
-              }}
+              onPress={() => promptForStep(step)}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.06)' }}
             >
               <Feather name="refresh-cw" size={12} color="#94a3b8" />

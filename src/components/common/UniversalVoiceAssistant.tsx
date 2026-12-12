@@ -22,6 +22,7 @@ import {
   ExpoSpeechRecognitionModule,
   useSpeechRecognitionEvent,
 } from 'expo-speech-recognition';
+import { SPEECH_HINTS } from '@/core/voice';
 import {
   speakAloud,
   stopSpeech,
@@ -160,9 +161,10 @@ export function UniversalVoiceAssistant() {
         const perms = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
         if (perms.granted) {
           ExpoSpeechRecognitionModule.start({
-            lang: 'en-US',
+            lang: 'en-IN',
             interimResults: true,
             continuous: false,
+            contextualStrings: SPEECH_HINTS,
           });
         }
       }
