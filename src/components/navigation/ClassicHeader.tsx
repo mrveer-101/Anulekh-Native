@@ -19,11 +19,13 @@ import {
   StyleProp,
   ViewStyle,
 } from 'react-native';
-import { shadowCss } from '@/core/shadow';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '@/core/translation';
 import { AnulekhLogo } from '@/components/ui/AnulekhLogo';
+
+/** Dark navy used by the header's bell button (idle icon, active fill). */
+const NAVY = '#1E3A8A';
 
 export interface ClassicHeaderProps {
   /** Role theme: 'student' (blue accents) or 'scribe' (green accents). */
@@ -158,44 +160,35 @@ export function ClassicHeader({
               width: 46,
               height: 46,
               borderRadius: 23,
-              backgroundColor: isNotificationActive ? '#0f172a' : '#ffffff',
+              backgroundColor: isNotificationActive ? NAVY : '#ffffff',
               borderWidth: 1,
-              borderColor: isNotificationActive ? '#0f172a' : '#E2E8F0',
+              borderColor: isNotificationActive ? NAVY : '#E2E8F0',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: shadowCss('#0f172a', isNotificationActive ? 0.25 : 0.08, 0, isNotificationActive ? 4 : 2, isNotificationActive ? 8 : 6),
+              boxShadow: isNotificationActive ? '0px 4px 10px rgba(30,58,138,0.28)' : '0px 4px 12px rgba(15,23,42,0.08)',
               position: 'relative',
             }}
           >
             <Ionicons
               name="notifications"
               size={20}
-              color={isNotificationActive ? '#ffffff' : '#0f172a'}
+              color={isNotificationActive ? '#ffffff' : NAVY}
             />
             {unreadCount > 0 && (
-              // Unread count badge on the bell ("9+" above nine).
+              // Small red dot when there are unread notifications (the count is in the accessibility label).
               <View
                 style={{
                   position: 'absolute',
-                  top: -3,
-                  right: -3,
-                  minWidth: 19,
-                  height: 19,
-                  paddingHorizontal: 4,
-                  borderRadius: 10,
-                  backgroundColor: '#ef4444',
+                  top: 10,
+                  right: 11,
+                  width: 10,
+                  height: 10,
+                  borderRadius: 5,
+                  backgroundColor: '#EF4444',
                   borderWidth: 1.5,
-                  borderColor: '#ffffff',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  borderColor: isNotificationActive ? NAVY : '#ffffff',
                 }}
-                importantForAccessibility="no-hide-descendants"
-                accessibilityElementsHidden
-              >
-                <Text style={{ fontFamily: 'Roboto', fontSize: 10, fontWeight: '800', color: '#ffffff', lineHeight: 12 }}>
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </Text>
-              </View>
+              />
             )}
           </TouchableOpacity>
 
@@ -240,7 +233,7 @@ export function ClassicHeader({
                 <Ionicons
                   name="person"
                   size={19}
-                  color={isScribe ? '#059669' : '#2563eb'}
+                  color={isScribe ? '#166534' : '#1E40AF'}
                 />
               </View>
             )}

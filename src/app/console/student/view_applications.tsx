@@ -27,11 +27,11 @@ import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Modal, Tex
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
+import { ClassicHeader } from '@/components/navigation/ClassicHeader';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { api } from '@/core/api';
 import { useInDesktopFrame } from '@/desktop/layout';
 import { useLanguage } from '@/core/translation';
-import { AnulekhLogo } from '@/components/ui/AnulekhLogo';
 
 /** One `scribe_applications` row as shown on this screen, plus data added by fetchApplications. */
 interface Application {
@@ -411,65 +411,13 @@ export default function ViewApplicationsPage() {
     <View style={{ flex: 1, backgroundColor: '#f9fafb' }}>
       <StatusBar style="dark" />
 
-      {/* Top Header Bar (matches dashboard look; phones only) */}
+      {/* Top header (the same shared header as the dashboard; phones only) */}
       {!inDesktopFrame && (
-      <SafeAreaView edges={['top']} style={{ backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.07)' }}>
-        <View style={{
-          height: 60,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: 24,
-        }}>
-          {/* Logo & Modern Brand Wordmark with Subtitle */}
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <AnulekhLogo size={44} />
-
-            {/* Inset vertical divider line */}
-            <View style={{ width: 1.5, height: 24, backgroundColor: '#CBD5E1', marginHorizontal: 12 }} />
-
-            {/* Title + Subtitle Column */}
-            <View style={{ justifyContent: 'center' }}>
-              <Text style={{
-                fontFamily: 'Roboto',
-                fontSize: 20,
-                fontWeight: '800',
-                color: '#0f172a',
-                letterSpacing: -0.5,
-                lineHeight: 22,
-              }}>
-                Anulekh<Text style={{ color: '#2563eb', fontWeight: '900' }}>.</Text>
-              </Text>
-              <Text style={{
-                fontFamily: 'Roboto',
-                fontSize: 9.5,
-                fontWeight: '700',
-                color: '#64748B',
-                letterSpacing: 1.8,
-                textTransform: 'uppercase',
-                marginTop: 2,
-              }}>
-                STUDENT PORTAL
-              </Text>
-            </View>
-          </View>
-
-          {/* Right Profile Initials */}
-          <TouchableOpacity
-            onPress={() => router.replace('/console/student?tab=settings')}
-            style={{
-              width: 42, height: 42, borderRadius: 21,
-              backgroundColor: '#F8FAFC',
-              borderWidth: 2, borderColor: '#F8FAFC',
-              alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0px 4px 10px rgba(15,23,42,0.08)',
-              overflow: 'hidden',
-            }}
-          >
-            <Text style={{ color: '#2563eb', fontWeight: '900', fontSize: 18 }}>S</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
+        <ClassicHeader
+          role="student"
+          onNotificationPress={() => router.replace('/console/student?tab=notifications' as any)}
+          onProfilePress={() => router.replace('/console/student?tab=settings' as any)}
+        />
       )}
       
       {/* Sub Header for Page Title */}

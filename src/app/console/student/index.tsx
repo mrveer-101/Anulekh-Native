@@ -28,21 +28,14 @@ import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   ActivityIndicator,
   useWindowDimensions,
   Platform,
-  LayoutAnimation,
-  UIManager,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
-import { Ionicons } from '@expo/vector-icons';
-import { useLanguage } from '@/core/translation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { announceForAccessibility } from '@/core/a11y';
 
 import StudentHomeView from '@/components/student/StudentHomeView';
 import StudentRequestsView from '@/components/student/StudentRequestsView';
@@ -54,10 +47,8 @@ import { ConsoleStudentPC } from '@/desktop';
 import { DESKTOP_MIN_WIDTH } from '@/desktop/layout';
 import { TabPane } from '@/components/ui/TabPane';
 import { ClassicHeader } from '@/components/navigation/ClassicHeader';
+import { PortalTabBar } from '@/components/navigation/PortalTabBar';
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 /** Every screen the dashboard can show; also the accepted values of the `?tab=` route param. */
 type Tab = 'home' | 'requests' | 'plan' | 'profile' | 'settings' | 'notifications';
@@ -85,25 +76,10 @@ function resolveTab(rawTab?: string | string[]): Tab {
   return 'home';
 }
 
-/**
- * Buttons shown in the mobile bottom tab bar, in display order.
- * The 'settings' tab is labelled "Account" (translated via `nav_account`).
- * `label` is an English fallback; the rendered label comes from translations.
- */
-const TABS: { id: Tab; iconActive: keyof typeof Ionicons.glyphMap; iconInactive: keyof typeof Ionicons.glyphMap; label: string }[] = [
-  { id: 'home',     iconActive: 'home',          iconInactive: 'home-outline',          label: 'Home' },
-  { id: 'requests', iconActive: 'document-text', iconInactive: 'document-text-outline', label: 'Requests' },
-  { id: 'plan',     iconActive: 'calendar',      iconInactive: 'calendar-outline',      label: 'Schedule' },
-  { id: 'settings', iconActive: 'person',        iconInactive: 'person-outline',        label: 'Account' },
-];
 
 // ── Design tokens (light theme) ────────────────────────────────
 const BG         = '#f9fafb';   // clean off-white background
-const SURFACE    = 'rgba(255,255,255,0.82)'; // glass surface
 const ACCENT     = '#2563eb';   // blue primary
-const ACCENT_BG  = 'rgba(37,99,235,0.09)';
-const ACCENT_BD  = 'rgba(37,99,235,0.22)';
-const TEXT       = '#0f172a';
 const MUTED      = '#64748b';
 
 /**
@@ -116,13 +92,11 @@ const MUTED      = '#64748b';
  * @returns The desktop console, a loading spinner, or the mobile tabbed layout.
  */
 export default function StudentDashboard() {
-  const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
 
   // ── ALL STATE (must come before any useEffect) ──────────────────────────
   const [mounted, setMounted]       = useState(false);
   const [screenWidth, setScreenWidth] = useState(windowWidth);
-  const { t } = useLanguage();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [loading, setLoading]       = useState(true);
   const [profile, setProfile]       = useState<any>(null);
@@ -277,116 +251,8 @@ export default function StudentDashboard() {
         </TabPane>
       </View>
 
-      {/* ── SMOOTH DOCKED BOTTOM NAVBAR ── */}
-      <SafeAreaView
-        edges={['bottom']}
-        style={{
-          backgroundColor: '#ffffff',
-          borderTopWidth: 1,
-          borderTopColor: '#f1f5f9',
-          boxShadow: '0px -3px 14px rgba(15,23,42,0.05)',
-          zIndex: 100,
-        }}
-      >
-        <View style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-around',
-          paddingHorizontal: 8,
-          paddingTop: 8,
-          paddingBottom: Math.max(insets.bottom > 0 ? 6 : 10, 6),
-        }}>
-          {TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            // Map tab id → translation key for the visible (and spoken) label.
-            const translationKey = tab.id === 'home' ? 'nav_home' :
-                                   tab.id === 'requests' ? 'nav_requests' :
-                                   tab.id === 'plan' ? 'nav_plan' : 'nav_account';
-            const translatedLabel = t(translationKey as any);
-
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                onPress={() => {
-                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                  setActiveTab(tab.id);
-                  announceForAccessibility(`${translatedLabel} tab selected`);
-                }}
-                activeOpacity={0.7}
-                accessible={true}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={`${translatedLabel} tab`}
-                accessibilityHint={`Switches to ${translatedLabel} screen`}
-                style={{
-                  flex: 1,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <View
-                  collapsable={false}
-                  style={{
-                    borderRadius: 22,
-                    paddingVertical: 7,
-                    paddingHorizontal: 16,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minWidth: 76,
-                  }}
-                >
-                  {/* Active highlight: always mounted with a fixed radius and colour; only opacity changes.
-                      Toggling backgroundColor from 'transparent' let Android (new architecture) flatten the
-                      view and redraw the highlight with square corners. */}
-                  <View
-                    collapsable={false}
-                    style={{
-                      position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-                      borderRadius: 22,
-                      backgroundColor: '#eff6ff',
-                      opacity: active ? 1 : 0,
-                      pointerEvents: 'none',
-                    }}
-                  />
-                  <Ionicons
-                    name={(active ? tab.iconActive : tab.iconInactive) as any}
-                    size={24}
-                    color={active ? '#2563eb' : '#64748B'}
-                    importantForAccessibility="no"
-                    accessibilityElementsHidden={true}
-                  />
-
-                  <Text
-                    importantForAccessibility="no"
-                    accessibilityElementsHidden={true}
-                    style={{
-                      fontFamily: 'Roboto',
-                      fontSize: 11.5,
-                      fontWeight: active ? '800' : '500',
-                      color: active ? '#2563eb' : '#64748B',
-                      letterSpacing: -0.1,
-                      marginTop: 3,
-                    }}
-                  >
-                    {translatedLabel}
-                  </Text>
-
-                  {/* Horizontal pill indicator line below label */}
-                  <View
-                    style={{
-                      width: 18,
-                      height: 3,
-                      borderRadius: 1.5,
-                      backgroundColor: active ? '#2563eb' : 'transparent',
-                      marginTop: 4,
-                    }}
-                  />
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </SafeAreaView>
+      {/* ── Bottom tab bar (one shared component for both portals) ── */}
+      <PortalTabBar role="student" activeTab={activeTab} onSelect={(id) => setActiveTab(resolveTab(id))} />
 
     </View>
   );
