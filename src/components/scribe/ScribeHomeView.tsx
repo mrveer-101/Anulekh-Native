@@ -7,7 +7,6 @@ import { subjectIcon } from '@/core/subjectIcon';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
-import PolicyModal from '@/components/modals/PolicyModal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { gradient, SCRIBE_THEME as THEME } from '@/core/portalTheme';
 import { DesktopGrid, useInDesktopShell } from '@/desktop/layout';
@@ -120,9 +119,6 @@ export default function ScribeHomeView() {
   const [callExam, setCallExam] = useState<any>(null);
   const [isCallOpen, setIsCallOpen] = useState(false);
   const [callBannerVisible, setCallBannerVisible] = useState(false);
-  const [agreedGuidelines, setAgreedGuidelines] = useState(false);
-  const [showGuidelinesModal, setShowGuidelinesModal] = useState(false);
-  const [pendingTargetAction, setPendingTargetAction] = useState<{ exam: any; isInvite: boolean } | null>(null);
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
 
   // ── Motion polish ──
@@ -410,116 +406,6 @@ export default function ScribeHomeView() {
       fetchSession();
     } catch (e: any) {
       alertBox('Error', e.message || 'Failed to decline invitation.');
-    }
-  };
-
-  const handleAcceptInviteDirect = async (exam: any) => {
-    setLoading(true);
-    try {
-      // 1. Get application row for this invitation
-      const { data: apps } = await api
-        .from('scribe_applications')
-        .select('id')
-        .eq('request_id', exam.id)
-        .eq('scribe_id', profile.id)
-        .eq('status', 'invited')
-        .eq('type', 'exam');
-      
-      const appId = apps?.[0]?.id;
-      if (appId) {
-        await api
-          .from('scribe_applications')
-          .update({ status: 'accepted' })
-          .eq('id', appId);
-      } else {
-        await api
-          .from('scribe_applications')
-          .insert({
-            request_id: exam.id,
-            scribe_id: profile.id,
-            scribe_name: profile.official_name || profile.full_name,
-            status: 'accepted',
-            type: 'exam'
-          });
-      }
-
-      // 2. Update request status to matched
-      await api
-        .from('exam_requests')
-        .update({ status: 'matched', scribe_id: profile.id })
-        .eq('id', exam.id);
-
-      // 3. Notify student
-      await api
-        .from('notifications')
-        .insert({
-          user_id: exam.student_id,
-          title: '📅 Scribe Match Confirmed',
-          message: `${profile.official_name || profile.full_name} accepted your invitation for "${exam.subject}".`,
-          is_read: 0,
-          created_at: new Date().toISOString()
-        });
-
-      alertBox('Success', 'You have accepted this request. It is now added to your plans!');
-      fetchSession();
-    } catch (e: any) {
-      alertBox('Error', e.message || 'Failed to accept invitation.');
-      setLoading(false);
-    }
-  };
-
-  const handleApplyDirect = async (exam: any) => {
-    if (profile?.verification_status !== 'approved') {
-      alertBox(
-        'Verification Required',
-        'Your profile must be completed before you can apply.'
-      );
-      return;
-    }
-
-    setLoading(true);
-    try {
-      // Check if already applied
-      const { data: existingApps } = await api
-        .from('scribe_applications')
-        .select('id')
-        .eq('request_id', exam.id)
-        .eq('scribe_id', profile.id)
-        .eq('type', 'exam');
-
-      if (existingApps && existingApps.length > 0) {
-        alertBox('Already Applied', 'You have already submitted an application for this exam request.');
-        setLoading(false);
-        return;
-      }
-
-      // 1. Insert pending application for manual student review
-      await api
-        .from('scribe_applications')
-        .insert({
-          request_id: exam.id,
-          scribe_id: profile.id,
-          scribe_name: profile.official_name || profile.full_name,
-          status: 'pending',
-          type: 'exam'
-        });
-
-      // 2. Notify student
-      await api
-        .from('notifications')
-        .insert({
-          user_id: exam.student_id,
-          title: 'New Scribe Application',
-          message: `${profile.official_name || profile.full_name} has applied to scribe for your "${exam.subject || 'Exam'}" exam.`,
-          is_read: 0,
-          created_at: new Date().toISOString()
-        });
-
-      alertBox('Application Sent!', 'Your application has been sent to the student for manual review.');
-      fetchSession();
-    } catch (e: any) {
-      alertBox('Error', e.message || 'Failed to submit application.');
-      setLoading(false);
     }
   };
 
@@ -1392,24 +1278,6 @@ export default function ScribeHomeView() {
     </ScrollView>
       </View>
 
-      {/* Guidelines Policy Modal */}
-      <PolicyModal
-        visible={showGuidelinesModal}
-        onClose={() => setShowGuidelinesModal(false)}
-        type="guidelines"
-        onAgree={() => {
-          setAgreedGuidelines(true);
-          if (pendingTargetAction) {
-            const { exam, isInvite } = pendingTargetAction;
-            setPendingTargetAction(null);
-            if (isInvite) {
-              handleAcceptInviteDirect(exam);
-            } else {
-              handleApplyDirect(exam);
-            }
-          }
-        }}
-      />
     </>
   );
 }
