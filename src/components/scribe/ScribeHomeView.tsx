@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Modal, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -80,7 +80,6 @@ export default function ScribeHomeView() {
   const [expandedMatchIds, setExpandedMatchIds] = useState<Set<number>>(new Set());
   const [isSosRegistered, setIsSosRegistered] = useState(true);
   const [togglingSos, setTogglingSos] = useState(false);
-  const [showAchievementsModal, setShowAchievementsModal] = useState(false);
 
   const handleToggleSos = async () => {
     if (!user) return;
@@ -1191,7 +1190,7 @@ export default function ScribeHomeView() {
         <View style={{ flexDirection: 'row', gap: 12 }}>
           {/* Card 1: Badges Earned */}
           <TouchableOpacity 
-            onPress={() => setShowAchievementsModal(true)}
+            onPress={() => router.push('/console/scribe/achievements' as any)}
             activeOpacity={0.85}
             style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, boxShadow: shadowCss(THEME.shadow, 0.05, 0, 6, 16)}}
           >
@@ -1208,7 +1207,7 @@ export default function ScribeHomeView() {
 
           {/* Card 2: Verified Certificates */}
           <TouchableOpacity 
-            onPress={() => setShowAchievementsModal(true)}
+            onPress={() => router.push('/console/scribe/achievements' as any)}
             activeOpacity={0.85}
             style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, boxShadow: shadowCss(THEME.shadow, 0.05, 0, 6, 16)}}
           >
@@ -1411,125 +1410,6 @@ export default function ScribeHomeView() {
           }
         }}
       />
-
-      {/* 🏆 My Achievements & Verified Certificates Modal */}
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={showAchievementsModal}
-        onRequestClose={() => setShowAchievementsModal(false)}
-      >
-        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, maxHeight: '85%', boxShadow: '0px -10px 20px rgba(0,0,0,0.1)'}}>
-            {/* Header */}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', paddingBottom: 14 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: 'rgba(234,179,8,0.12)', alignItems: 'center', justifyContent: 'center' }}>
-                  <Ionicons name="trophy" size={20} color="#eab308" />
-                </View>
-                <View>
-                  <Text style={{ fontFamily: 'Roboto', fontSize: 18, fontWeight: '900', color: '#0f172a' }}>My Achievements</Text>
-                  <Text style={{ fontFamily: 'Roboto', fontSize: 11, color: '#64748b', marginTop: 1 }}>Badges & Verified Certificates</Text>
-                </View>
-              </View>
-              <TouchableOpacity onPress={() => setShowAchievementsModal(false)} style={{ padding: 4 }}>
-                <Feather name="x" size={20} color="#64748b" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {/* Section 1: Unlocked Milestone Badges */}
-              <View style={{ marginBottom: 24 }}>
-                <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 12 }}>
-                  🏆 Earned Volunteer Badges
-                </Text>
-
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                  {[
-                    { title: 'Bronze Volunteer', icon: 'award', color: '#cd7f32', unlocked: completedExamsCount >= 5, desc: '5 Scribe Jobs Required' },
-                    { title: 'Silver Volunteer', icon: 'shield-checkmark', color: '#94a3b8', unlocked: completedExamsCount >= 15, desc: '15 Scribe Jobs Required' },
-                    { title: 'Gold Scribe', icon: 'star', color: '#eab308', unlocked: completedExamsCount >= 30, desc: '30 Scribe Jobs Required' },
-                    { title: 'Emergency Hero', icon: 'flash', color: '#ef4444', unlocked: false, desc: '3 SOS Emergency Dispatches' },
-                    { title: 'Assignment Ally', icon: 'document-text', color: '#6366f1', unlocked: false, desc: '1 Assignment Completed' },
-                    { title: 'Submission Hero', icon: 'checkmark-done-circle', color: '#10b981', unlocked: false, desc: '5 Assignments Completed' },
-                  ].map((b, idx) => (
-                    <View key={idx} style={{
-                      width: '48%',
-                      backgroundColor: b.unlocked ? '#f8fafc' : '#f1f5f9',
-                      borderWidth: 1.5,
-                      borderColor: b.unlocked ? b.color : '#e2e8f0',
-                      borderRadius: 16,
-                      padding: 12,
-                      opacity: b.unlocked ? 1 : 0.6,
-                    }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                        <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: `${b.color}20`, alignItems: 'center', justifyContent: 'center' }}>
-                          <Ionicons name={b.icon as any} size={16} color={b.color} />
-                        </View>
-                        <Text style={{ fontFamily: 'Roboto', fontSize: 11, fontWeight: '900', color: b.unlocked ? '#0f172a' : '#64748b', flex: 1 }} numberOfLines={1}>
-                          {b.title}
-                        </Text>
-                      </View>
-                      <Text style={{ fontFamily: 'Roboto', fontSize: 9.5, color: '#64748b', fontWeight: '500' }}>
-                        {b.unlocked ? 'Unlocked ✓' : b.desc}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-
-              {/* Section 2: Verified Certificates */}
-              <View style={{ marginBottom: 16 }}>
-                <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 12 }}>
-                  📜 Verified Digital Certificates
-                </Text>
-
-                <View style={{ backgroundColor: '#ffffff', borderRadius: 20, borderWidth: 1.5, borderColor: 'rgba(37,99,235,0.25)', padding: 16 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Ionicons name="ribbon" size={20} color="#2563eb" />
-                      <Text style={{ fontFamily: 'Roboto', fontSize: 14, fontWeight: '900', color: '#0f172a' }}>Official Scribing Certificate</Text>
-                    </View>
-                    <View style={{ backgroundColor: '#10b981', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
-                      <Text style={{ fontFamily: 'Roboto', fontSize: 8, fontWeight: '900', color: '#ffffff' }}>VERIFIED QR</Text>
-                    </View>
-                  </View>
-
-                  <Text style={{ fontFamily: 'Roboto', fontSize: 11, color: '#64748b', marginBottom: 12 }}>
-                    Certificate ID: <Text style={{ fontWeight: '800', color: '#0f172a' }}>ANULEKH-CERT-2026</Text> • Authorized by Anulekh Disability Accessibility Network.
-                  </Text>
-
-                  <TouchableOpacity
-                    onPress={() => {
-                      if (user) {
-                        const apiHost = process.env.EXPO_PUBLIC_API_URL || 'https://anulekh-axum.onrender.com';
-                        const certUrl = `${apiHost}/api/certificates/view/${user.id}`;
-                        Linking.openURL(certUrl).catch(() => {
-                          alertBox("Certificate URL", certUrl);
-                        });
-                      }
-                    }}
-                    style={{ backgroundColor: '#2563eb', paddingVertical: 10, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '800', color: '#ffffff' }}>Open Official Certificate 📜</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              {/* View Full Achievements & Detailed List Page Button */}
-              <TouchableOpacity
-                onPress={() => {
-                  setShowAchievementsModal(false);
-                  router.push('/console/scribe/achievements' as any);
-                }}
-                style={{ backgroundColor: '#0f172a', paddingVertical: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 12, marginBottom: 8 }}
-              >
-                <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '900', color: '#ffffff' }}>View Full Achievements Page →</Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
     </>
   );
 }

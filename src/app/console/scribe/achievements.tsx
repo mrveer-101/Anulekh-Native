@@ -22,6 +22,8 @@ import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PortalTabBar } from '@/components/navigation/PortalTabBar';
 import { api } from '@/core/api';
 
 /**
@@ -29,6 +31,7 @@ import { api } from '@/core/api';
  * Loads data once on mount; shows a full-screen spinner until loading ends.
  */
 export default function ScribeAchievementsPage() {
+  const insets = useSafeAreaInsets();
   // Loaded data: auth user, profile row and number of completed exams.
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
@@ -113,7 +116,7 @@ export default function ScribeAchievementsPage() {
   return (
     <View style={{ flex: 1, backgroundColor: '#f8fafc' }}>
       {/* Top Header Bar */}
-      <View style={{ backgroundColor: '#ffffff', paddingTop: 50, paddingBottom: 16, paddingHorizontal: 20, borderWidth: 1, borderColor: '#e2e8f0', flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View style={{ backgroundColor: '#ffffff', paddingTop: insets.top + 12, paddingBottom: 14, paddingHorizontal: 20, borderWidth: 1, borderColor: '#e2e8f0', flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <TouchableOpacity onPress={() => router.back()} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' }}>
           <Feather name="arrow-left" size={18} color="#0f172a" />
         </TouchableOpacity>
@@ -123,7 +126,7 @@ export default function ScribeAchievementsPage() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 }}>
         {/* Overview Stats Header Card */}
         <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 6px 16px rgba(100,116,139,0.06)', marginBottom: 24 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
@@ -268,6 +271,9 @@ export default function ScribeAchievementsPage() {
           </View>
         </View>
       </ScrollView>
+
+      {/* Same bottom bar as the portal; this page belongs to Home */}
+      <PortalTabBar role="scribe" activeTab="home" onSelect={(id) => router.replace(`/console/scribe?tab=${id}` as any)} />
     </View>
   );
 }
