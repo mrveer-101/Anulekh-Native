@@ -48,7 +48,6 @@ import { CallSheetModal } from '@/components/common/modals/CallSheetModal';
 import { CallRestrictionBanner } from '@/components/common/CallRestrictionBanner';
 import { RatingModal } from '@/components/common/modals/RatingModal';
 import { StudentRequestCard } from '@/components/student/StudentRequestCard';
-import { openVoiceAssistant } from '@/components/common/UniversalVoiceAssistant';
 
 /**
  * One `exam_requests` row as this screen uses it, plus two fields added client-side in fetchRequests:
@@ -739,7 +738,7 @@ export default function StudentRequestsView() {
         boxShadow: shadowCss(THEME.shadow, 0.1, 0, 6, 14),
       }}>
         {/* Row 1: 2 equal-width 50/50 action buttons */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
           {/* Find Scribes: opens the scribe directory without a pre-selected request */}
           <TouchableOpacity
             onPress={() => setShowScribeDirectory(true)}
@@ -789,33 +788,6 @@ export default function StudentRequestsView() {
             <Text style={{ fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#fff' }}>{t('new_request')}</Text>
           </TouchableOpacity>
         </View>
-
-        {/* Row 2: Ask AI Voice Assistant Button */}
-        <TouchableOpacity
-          onPress={() => openVoiceAssistant()}
-          accessible={true}
-          accessibilityRole="button"
-          accessibilityLabel="Ask AI Assistant"
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            backgroundColor: '#4f46e5',
-            paddingVertical: 9,
-            borderRadius: 14,
-            marginBottom: 12,
-            boxShadow: '0px 3px 6px rgba(79,70,229,0.2)',
-          }}
-          activeOpacity={0.85}
-        >
-          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
-            <Feather name="mic" size={12} color="#ffffff" />
-          </View>
-          <Text style={{ fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#ffffff', letterSpacing: 0.2 }}>
-            Ask AI (Create, Edit, Delete, Check Scribes)
-          </Text>
-        </TouchableOpacity>
 
         {/* Tab Switcher Slider */}
         <View style={{ flexDirection: 'row', gap: 8 }}>
