@@ -178,14 +178,7 @@ export default function StudentDashboard() {
   const fetchSession = async () => {
     try {
       // 1. Session check — the shim keeps the signed-in user in AsyncStorage.
-      let { data: { session } } = await api.auth.getSession();
-      if (!session && Platform.OS === 'web') {
-        const defaultSession = {
-          user: { id: 'std_test_id', email: 'student@test.com', role: 'student' }
-        };
-        await AsyncStorage.setItem('local_db_session', JSON.stringify(defaultSession));
-        session = defaultSession as any;
-      }
+      const { data: { session } } = await api.auth.getSession();
       if (!session) { router.replace('/landing'); return; }
 
       // 2. Load the full profile row and bounce scribes to their own dashboard.

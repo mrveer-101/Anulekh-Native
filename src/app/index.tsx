@@ -15,7 +15,7 @@
  * that talks to the Rust/Axum backend.
  */
 import React, { useEffect } from 'react';
-import { View, Platform } from 'react-native';
+import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Redirect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -46,20 +46,7 @@ export default function AppEntry() {
    */
   const checkSession = async () => {
     try {
-      let { data: { session } } = await api.auth.getSession();
-
-      // On web app: if no session exists yet, default to test student so the web app opens directly to the Home dashboard
-      if (!session && Platform.OS === 'web') {
-        const defaultSession = {
-          user: {
-            id: 'std_test_id',
-            email: 'student@test.com',
-            role: 'student',
-          },
-        };
-        await AsyncStorage.setItem('local_db_session', JSON.stringify(defaultSession));
-        session = defaultSession as any;
-      }
+      const { data: { session } } = await api.auth.getSession();
 
       if (session) {
         // Fetch only the fields needed to decide role and verification state.
