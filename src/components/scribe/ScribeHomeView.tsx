@@ -521,7 +521,7 @@ export default function ScribeHomeView() {
 
       </Animated.View>
 
-      {/* 2. Verification Pending Card with Simulation Tool */}
+      {/* 2. Verification Pending Card */}
       <Animated.View entering={rise(1)}>
       {isPending && (
         <View style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#dbeafe', padding: 20, borderRadius: 24, boxShadow: '0px 4px 10px rgba(37,99,235,0.05)', marginBottom: 20 }}>
