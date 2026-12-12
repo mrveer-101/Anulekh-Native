@@ -28,8 +28,17 @@ const WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
  */
 export const GOOGLE_SIGN_IN_ENABLED = Platform.OS === 'android';
 
-/** Result of {@link getGoogleIdToken}: a token, or the user closed the account chooser. */
-export type GoogleIdTokenResult = { idToken: string } | { cancelled: true };
+/**
+ * Result of {@link getGoogleCredential}: a token for the backend, or the user closed the chooser.
+ * Native returns an ID token; the web build (googleAuth.web.ts) returns an access token.
+ */
+export type GoogleCredentialResult =
+  | { idToken: string; accessToken?: undefined }
+  | { accessToken: string; idToken?: undefined }
+  | { cancelled: true };
+
+/** Web preloads Google's script; nothing to do natively. */
+export function preloadGoogleSignIn(): void {}
 
 let configured = false;
 
@@ -46,7 +55,7 @@ function ensureConfigured() {
  * Signs out of the native Google session first, so the chooser is shown every time instead of
  * silently reusing the last account. Throws an Error with a user-facing message on failure.
  */
-export async function getGoogleIdToken(): Promise<GoogleIdTokenResult> {
+export async function getGoogleCredential(): Promise<GoogleCredentialResult> {
   if (!WEB_CLIENT_ID) {
     throw new Error('Google sign-in is not set up yet. Please sign in with your email or phone for now.');
   }

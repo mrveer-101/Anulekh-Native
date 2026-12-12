@@ -2,8 +2,9 @@
  * Social sign-in block for the login and register screens.
  *
  * Renders an "or" divider and full-width pill buttons:
- *   - "Sign in with Google": opens the phone's Google account chooser (core/googleAuth), sends the
- *     ID token to the backend (supabase.auth.signInWithGoogle) and routes the user like an email
+ *   - "Sign in with Google": opens Google's account chooser (core/googleAuth: the phone's chooser
+ *     on Android, Google's popup on web), sends the resulting token to the backend
+ *     (supabase.auth.signInWithGoogle) and routes the user like an email
  *     sign-in (core/authRouting). A brand-new Google account is asked "Student or Scribe?" first,
  *     unless the screen already knows the role (register passes it in).
  *   - "Sign in with Apple": built but hidden (SHOW_APPLE_SIGN_IN) until Sign in with Apple ships.
@@ -11,7 +12,7 @@
  * Hidden on iOS for now: App Store guideline 4.8 requires Sign in with Apple next to Google.
  * Errors are reported through `onError` so each screen shows them in its own error banner.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -24,7 +25,7 @@ import {
 } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { GoogleGLogo } from '@/components/auth/AuthDecorations';
-import { GOOGLE_SIGN_IN_ENABLED, getGoogleIdToken } from '@/core/googleAuth';
+import { GOOGLE_SIGN_IN_ENABLED, getGoogleCredential, preloadGoogleSignIn } from '@/core/googleAuth';
 import { supabase } from '@/core/supabase';
 import { routeAfterSignIn } from '@/core/authRouting';
 import { announceForAccessibility } from '@/core/a11y';
@@ -33,6 +34,9 @@ import { announceForAccessibility } from '@/core/a11y';
 const SHOW_APPLE_SIGN_IN = false;
 
 type Role = 'student' | 'scribe';
+
+/** Token kept between the first request and the role choice for a new account. */
+type GoogleCredential = { idToken?: string; accessToken?: string };
 
 export interface SocialSignInProps {
   /** Role chosen on the screen (register). When set, new Google accounts are created with it directly. */
@@ -48,19 +52,24 @@ export interface SocialSignInProps {
 /** "or" divider + Google / Apple pill buttons + the new-account role picker. */
 export function SocialSignIn({ role, onError, disabled, beforeStart }: SocialSignInProps) {
   const [googleLoading, setGoogleLoading] = useState(false);
-  // New Google account waiting for a role: the token is reused for the second request.
-  const [pendingToken, setPendingToken] = useState<string | null>(null);
+  // New Google account waiting for a role: the credential is reused for the second request.
+  const [pendingToken, setPendingToken] = useState<GoogleCredential | null>(null);
   const [roleSaving, setRoleSaving] = useState<Role | null>(null);
+
+  // Web: load Google's script now so the button can open the popup without being blocked.
+  useEffect(() => {
+    if (GOOGLE_SIGN_IN_ENABLED) preloadGoogleSignIn();
+  }, []);
 
   const showGoogle = GOOGLE_SIGN_IN_ENABLED;
   const showApple = SHOW_APPLE_SIGN_IN && Platform.OS !== 'web';
   if (!showGoogle && !showApple) return null;
 
-  /** Sends the token (and role, once known) to the backend and routes on success. */
-  const finishGoogle = async (idToken: string, chosenRole?: Role) => {
-    const res = await supabase.auth.signInWithGoogle({ idToken, role: chosenRole });
+  /** Sends the credential (and role, once known) to the backend and routes on success. */
+  const finishGoogle = async (credential: GoogleCredential, chosenRole?: Role) => {
+    const res = await supabase.auth.signInWithGoogle({ ...credential, role: chosenRole });
     if (res.needsRole) {
-      setPendingToken(idToken);
+      setPendingToken(credential);
       announceForAccessibility('New account. Choose whether you are a student or a scribe.');
       return;
     }
@@ -79,9 +88,9 @@ export function SocialSignIn({ role, onError, disabled, beforeStart }: SocialSig
     if (beforeStart && !beforeStart()) return;
     setGoogleLoading(true);
     try {
-      const result = await getGoogleIdToken();
+      const result = await getGoogleCredential();
       if ('cancelled' in result) return;
-      await finishGoogle(result.idToken, role);
+      await finishGoogle({ idToken: result.idToken, accessToken: result.accessToken }, role);
     } catch (err: any) {
       onError(err?.message || 'Google sign-in failed. Please try again.');
     } finally {

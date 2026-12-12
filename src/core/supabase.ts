@@ -332,8 +332,9 @@ const mockAuth = {
   },
 
   /**
-   * Signs in with a Google ID token via POST /api/auth/google-login (token from
-   * core/googleAuth `getGoogleIdToken`). The backend verifies the token with Google.
+   * Signs in with Google via POST /api/auth/google-login, using the credential from
+   * core/googleAuth `getGoogleCredential`: an ID token (native apps) or an access token (web).
+   * The backend verifies it with Google.
    *
    * - Existing account (matched by the Google email): signs in.
    * - New account: the backend needs a role first. Without `role` it answers 428 `ROLE_REQUIRED`,
@@ -346,16 +347,18 @@ const mockAuth = {
    */
   signInWithGoogle: async ({
     idToken,
+    accessToken,
     role,
   }: {
-    idToken: string;
+    idToken?: string;
+    accessToken?: string;
     role?: 'student' | 'scribe';
   }): Promise<{ data: { user: any }; error: string | null; needsRole?: boolean }> => {
     try {
       const res = await fetch(`${API_URL}/api/auth/google-login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id_token: idToken, role }),
+        body: JSON.stringify({ id_token: idToken, access_token: accessToken, role }),
       });
       const resText = await res.text();
       if (res.status === 428 && resText.trim() === 'ROLE_REQUIRED') {
