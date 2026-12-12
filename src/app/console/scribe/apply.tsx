@@ -25,6 +25,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { subjectIcon } from '@/core/subjectIcon';
 import { api } from '@/core/api';
 import PolicyModal from '@/components/modals/PolicyModal';
 import { fileLabel, openVerificationDocument } from '@/services/storageService';
@@ -369,6 +370,9 @@ export default function ScribeApplyDetailsPage() {
           
           {/* Header & Status */}
           <View className="flex-row items-center justify-between border-b border-slate-50 pb-3">
+            <View style={{ width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginRight: 12, backgroundColor: subjectIcon(exam.subject || exam.assignment_title, exam.exam_type || exam.academic_level).bg }}>
+              <MaterialCommunityIcons name={subjectIcon(exam.subject || exam.assignment_title, exam.exam_type || exam.academic_level).icon} size={23} color={subjectIcon(exam.subject || exam.assignment_title, exam.exam_type || exam.academic_level).color} />
+            </View>
             <View className="flex-1 pr-2">
               <Text className="text-xl font-black text-slate-850 text-slate-900">{exam.subject || t('details')}</Text>
               <Text className="text-xs font-semibold text-slate-400 mt-0.5">

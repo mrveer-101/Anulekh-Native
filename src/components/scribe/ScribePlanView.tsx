@@ -26,6 +26,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
 import { shadowCss } from '@/core/shadow';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { subjectIcon } from '@/core/subjectIcon';
 import { router } from 'expo-router';
 import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
@@ -490,6 +491,9 @@ export default function ScribePlanView() {
             <View key={exam.id} style={{ backgroundColor: '#ffffff', padding: 18, borderRadius: 24, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 6px 16px rgba(100,116,139,0.06)', marginBottom: 14 }}>
               {/* Card title: subject, level and "matched" status pill */}
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 10, backgroundColor: subjectIcon(exam.subject, exam.exam_type).bg }}>
+                  <MaterialCommunityIcons name={subjectIcon(exam.subject, exam.exam_type).icon} size={21} color={subjectIcon(exam.subject, exam.exam_type).color} />
+                </View>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '900', color: '#0f172a' }}>{exam.subject || t('exams')}</Text>
                   <Text style={{ fontFamily: 'Roboto', fontSize: 10, color: '#64748b', marginTop: 1 }}>{t('exam_level')}: {exam.exam_type}</Text>

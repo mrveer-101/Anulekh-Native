@@ -22,6 +22,7 @@ import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpa
 import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { subjectIcon } from '@/core/subjectIcon';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
@@ -540,16 +541,12 @@ export default function ScribeCommitmentsView() {
           {/* Subject icon */}
           <View style={{
             width: 42, height: 42, borderRadius: 13,
-            backgroundColor: isEmergency ? '#fef2f2' : '#eff6ff',
+            backgroundColor: isEmergency ? '#fef2f2' : subjectIcon(exam.subject, exam.exam_type).bg,
             alignItems: 'center', justifyContent: 'center',
             borderWidth: 1,
-            borderColor: isEmergency ? '#fee2e2' : 'rgba(37,99,235,0.15)',
+            borderColor: isEmergency ? '#fee2e2' : 'transparent',
           }}>
-            <Feather
-              name={isEmergency ? 'alert-triangle' : 'book-open'}
-              size={17}
-              color={isEmergency ? '#dc2626' : '#2563eb'}
-            />
+            {isEmergency ? <Feather name="alert-triangle" size={17} color="#dc2626" /> : <MaterialCommunityIcons name={subjectIcon(exam.subject, exam.exam_type).icon} size={21} color={subjectIcon(exam.subject, exam.exam_type).color} />}
           </View>
 
           {/* Subject Name */}
