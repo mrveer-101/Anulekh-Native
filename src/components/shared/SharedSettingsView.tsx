@@ -16,7 +16,8 @@
  * in AsyncStorage; the photo URL is cached there too (`profile_photo_<userId>`).
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Image, Pressable, Switch, Modal } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Image, Pressable, Switch, Modal } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather, FontAwesome5, Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { router } from 'expo-router';
@@ -349,7 +350,7 @@ export default function SharedSettingsView() {
       // Photo-library permission is required before opening the picker.
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Please allow photo library access to upload a profile photo.');
+        alertBox('Permission Required', 'Please allow photo library access to upload a profile photo.');
         return;
       }
       // Square crop at reduced quality keeps the photo small.
@@ -367,7 +368,7 @@ export default function SharedSettingsView() {
       const isPng = asset.uri.toLowerCase().endsWith('.png') || asset.mimeType === 'image/png';
       const res = await storageService.uploadFile(asset.uri, { kind: 'avatar', contentType: isPng ? 'image/png' : 'image/jpeg' });
       if (!res.publicUrl) {
-        Alert.alert('Upload failed', res.error || 'Could not upload the photo.');
+        alertBox('Upload failed', res.error || 'Could not upload the photo.');
         return;
       }
       const { error } = await api.from('profiles').update({ avatar_url: res.publicUrl }).eq('id', user.id);
@@ -375,7 +376,7 @@ export default function SharedSettingsView() {
       setProfilePhoto(res.publicUrl);
       await AsyncStorage.setItem(`profile_photo_${user.id}`, res.publicUrl);
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to update the photo.');
+      alertBox('Error', e.message || 'Failed to update the photo.');
     }
   };
 
@@ -387,7 +388,7 @@ export default function SharedSettingsView() {
   const handleSaveSettings = async () => {
     // Name and phone are required.
     if (!fullName.trim() || !phone.trim()) {
-      Alert.alert(t('error'), t('enter_name') + ' & ' + t('enter_phone'));
+      alertBox(t('error'), t('enter_name') + ' & ' + t('enter_phone'));
       return;
     }
 
@@ -451,9 +452,9 @@ export default function SharedSettingsView() {
       // Lock back into view mode on successful save
       setIsEditing(false);
 
-      Alert.alert(t('success'), t('save_success_desc'));
+      alertBox(t('success'), t('save_success_desc'));
     } catch (error: any) {
-      Alert.alert(t('error'), error.message || 'Error updating profile.');
+      alertBox(t('error'), error.message || 'Error updating profile.');
     } finally {
       setUpdating(false);
     }
@@ -464,7 +465,7 @@ export default function SharedSettingsView() {
    * the screen caches) and returns to /landing.
    */
   const handleSignOut = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to log out?', [
+    alertBox('Sign Out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign Out',
@@ -605,7 +606,7 @@ export default function SharedSettingsView() {
       setVerifyPassword('');
       setDeleteStep(1);
 
-      Alert.alert(
+      alertBox(
         t('status_hold_deletion'),
         t('hold_warning_text'),
         [{ text: 'OK' }]
@@ -627,16 +628,16 @@ export default function SharedSettingsView() {
         await AsyncStorage.removeItem(`account_deletion_hold_${user.id}`);
       }
       setDeletionHold(null);
-      Alert.alert(t('success'), t('account_recovered_success'));
+      alertBox(t('success'), t('account_recovered_success'));
     } catch (err) {
-      Alert.alert(t('error'), 'Could not recover account. Please try again.');
+      alertBox(t('error'), 'Could not recover account. Please try again.');
     }
   };
 
   const handleSendEmailOtp = async () => {
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
-      Alert.alert(t('error'), 'Please enter a valid email address first.');
+      alertBox(t('error'), 'Please enter a valid email address first.');
       return;
     }
     setSendingEmailOtp(true);
@@ -653,9 +654,9 @@ export default function SharedSettingsView() {
       }
       setShowEmailOtpBox(true);
       setEmailOtpInput('');
-      Alert.alert(t('success'), `Verification code sent to ${cleanEmail}`);
+      alertBox(t('success'), `Verification code sent to ${cleanEmail}`);
     } catch (err: any) {
-      Alert.alert(t('error'), err?.message || 'Could not send verification email.');
+      alertBox(t('error'), err?.message || 'Could not send verification email.');
     } finally {
       setSendingEmailOtp(false);
     }
@@ -696,7 +697,7 @@ export default function SharedSettingsView() {
           }
         }
       } catch (_) {}
-      Alert.alert(t('success'), 'Your email address is now verified.');
+      alertBox(t('success'), 'Your email address is now verified.');
     } catch (err: any) {
       setEmailOtpError(err?.message || 'Verification failed.');
     } finally {
@@ -728,7 +729,7 @@ export default function SharedSettingsView() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || data.error || 'Failed to send OTP.');
       setForgotStep(2);
-      Alert.alert(t('success'), `Verification code sent to ${targetEmail}`);
+      alertBox(t('success'), `Verification code sent to ${targetEmail}`);
     } catch (err: any) {
       setForgotError(err?.message || 'Failed to send verification code.');
     } finally {
@@ -768,7 +769,7 @@ export default function SharedSettingsView() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || data.error || 'Failed to update password.');
 
-      Alert.alert(t('success'), t('password_updated_success'));
+      alertBox(t('success'), t('password_updated_success'));
       setPasswordModalVisible(false);
       setForgotStep(1);
       setForgotOtp('');

@@ -14,7 +14,8 @@
  * student console (`/console/student`) and selects a tab via the `tab` param.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Alert } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -268,7 +269,7 @@ export default function MyRequests() {
                   <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderColor: '#f1f5f9' }}>
                     <TouchableOpacity
                       onPress={() => {
-                        Alert.alert(
+                        alertBox(
                           'Cancel & Delete Exam Request',
                           'Are you sure you want to cancel and delete this exam request? This action cannot be undone.',
                           [

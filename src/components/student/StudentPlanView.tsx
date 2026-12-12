@@ -14,7 +14,8 @@
  * Navigates to view_applications and common/chat.
  */
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, Alert, Modal, Linking, ScrollView, useWindowDimensions } from 'react-native';
+import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, Linking, ScrollView, useWindowDimensions } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
@@ -605,7 +606,7 @@ export default function StudentPlanView() {
   /** Allows changing the scribe/helper on a matched request. */
   const handleUnmatchScribe = (item: any) => {
     const isAssignment = item.requestType === 'assignment';
-    Alert.alert(
+    alertBox(
       'Change Scribe',
       `Are you sure you want to change ${item.scribeProfile?.full_name || 'this helper'}? The request will return to pending status so other helpers can apply.`,
       [
@@ -638,7 +639,7 @@ export default function StudentPlanView() {
                 created_at: new Date().toISOString()
               });
             }
-            Alert.alert('Scribe Changed', 'The request has been reset to pending.');
+            alertBox('Scribe Changed', 'The request has been reset to pending.');
             fetchPlans();
           }
         }
@@ -649,7 +650,7 @@ export default function StudentPlanView() {
   /** Deletes/cancels a request. */
   const handleDelete = (item: any) => {
     const isAssignment = item.requestType === 'assignment';
-    Alert.alert(
+    alertBox(
       'Cancel & Delete Request',
       'Are you sure you want to cancel and delete this request? This action cannot be undone.',
       [

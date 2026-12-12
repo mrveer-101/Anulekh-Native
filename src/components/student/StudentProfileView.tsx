@@ -12,7 +12,8 @@
  *   It is never uploaded to the backend.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Image } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Image } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
 import { api } from '@/core/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -107,7 +108,7 @@ export default function StudentProfileView() {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert(t('permission_required'), t('photo_permission_desc'));
+        alertBox(t('permission_required'), t('photo_permission_desc'));
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -124,7 +125,7 @@ export default function StudentProfileView() {
         await AsyncStorage.setItem(`profile_photo_${user.id}`, dataUri);
       }
     } catch (e: any) {
-      Alert.alert(t('error'), e.message || 'Failed to select image.');
+      alertBox(t('error'), e.message || 'Failed to select image.');
     }
   };
 
@@ -132,7 +133,7 @@ export default function StudentProfileView() {
   const handleUpdateProfile = async () => {
     // Both fields are required.
     if (!fullName.trim() || !phone.trim()) {
-      Alert.alert(t('missing_fields'), t('name_phone_required'));
+      alertBox(t('missing_fields'), t('name_phone_required'));
       return;
     }
 
@@ -151,9 +152,9 @@ export default function StudentProfileView() {
 
       if (error) throw error;
 
-      Alert.alert(t('success'), t('profile_updated_success'));
+      alertBox(t('success'), t('profile_updated_success'));
     } catch (error: any) {
-      Alert.alert(t('error'), error.message || 'Failed to update profile.');
+      alertBox(t('error'), error.message || 'Failed to update profile.');
     } finally {
       setUpdating(false);
     }

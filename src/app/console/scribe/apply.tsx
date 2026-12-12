@@ -19,7 +19,8 @@
  * Assignment attachments can be previewed in a modal. Not signed in -> redirect to `/auth/login`.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Modal, Image, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Modal, Image, Linking } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -163,7 +164,7 @@ export default function ScribeApplyDetailsPage() {
 
     // Gate 1: only admin-approved (verified) scribes may apply.
     if (profile.verification_status !== 'approved') {
-      Alert.alert(
+      alertBox(
         'Verification Required',
         'Your profile must be approved before you can apply. Please complete your profile.'
       );
@@ -172,7 +173,7 @@ export default function ScribeApplyDetailsPage() {
 
     // Gate 2: the guidelines checkbox must be ticked.
     if (!agreedGuidelines) {
-      Alert.alert(
+      alertBox(
         'Policy Agreement Required',
         'Please agree to the Anulekh Scribe Guidelines & Code of Conduct before applying.'
       );
@@ -216,7 +217,7 @@ export default function ScribeApplyDetailsPage() {
       }, 3000);
 
     } catch (err: any) {
-      Alert.alert('Application Failed', err.message || 'Failed to submit application.');
+      alertBox('Application Failed', err.message || 'Failed to submit application.');
     } finally {
       setSubmitting(false);
     }
@@ -235,7 +236,7 @@ export default function ScribeApplyDetailsPage() {
       if (typeof window !== 'undefined' && typeof window.alert === 'function') {
         window.alert(msg);
       } else {
-        Alert.alert('Policy Agreement Required', msg);
+        alertBox('Policy Agreement Required', msg);
       }
       return;
     }
@@ -270,10 +271,10 @@ export default function ScribeApplyDetailsPage() {
           created_at: new Date().toISOString()
         });
 
-      Alert.alert('Success', 'You have accepted this invitation.');
+      alertBox('Success', 'You have accepted this invitation.');
       await fetchExamAndProfile();
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to accept invitation.');
+      alertBox('Error', e.message || 'Failed to accept invitation.');
     } finally {
       setSubmitting(false);
     }
@@ -312,10 +313,10 @@ export default function ScribeApplyDetailsPage() {
           created_at: new Date().toISOString()
         });
 
-      Alert.alert('Declined', 'You have declined this invitation.');
+      alertBox('Declined', 'You have declined this invitation.');
       router.back();
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to decline invitation.');
+      alertBox('Error', e.message || 'Failed to decline invitation.');
       setSubmitting(false);
     }
   };

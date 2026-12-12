@@ -23,9 +23,9 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Alert,
   StyleSheet,
 } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -190,7 +190,7 @@ export default function RegisterScreen() {
         );
         router.replace('/auth/login');
       } else {
-        Alert.alert(
+        alertBox(
           'Account Created',
           `Welcome to Anulekh as a ${
             isStudent ? 'Student' : 'Scribe'

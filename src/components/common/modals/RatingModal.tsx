@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, Modal, TouchableOpacity, ScrollView, TextInput, Platform, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, ScrollView, TextInput, Platform, ActivityIndicator } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { api } from '@/core/api';
 
@@ -62,11 +63,11 @@ export function RatingModal({ visible, onClose, exam, onSuccess }: RatingModalPr
         .eq('id', exam.id);
       if (requestUpdateError) throw requestUpdateError;
 
-      Alert.alert("Success", "Request marked as completed and review submitted successfully!");
+      alertBox("Success", "Request marked as completed and review submitted successfully!");
       handleClose();
       onSuccess();
     } catch (err: any) {
-      Alert.alert("Error", err.message || "Failed to submit rating.");
+      alertBox("Error", err.message || "Failed to submit rating.");
     } finally {
       setSubmittingRating(false);
     }

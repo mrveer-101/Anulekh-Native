@@ -19,7 +19,8 @@
  * Colours follow the role: blue for students, green for scribes.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, Switch, TouchableOpacity, ScrollView, Alert, ActivityIndicator, TextInput, SafeAreaView } from 'react-native';
+import { View, Text, Switch, TouchableOpacity, ScrollView, ActivityIndicator, TextInput, SafeAreaView } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -101,7 +102,7 @@ export default function SettingsScreen() {
   const handleSaveSettings = async () => {
     // Both fields are required.
     if (!fullName.trim() || !phone.trim()) {
-      Alert.alert(t('error'), t('enter_name') + ' & ' + t('enter_phone'));
+      alertBox(t('error'), t('enter_name') + ' & ' + t('enter_phone'));
       return;
     }
 
@@ -119,9 +120,9 @@ export default function SettingsScreen() {
         .eq('id', session.user.id);
 
       if (error) throw error;
-      Alert.alert(t('success'), t('save_success_desc'));
+      alertBox(t('success'), t('save_success_desc'));
     } catch (error: any) {
-      Alert.alert(t('error'), error.message || 'Error updating profile.');
+      alertBox(t('error'), error.message || 'Error updating profile.');
     } finally {
       setUpdating(false);
     }
@@ -141,7 +142,7 @@ export default function SettingsScreen() {
       if (error) throw error;
       router.replace('/');
     } catch (err: any) {
-      Alert.alert(t('signout_failed'), err.message);
+      alertBox(t('signout_failed'), err.message);
     }
   };
 

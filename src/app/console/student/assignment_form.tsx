@@ -26,7 +26,8 @@
  * After a successful save it returns to /console/student with the Requests tab open.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert, TextInput, Modal, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, Modal, StyleSheet } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { api } from '@/core/api';
@@ -203,7 +204,7 @@ export default function AssignmentRequestForm() {
       if (result.canceled || !result.assets?.length) return;
       const newFiles = result.assets.map((a) => ({ uri: a.uri, name: a.name || `file_${Date.now()}`, mimeType: a.mimeType || 'application/pdf', size: a.size }));
       await addFiles(newFiles);
-    } catch (e: any) { Alert.alert('Error', e.message || 'Failed to pick file.'); }
+    } catch (e: any) { alertBox('Error', e.message || 'Failed to pick file.'); }
   };
 
   /**
@@ -213,7 +214,7 @@ export default function AssignmentRequestForm() {
   const pickImage = async () => {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') { Alert.alert('Permission Required', 'Please allow access to your photo library.'); return; }
+      if (status !== 'granted') { alertBox('Permission Required', 'Please allow access to your photo library.'); return; }
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsMultipleSelection: true, quality: 0.6 });
       if (result.canceled || !result.assets?.length) return;
       const newFiles = result.assets.map((a) => {
@@ -221,7 +222,7 @@ export default function AssignmentRequestForm() {
         return { uri: a.uri, name: a.fileName || `image_${Date.now()}.${ext}`, mimeType: ext === 'png' ? 'image/png' : 'image/jpeg', size: a.fileSize };
       });
       await addFiles(newFiles);
-    } catch (e: any) { Alert.alert('Error', e.message || 'Failed to pick image.'); }
+    } catch (e: any) { alertBox('Error', e.message || 'Failed to pick image.'); }
   };
 
   /** Removes an attachment by its URI (mobile list; the desktop list removes by index). */
@@ -249,9 +250,9 @@ export default function AssignmentRequestForm() {
    */
   const handleSave = async () => {
     // Validation: subject and deadline are required, and file reading must have finished.
-    if (!subject.trim()) { Alert.alert('Error', 'Subject is required.'); return; }
-    if (!deadline.trim()) { Alert.alert('Error', 'Deadline is required.'); return; }
-    if (uploadingFiles) { Alert.alert('Please Wait', 'Files are still uploading.'); return; }
+    if (!subject.trim()) { alertBox('Error', 'Subject is required.'); return; }
+    if (!deadline.trim()) { alertBox('Error', 'Deadline is required.'); return; }
+    if (uploadingFiles) { alertBox('Please Wait', 'Files are still uploading.'); return; }
 
     setLoading(true);
     try {
@@ -287,11 +288,11 @@ export default function AssignmentRequestForm() {
       if (res.error) throw new Error(res.error.message || 'Failed to save.');
 
       // Success: confirm and return to the student console's Requests tab.
-      Alert.alert('Success', isEditing ? 'Assignment request updated!' : 'Assignment request posted!');
+      alertBox('Success', isEditing ? 'Assignment request updated!' : 'Assignment request posted!');
       router.replace({ pathname: '/console/student' as any, params: { tab: 'requests' } });
     } catch (err: any) {
       console.error('[AssignmentForm] Save error:', err);
-      Alert.alert('Error', err.message || 'Failed to save request.');
+      alertBox('Error', err.message || 'Failed to save request.');
     } finally {
       setLoading(false);
     }
@@ -318,7 +319,7 @@ export default function AssignmentRequestForm() {
    * (day and month zero-padded) and closes the modal. Past dates are not rejected.
    */
   const handleConfirmDateTime = () => {
-    if (!selectedDay) { Alert.alert('Required', 'Please select a day.'); return; }
+    if (!selectedDay) { alertBox('Required', 'Please select a day.'); return; }
     const d = selectedDay < 10 ? `0${selectedDay}` : selectedDay;
     const mo = calendarMonth + 1 < 10 ? `0${calendarMonth + 1}` : calendarMonth + 1;
     setDeadline(`${calendarYear}-${mo}-${d} ${selectedHour}:${selectedMinute} ${selectedAmPm}`);

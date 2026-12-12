@@ -21,12 +21,12 @@ import {
   TouchableOpacity,
   Modal,
   ActivityIndicator,
-  Alert,
   Platform,
   StyleSheet,
   TextInput,
   KeyboardAvoidingView,
 } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { GoogleGLogo } from '@/components/auth/AuthDecorations';
 import { GOOGLE_SIGN_IN_ENABLED, getGoogleCredential, preloadGoogleSignIn } from '@/core/googleAuth';
@@ -178,7 +178,7 @@ export function SocialSignIn({ role, onError, disabled, beforeStart }: SocialSig
   const accent = chosenRole === 'scribe' ? '#16A34A' : '#2563EB';
 
   const handleApple = () => {
-    Alert.alert('Sign in with Apple', 'Coming soon. Please use Google, email or phone for now.');
+    alertBox('Sign in with Apple', 'Coming soon. Please use Google, email or phone for now.');
   };
 
   return (

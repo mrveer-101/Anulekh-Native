@@ -20,10 +20,10 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Alert,
   Modal,
   StyleSheet,
 } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -171,7 +171,7 @@ export default function LoginScreen() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || data.error || 'Failed to reset password.');
-      Alert.alert('Success', 'Your password has been reset successfully! Please sign in.');
+      alertBox('Success', 'Your password has been reset successfully! Please sign in.');
       setForgotModalVisible(false);
     } catch (err: any) {
       setForgotError(friendlyAuthError(err, 'Failed to reset password.'));

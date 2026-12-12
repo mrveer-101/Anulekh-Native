@@ -27,7 +27,8 @@
  * come from STUDENT_THEME and `gradient()` in core/portalTheme.ts; cards use fixed status colours.
  */
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, Alert, Modal, ScrollView, Linking, TextInput, Platform } from 'react-native';
+import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, ScrollView, Linking, TextInput, Platform } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
@@ -374,11 +375,11 @@ export default function StudentRequestsView() {
       
       if (error) throw error;
       
-      Alert.alert("Success", `Invitation sent privately to ${inviteTargetScribe.full_name || inviteTargetScribe.official_name}!`);
+      alertBox("Success", `Invitation sent privately to ${inviteTargetScribe.full_name || inviteTargetScribe.official_name}!`);
       setInviteModalVisible(false);
       fetchRequests();
     } catch (e: any) {
-      Alert.alert("Error", e.message || "Failed to send invitation.");
+      alertBox("Error", e.message || "Failed to send invitation.");
     } finally {
       setSubmittingInvite(false);
     }
@@ -418,7 +419,7 @@ export default function StudentRequestsView() {
 
     // Confirms, then deletes the assignment request and reloads.
     const handleDelete = () => {
-      Alert.alert(
+      alertBox(
         'Delete Assignment Request',
         'Are you sure you want to delete this assignment request? This action cannot be undone.',
         [
@@ -436,7 +437,7 @@ export default function StudentRequestsView() {
 
     // Confirms, then sets the assignment's status to 'completed' and reloads.
     const handleMarkCompleted = async () => {
-      Alert.alert(
+      alertBox(
         'Mark as Completed',
         'Are you sure you want to mark this assignment as completed?',
         [
@@ -451,7 +452,7 @@ export default function StudentRequestsView() {
                   .eq('id', item.id);
                 fetchRequests();
               } catch (e: any) {
-                Alert.alert('Error', e.message || 'Failed to update request');
+                alertBox('Error', e.message || 'Failed to update request');
               }
             }
           }
@@ -607,7 +608,7 @@ export default function StudentRequestsView() {
                       if (item.scribeProfile?.phone) {
                         Linking.openURL(`tel:${item.scribeProfile.phone}`);
                       } else {
-                        Alert.alert('Unavailable', 'Phone number not available');
+                        alertBox('Unavailable', 'Phone number not available');
                       }
                     }}
                     style={{
@@ -778,7 +779,7 @@ export default function StudentRequestsView() {
           {/* New Request: asks whether to create an exam scribe or an assignment writer request */}
           <TouchableOpacity
             onPress={() => {
-              Alert.alert(
+              alertBox(
                 'Select Request Type',
                 'What type of request would you like to create?',
                 [
@@ -993,11 +994,11 @@ export default function StudentRequestsView() {
           // who opted into urgent calls (`profiles.urgent_calls = 'yes'`).
           const handleSOS = async () => {
             if (item.is_emergency === 'yes') {
-              Alert.alert("SOS Already Sent", "You have already notified emergency scribes for this request.");
+              alertBox("SOS Already Sent", "You have already notified emergency scribes for this request.");
               return;
             }
             
-            Alert.alert(
+            alertBox(
               'Trigger Emergency SOS',
               'This will notify all available emergency scribes immediately. Are you sure?',
               [
@@ -1023,10 +1024,10 @@ export default function StudentRequestsView() {
                         await api.from('notifications').insert(notifications);
                       }
                       
-                      Alert.alert("SOS Alert Sent!", "All registered emergency scribes have been notified.");
+                      alertBox("SOS Alert Sent!", "All registered emergency scribes have been notified.");
                       fetchRequests();
                     } catch (e: any) {
-                      Alert.alert("Error", e.message || "Failed to trigger SOS");
+                      alertBox("Error", e.message || "Failed to trigger SOS");
                     }
                   }
                 }
@@ -1036,7 +1037,7 @@ export default function StudentRequestsView() {
 
           // Cancel & delete: notify the matched scribe (if any), delete the request, then its applications.
           const handleDelete = () => {
-            Alert.alert(
+            alertBox(
               'Cancel & Delete Exam Request',
               'Are you sure you want to cancel and delete this exam request? This action cannot be undone.',
               [
@@ -1065,7 +1066,7 @@ export default function StudentRequestsView() {
           // Change Scribe: reset the request to pending with no scribe, reject that scribe's application and
           // notify them, so other scribes can apply again.
           const handleUnmatchScribe = () => {
-            Alert.alert(
+            alertBox(
               'Change Scribe',
               `Are you sure you want to change ${item.scribeProfile?.full_name || 'this scribe'}? The request will return to pending status so other scribes can apply.`,
               [
@@ -1095,7 +1096,7 @@ export default function StudentRequestsView() {
                         created_at: new Date().toISOString()
                       });
                     }
-                    Alert.alert('Scribe Changed', 'The request has been reset to pending.');
+                    alertBox('Scribe Changed', 'The request has been reset to pending.');
                     fetchRequests();
                   }
                 }

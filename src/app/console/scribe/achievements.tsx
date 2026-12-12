@@ -17,7 +17,8 @@
  * opened, the link is shown in an alert instead.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Linking } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { api } from '@/core/api';
@@ -260,7 +261,7 @@ export default function ScribeAchievementsPage() {
             <TouchableOpacity
               onPress={() => {
                 Linking.openURL(certUrl).catch(() => {
-                  Alert.alert("Certificate Link", certUrl);
+                  alertBox("Certificate Link", certUrl);
                 });
               }}
               style={{ backgroundColor: '#2563eb', paddingVertical: 12, borderRadius: 14, alignItems: 'center', justifyContent: 'center', shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 10, elevation: 3 }}

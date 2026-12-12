@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Alert, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, Platform } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -83,7 +84,7 @@ export function StudentRequestCard({
     if (onCall) {
       onCall(item);
     } else {
-      Alert.alert("Call Scribe", "Calling is available on the day of the exam.");
+      alertBox("Call Scribe", "Calling is available on the day of the exam.");
     }
   };
 

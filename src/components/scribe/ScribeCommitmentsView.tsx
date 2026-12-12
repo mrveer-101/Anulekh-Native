@@ -18,7 +18,8 @@
  * Styling is inline (no StyleSheet) using SCRIBE_THEME tokens and gradient() from core/portalTheme.
  */
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Alert, Modal, Linking, TextInput } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, Linking, TextInput } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
@@ -320,11 +321,11 @@ export default function ScribeCommitmentsView() {
       if (error) throw error;
 
       // Close the modal and reload so the card shows the saved rating.
-      Alert.alert("Success", "Student rating submitted successfully!");
+      alertBox("Success", "Student rating submitted successfully!");
       setRatingModalVisible(false);
       fetchApplications();
     } catch (e: any) {
-      Alert.alert("Error", e.message || "Failed to submit rating.");
+      alertBox("Error", e.message || "Failed to submit rating.");
     } finally {
       setSubmittingRating(false);
     }
@@ -359,7 +360,7 @@ export default function ScribeCommitmentsView() {
 
     // Withdrawal is locked close to the exam to protect the student.
     if (!withdrawalCheck.allowed) {
-      Alert.alert(
+      alertBox(
         t('withdrawal_locked_title'),
         t('withdrawal_locked_msg')
       );
@@ -367,7 +368,7 @@ export default function ScribeCommitmentsView() {
     }
 
     // Confirm first; the wording depends on whether the scribe was already matched.
-    Alert.alert(
+    alertBox(
       isConfirmed ? t('withdraw_commitment') : t('withdraw_application'),
       t('withdraw_confirm_msg', {
         type: isConfirmed ? t('commitment_noun') : t('application_noun'),
@@ -405,10 +406,10 @@ export default function ScribeCommitmentsView() {
                 .update({ status: 'rejected' })
                 .eq('id', app.id);
 
-              Alert.alert(t('withdrawn_title'), t('withdrawn_msg'));
+              alertBox(t('withdrawn_title'), t('withdrawn_msg'));
               fetchApplications();
             } catch (err: any) {
-              Alert.alert(t('error'), err.message || 'Failed to process withdrawal.');
+              alertBox(t('error'), err.message || 'Failed to process withdrawal.');
             }
           }
         }
@@ -731,7 +732,7 @@ export default function ScribeCommitmentsView() {
                     return (
                       <TouchableOpacity
                         onPress={() => {
-                          Alert.alert(
+                          alertBox(
                             t('withdrawal_locked_title'),
                             t('withdrawal_locked_msg')
                           );

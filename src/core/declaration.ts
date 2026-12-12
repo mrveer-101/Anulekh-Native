@@ -2,7 +2,8 @@
  * Shared Scribe Declaration helper — opens the native OS Share sheet on mobile
  * (allowing Save to Files, Print, AirDrop, or Share) or shows confirmation on web.
  */
-import { Alert, Platform, Share } from 'react-native';
+import { Platform, Share } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 
 export interface DeclarationShareDetails {
   studentName?: string;
@@ -35,7 +36,7 @@ export async function shareDeclaration(details: DeclarationShareDetails): Promis
   const message = lines.join('\n');
 
   if (Platform.OS === 'web') {
-    Alert.alert(details.fallbackTitle || 'Declaration', message);
+    alertBox(details.fallbackTitle || 'Declaration', message);
     return;
   }
 
@@ -45,7 +46,7 @@ export async function shareDeclaration(details: DeclarationShareDetails): Promis
       message,
     });
   } catch {
-    Alert.alert(
+    alertBox(
       details.fallbackTitle || 'Declaration',
       details.fallbackMessage || 'Unable to open share sheet.'
     );

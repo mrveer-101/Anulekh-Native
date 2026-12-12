@@ -6,11 +6,11 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  Alert,
   Platform,
   Animated,
   Easing,
 } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import * as Speech from 'expo-speech';
 import * as Location from 'expo-location';
@@ -218,7 +218,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
     try {
       const perms = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!perms.granted) {
-        Alert.alert(
+        alertBox(
           'Microphone Permission Required',
           'Please allow microphone permission so Anulekh can listen to your exam booking details.'
         );
@@ -522,7 +522,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Denied', 'Please allow location permission to use GPS, or type/speak your venue.');
+        alertBox('Permission Denied', 'Please allow location permission to use GPS, or type/speak your venue.');
         return;
       }
 
@@ -546,7 +546,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
         setStep('confirm');
       }
     } catch (e: any) {
-      Alert.alert('Location Error', e.message || 'Could not fetch GPS coordinates.');
+      alertBox('Location Error', e.message || 'Could not fetch GPS coordinates.');
     } finally {
       setIsLocating(false);
     }
@@ -555,12 +555,12 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
   // Final submission into database
   const submitVoiceRequest = async () => {
     if (!profile) {
-      Alert.alert('Profile Error', 'Could not load your student profile. Please log in.');
+      alertBox('Profile Error', 'Could not load your student profile. Please log in.');
       return;
     }
 
     if (!subject.trim()) {
-      Alert.alert('Missing Field', 'Please provide an exam subject.');
+      alertBox('Missing Field', 'Please provide an exam subject.');
       setStep('subject');
       return;
     }
@@ -600,7 +600,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
         onSuccess();
       });
     } catch (err: any) {
-      Alert.alert('Submission Failed', err.message || 'Could not save exam request.');
+      alertBox('Submission Failed', err.message || 'Could not save exam request.');
       setSubmitting(false);
     }
   };

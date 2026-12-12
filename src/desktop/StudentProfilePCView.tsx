@@ -18,7 +18,8 @@
  * Pressable state) reflect that this view targets React Native Web.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, Image } from 'react-native';
+import { View, Text, TextInput, Pressable, ActivityIndicator, Image } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
 import { api } from '@/core/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -133,7 +134,7 @@ export default function StudentProfilePCView({
       // Ask for photo library permission first.
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Please allow photo library access to upload a profile photo.');
+        alertBox('Permission Required', 'Please allow photo library access to upload a profile photo.');
         return;
       }
       // Open the picker with a 1:1 crop and reduced quality to keep the stored string small.
@@ -151,7 +152,7 @@ export default function StudentProfilePCView({
         await AsyncStorage.setItem(`profile_photo_${user.id}`, dataUri);
       }
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to select image.');
+      alertBox('Error', e.message || 'Failed to select image.');
     }
   };
 
@@ -162,7 +163,7 @@ export default function StudentProfilePCView({
   const handleUpdateProfile = async () => {
     // Validation: name and phone are mandatory (education is optional).
     if (!fullName.trim() || !phone.trim()) {
-      Alert.alert('Missing Fields', 'Full Name and Phone Number are required.');
+      alertBox('Missing Fields', 'Full Name and Phone Number are required.');
       return;
     }
 
@@ -182,10 +183,10 @@ export default function StudentProfilePCView({
 
       if (error) throw error;
 
-      Alert.alert('Success', 'Profile details updated successfully!');
+      alertBox('Success', 'Profile details updated successfully!');
       if (onRefresh) onRefresh();
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to update profile.');
+      alertBox('Error', error.message || 'Failed to update profile.');
     } finally {
       setUpdating(false);
     }
@@ -197,7 +198,7 @@ export default function StudentProfilePCView({
    * app/_layout.tsx auto-confirms, so this logs out immediately after the alert.
    */
   const handleSignOut = async () => {
-    Alert.alert('Sign Out', 'Are you sure you want to log out?', [
+    alertBox('Sign Out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Log Out',
@@ -512,7 +513,7 @@ export default function StudentProfilePCView({
             <Pressable
               onPress={async () => {
                 if (!email || email.endsWith('@anulekh.app')) {
-                  Alert.alert('Email Required', 'Please use the Forgot Password link on the sign-in screen with a registered email address.');
+                  alertBox('Email Required', 'Please use the Forgot Password link on the sign-in screen with a registered email address.');
                   return;
                 }
                 try {
@@ -523,9 +524,9 @@ export default function StudentProfilePCView({
                     body: JSON.stringify({ email }),
                   });
                   if (!res.ok) throw new Error('Unable to send password reset code right now.');
-                  Alert.alert('Password Reset', `A 6-digit password reset code has been sent to ${email}.`);
+                  alertBox('Password Reset', `A 6-digit password reset code has been sent to ${email}.`);
                 } catch (err: any) {
-                  Alert.alert('Error', err?.message || 'Failed to send password reset instructions.');
+                  alertBox('Error', err?.message || 'Failed to send password reset instructions.');
                 }
               }}
               style={({ hovered }: any) => ({

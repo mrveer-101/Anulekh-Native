@@ -14,7 +14,8 @@
  * store `storedValue` (`r2p:<key>`) instead — only a logged-in admin can open those.
  * `uploadFile` never throws: failures come back in `error` as a short, user-facing message.
  */
-import { Alert, Linking, Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 // SDK 56: the classic upload/info functions live in the "legacy" entry (the main entry throws).
 import * as FileSystem from 'expo-file-system/legacy';
 import { API_URL, api } from '@/core/api';
@@ -92,7 +93,7 @@ export async function openVerificationDocument(
   label = 'Document'
 ): Promise<void> {
   if (!value) {
-    Alert.alert('Document Unavailable', `No ${label.toLowerCase()} has been uploaded yet.`);
+    alertBox('Document Unavailable', `No ${label.toLowerCase()} has been uploaded yet.`);
     return;
   }
   if (/^https?:\/\//i.test(value)) {
@@ -100,18 +101,18 @@ export async function openVerificationDocument(
       await Linking.openURL(value);
       return;
     } catch {
-      Alert.alert('Unable to Open', `Could not open ${label.toLowerCase()}. Please try again later.`);
+      alertBox('Unable to Open', `Could not open ${label.toLowerCase()}. Please try again later.`);
       return;
     }
   }
   if (value.startsWith('r2p:')) {
-    Alert.alert(
+    alertBox(
       'Private Verification File',
       `Your ${label.toLowerCase()} is securely stored in private storage for administrator verification.`
     );
     return;
   }
-  Alert.alert(label, `File on record: ${value}`);
+  alertBox(label, `File on record: ${value}`);
 }
 
 export const storageService = {

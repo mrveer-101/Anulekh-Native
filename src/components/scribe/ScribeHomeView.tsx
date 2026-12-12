@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, Modal, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Modal, Linking } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
@@ -374,10 +375,10 @@ export default function ScribeHomeView() {
           created_at: new Date().toISOString()
         });
 
-      Alert.alert('Success', 'You have accepted this invitation.');
+      alertBox('Success', 'You have accepted this invitation.');
       fetchSession();
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to accept invitation.');
+      alertBox('Error', e.message || 'Failed to accept invitation.');
     }
   };
 
@@ -412,10 +413,10 @@ export default function ScribeHomeView() {
           created_at: new Date().toISOString()
         });
 
-      Alert.alert('Invitation Declined', 'You have declined this invitation.');
+      alertBox('Invitation Declined', 'You have declined this invitation.');
       fetchSession();
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to decline invitation.');
+      alertBox('Error', e.message || 'Failed to decline invitation.');
     }
   };
 
@@ -466,17 +467,17 @@ export default function ScribeHomeView() {
           created_at: new Date().toISOString()
         });
 
-      Alert.alert('Success', 'You have accepted this request. It is now added to your plans!');
+      alertBox('Success', 'You have accepted this request. It is now added to your plans!');
       fetchSession();
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to accept invitation.');
+      alertBox('Error', e.message || 'Failed to accept invitation.');
       setLoading(false);
     }
   };
 
   const handleApplyDirect = async (exam: any) => {
     if (profile?.verification_status !== 'approved') {
-      Alert.alert(
+      alertBox(
         'Verification Required',
         'Your profile must be completed before you can apply.'
       );
@@ -494,7 +495,7 @@ export default function ScribeHomeView() {
         .eq('type', 'exam');
 
       if (existingApps && existingApps.length > 0) {
-        Alert.alert('Already Applied', 'You have already submitted an application for this exam request.');
+        alertBox('Already Applied', 'You have already submitted an application for this exam request.');
         setLoading(false);
         return;
       }
@@ -521,10 +522,10 @@ export default function ScribeHomeView() {
           created_at: new Date().toISOString()
         });
 
-      Alert.alert('Application Sent!', 'Your application has been sent to the student for manual review.');
+      alertBox('Application Sent!', 'Your application has been sent to the student for manual review.');
       fetchSession();
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to submit application.');
+      alertBox('Error', e.message || 'Failed to submit application.');
       setLoading(false);
     }
   };
@@ -1420,7 +1421,7 @@ export default function ScribeHomeView() {
                             }
                           }
                         } else {
-                          Alert.alert(t('error'), t('verify_first_error'));
+                          alertBox(t('error'), t('verify_first_error'));
                         }
                       }}
                       style={{ 
@@ -1637,7 +1638,7 @@ export default function ScribeHomeView() {
                         const apiHost = process.env.EXPO_PUBLIC_API_URL || 'https://anulekh-axum.onrender.com';
                         const certUrl = `${apiHost}/api/certificates/view/${user.id}`;
                         Linking.openURL(certUrl).catch(() => {
-                          Alert.alert("Certificate URL", certUrl);
+                          alertBox("Certificate URL", certUrl);
                         });
                       }
                     }}

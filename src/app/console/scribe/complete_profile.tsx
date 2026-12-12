@@ -21,7 +21,8 @@
  * Styling uses NativeWind `className` utilities.
  */
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Modal, FlatList } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Modal, FlatList } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -78,7 +79,7 @@ export default function CompleteProfileForm() {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Please allow location permission to auto-detect your City, State.');
+        alertBox('Permission Required', 'Please allow location permission to auto-detect your City, State.');
         setLocating(false);
         return;
       }
@@ -132,7 +133,7 @@ export default function CompleteProfileForm() {
         setLocation(`Ahmedabad, Gujarat`);
       }
     } catch (e: any) {
-      Alert.alert('Location Detection', e.message || 'Could not auto-detect location. Please type your City, State.');
+      alertBox('Location Detection', e.message || 'Could not auto-detect location. Please type your City, State.');
     } finally {
       setLocating(false);
     }
@@ -171,7 +172,7 @@ export default function CompleteProfileForm() {
     setUploadingSlot(null);
     if (!res) return; // cancelled
     if (res.error || !res.value) {
-      Alert.alert('Upload failed', res.error || 'Please try again.');
+      alertBox('Upload failed', res.error || 'Please try again.');
       return;
     }
     if (slot === 'aadhar') {
@@ -302,13 +303,13 @@ export default function CompleteProfileForm() {
   const handleNextStep = () => {
     if (currentStep === 1) {
       if (!officialName.trim() || !dob.trim() || !occupation.trim() || !location.trim()) {
-        Alert.alert('Missing Fields', 'Please enter your Name, Date of Birth, Occupation, and Location.');
+        alertBox('Missing Fields', 'Please enter your Name, Date of Birth, Occupation, and Location.');
         return;
       }
     } else if (currentStep === 2) {
       const trimmed = aadharNumber.trim();
       if (trimmed.length > 0 && (trimmed.length !== 12 || isNaN(Number(trimmed)))) {
-        Alert.alert('Invalid ID', 'Please enter a valid 12-digit Aadhar Card number, or leave it blank to skip.');
+        alertBox('Invalid ID', 'Please enter a valid 12-digit Aadhar Card number, or leave it blank to skip.');
         return;
       }
     }
@@ -323,12 +324,12 @@ export default function CompleteProfileForm() {
   const handleSubmit = async () => {
     // Step 3 validation: at least one language and one availability slot.
     if (selectedLanguages.length === 0) {
-      Alert.alert('Missing Fields', 'Please select at least one language you can scribe in.');
+      alertBox('Missing Fields', 'Please select at least one language you can scribe in.');
       return;
     }
 
     if (availabilitySlots.length === 0) {
-      Alert.alert('Missing Fields', 'Please select at least one availability window (Morning, Afternoon, or Evening).');
+      alertBox('Missing Fields', 'Please select at least one availability window (Morning, Afternoon, or Evening).');
       return;
     }
 
@@ -387,7 +388,7 @@ export default function CompleteProfileForm() {
       }, 3000);
 
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to submit profile.');
+      alertBox('Error', err.message || 'Failed to submit profile.');
     } finally {
       setLoading(false);
     }

@@ -24,7 +24,8 @@
  *   - Bottom tab bar is hidden to provide a focused, full-screen conversation view with a floating input bar.
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Alert, Linking, Modal, Image, LayoutAnimation, UIManager } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, Modal, Image, LayoutAnimation, UIManager } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -312,7 +313,7 @@ export default function ChatRoomScreen() {
 
       if (error) {
         console.error('Failed to send message:', error);
-        Alert.alert('Send Failed', typeof error === 'string' ? error : (error as any).message || 'Could not send message.');
+        alertBox('Send Failed', typeof error === 'string' ? error : (error as any).message || 'Could not send message.');
         setNewMessage(msgText);
         return;
       }
@@ -332,7 +333,7 @@ export default function ChatRoomScreen() {
       }
     } catch (e: any) {
       console.error('Error sending message:', e);
-      Alert.alert('Send Failed', e?.message || 'Network error while sending message.');
+      alertBox('Send Failed', e?.message || 'Network error while sending message.');
       setNewMessage(msgText);
     }
   };
@@ -465,7 +466,7 @@ export default function ChatRoomScreen() {
     try {
       const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Microphone needed', 'Allow microphone access to send voice notes.');
+        alertBox('Microphone needed', 'Allow microphone access to send voice notes.');
         return;
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
@@ -476,7 +477,7 @@ export default function ChatRoomScreen() {
       recordInterval.current = setInterval(() => setRecordDuration((s) => s + 1), 1000);
     } catch (e) {
       console.error('Could not start recording:', e);
-      Alert.alert('Recording failed', 'Could not start the microphone.');
+      alertBox('Recording failed', 'Could not start the microphone.');
     }
   };
 
@@ -863,9 +864,9 @@ export default function ChatRoomScreen() {
                           <TouchableOpacity 
                             onPress={() => {
                               if (pdfUrl) {
-                                Linking.openURL(pdfUrl).catch(() => Alert.alert('Error', 'Cannot open document'));
+                                Linking.openURL(pdfUrl).catch(() => alertBox('Error', 'Cannot open document'));
                               } else {
-                                Alert.alert(t('download') || 'Download', `Downloading ${pdfName}...`);
+                                alertBox(t('download') || 'Download', `Downloading ${pdfName}...`);
                               }
                             }}
                             style={{ backgroundColor: isMine ? 'rgba(255,255,255,0.2)' : '#f1f5f9', paddingVertical: 8, borderRadius: 10, alignItems: 'center' }}

@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, TextInput, Alert, Platform, Modal } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, TextInput, Platform, Modal } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
@@ -806,7 +807,7 @@ export default function ScribeExploreView() {
                 if (isVerified) {
                   router.push(`/console/scribe/apply?id=${exam.id}&type=exam` as any);
                 } else {
-                  Alert.alert(t('error'), t('verify_first_error'));
+                  alertBox(t('error'), t('verify_first_error'));
                 }
               }}
               style={{
@@ -957,7 +958,7 @@ export default function ScribeExploreView() {
                 if (isVerified) {
                   router.push(`/console/scribe/apply?id=${assign.id}&type=assignment` as any);
                 } else {
-                  Alert.alert(t('error'), t('verify_first_error'));
+                  alertBox(t('error'), t('verify_first_error'));
                 }
               }}
               style={{

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, Modal, TouchableOpacity, Linking, Alert } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, Linking } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
 import { useLanguage } from '@/core/translation';
 
@@ -247,10 +248,10 @@ export function CallSheetModal({
               if (supported) {
                 await Linking.openURL(url);
               } else {
-                Alert.alert(t('error'), t('call_not_supported'));
+                alertBox(t('error'), t('call_not_supported'));
               }
             } catch {
-              Alert.alert(t('error'), t('call_error'));
+              alertBox(t('error'), t('call_error'));
             }
           }}
           style={{

@@ -17,7 +17,8 @@
  * storage (`kind: ticket`); the ticket stores `r2p:<key>`, which only an admin can open.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Alert, Modal, FlatList, Image } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal, FlatList, Image } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -106,7 +107,7 @@ export default function SupportScreen() {
     setAttaching(false);
     if (!res) return; // cancelled
     if (res.error || !res.value) {
-      Alert.alert('Upload failed', res.error || 'Please try again.');
+      alertBox('Upload failed', res.error || 'Please try again.');
       return;
     }
     setReferenceImage(res.value);
@@ -128,11 +129,11 @@ export default function SupportScreen() {
   const handleSubmitTicket = async () => {
     // Validation: an issue category and a non-empty description are required.
     if (issueType === 'Select Issue Type') {
-      Alert.alert('Required Field', 'Please select the type of issue you are facing.');
+      alertBox('Required Field', 'Please select the type of issue you are facing.');
       return;
     }
     if (!description.trim()) {
-      Alert.alert('Required Field', 'Please describe your issue in the text area.');
+      alertBox('Required Field', 'Please describe your issue in the text area.');
       return;
     }
 
@@ -158,7 +159,7 @@ export default function SupportScreen() {
         throw new Error('Failed to submit ticket to admin server.');
       }
 
-      Alert.alert(
+      alertBox(
         'Ticket Created',
         'Your support ticket has been submitted successfully. Our admin team will inspect and resolve this shortly!',
         [
@@ -176,7 +177,7 @@ export default function SupportScreen() {
         ]
       );
     } catch (error: any) {
-      Alert.alert('Submission Error', error.message || 'Unable to reach support server.');
+      alertBox('Submission Error', error.message || 'Unable to reach support server.');
     } finally {
       setSending(false);
     }

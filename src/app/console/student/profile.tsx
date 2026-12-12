@@ -14,7 +14,8 @@
  * `tab` param (home / requests / plan / settings), which that screen reads to open the tab.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -76,7 +77,7 @@ export default function ProfileScreen() {
       }
     } catch (error: any) {
       console.error('Error fetching profile:', error.message);
-      Alert.alert('Error', 'Failed to load profile details.');
+      alertBox('Error', 'Failed to load profile details.');
     } finally {
       setLoading(false);
     }
@@ -89,7 +90,7 @@ export default function ProfileScreen() {
   const handleUpdateProfile = async () => {
     // Validation: both editable fields must be non-blank.
     if (!fullName.trim() || !phone.trim()) {
-      Alert.alert('Missing Fields', 'Full Name and Phone Number are required.');
+      alertBox('Missing Fields', 'Full Name and Phone Number are required.');
       return;
     }
 
@@ -108,9 +109,9 @@ export default function ProfileScreen() {
 
       if (error) throw error;
 
-      Alert.alert('Success', 'Profile updated successfully!');
+      alertBox('Success', 'Profile updated successfully!');
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to update profile.');
+      alertBox('Error', error.message || 'Failed to update profile.');
     } finally {
       setUpdating(false);
     }

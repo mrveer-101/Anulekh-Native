@@ -17,7 +17,8 @@
  * Reloads every time the tab becomes visible, and on pull-to-refresh.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, StyleSheet } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { api } from '@/core/api';
@@ -175,7 +176,7 @@ export default function SharedNotificationsView({ onOpenTab, onUnreadChange }: S
       if (error) throw error;
     } catch (err: any) {
       setNotifications(previous);
-      Alert.alert(t('error'), err?.message || 'Failed to update notifications.');
+      alertBox(t('error'), err?.message || 'Failed to update notifications.');
     }
   };
 

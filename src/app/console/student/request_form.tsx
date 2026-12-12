@@ -25,7 +25,8 @@
  * NativeWind `className` utilities.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Modal, Platform, Animated } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Modal, Platform, Animated } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -276,7 +277,7 @@ export default function ScribeRequestForm() {
    */
   const handleConfirmDateTime = () => {
     if (!selectedDay) {
-      Alert.alert('Selection Required', 'Please select a day on the calendar.');
+      alertBox('Selection Required', 'Please select a day on the calendar.');
       return;
     }
     // Zero-pad day and month; this string is what gets saved in exam_requests.exam_date.
@@ -373,7 +374,7 @@ export default function ScribeRequestForm() {
       // Ask for foreground location permission; the student types the address if it is denied.
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Denied', 'Permission to access location was denied. Please enter address manually.');
+        alertBox('Permission Denied', 'Permission to access location was denied. Please enter address manually.');
         return;
       }
 
@@ -410,10 +411,10 @@ export default function ScribeRequestForm() {
           updateExtraSubject(extraIndex, 'google_maps_url', mapsUrl);
         }
       } else {
-        Alert.alert('Error', 'Unable to resolve your geocoded address.');
+        alertBox('Error', 'Unable to resolve your geocoded address.');
       }
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to get your current location.');
+      alertBox('Error', e.message || 'Failed to get your current location.');
     } finally {
       setIsLocating(false);
     }
@@ -558,7 +559,7 @@ export default function ScribeRequestForm() {
 
       // Exam type is optional. Subject, venue, and date are required for confident auto-submit.
       if (!filledSubject || !filledVenue || !filledDate) {
-        Alert.alert('Hall Ticket Partially Read', 'We couldn\'t confidently read every field. Please review and complete the form before submitting.');
+        alertBox('Hall Ticket Partially Read', 'We couldn\'t confidently read every field. Please review and complete the form before submitting.');
         return;
       }
 
@@ -575,7 +576,7 @@ export default function ScribeRequestForm() {
       // On failure keep the file attached so the student can finish the form by hand.
       setAdmitCardImage(fileName);
       setAdmitCardFileName(fileName);
-      Alert.alert('Auto-Fill Failed', err.message || 'Could not read details from this file. Your hall ticket was still attached — please fill the fields manually.');
+      alertBox('Auto-Fill Failed', err.message || 'Could not read details from this file. Your hall ticket was still attached — please fill the fields manually.');
     } finally {
       setIsParsingHallTicket(false);
     }
@@ -583,7 +584,7 @@ export default function ScribeRequestForm() {
 
   /** Asks whether to upload the hall ticket as a photo or a PDF, then opens the matching picker. */
   const handlePickAdmitCard = () => {
-    Alert.alert(
+    alertBox(
       'Upload Hall Ticket',
       'Choose how you want to upload your admit card.',
       [
@@ -598,7 +599,7 @@ export default function ScribeRequestForm() {
   const pickAdmitCardImage = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Permission Required', 'Please allow photo library access to upload your hall ticket.');
+      alertBox('Permission Required', 'Please allow photo library access to upload your hall ticket.');
       return;
     }
 
@@ -660,7 +661,7 @@ export default function ScribeRequestForm() {
   }) => {
     // The profile supplies the student's name, DOB, phones and Aadhaar for the payload.
     if (!profile) {
-      Alert.alert('Error', 'Your profile details could not be loaded. Please try again.');
+      alertBox('Error', 'Your profile details could not be loaded. Please try again.');
       return;
     }
 
@@ -674,7 +675,7 @@ export default function ScribeRequestForm() {
 
     // Hall ticket / admit card is compulsory
     if (!finalAdmitCard || !finalAdmitCard.trim()) {
-      Alert.alert(
+      alertBox(
         'Hall Ticket Required',
         'Please upload your admit card or hall ticket to submit your exam request.'
       );
@@ -683,7 +684,7 @@ export default function ScribeRequestForm() {
 
     // Required fields: subject, exam date, venue, and at least one language. Specific exam type is optional!
     if (!finalSubject.trim() || !finalExamDate.trim() || !finalVenue.trim() || examLanguages.length === 0) {
-      Alert.alert(
+      alertBox(
         'Missing Fields',
         'Please fill in all required exam fields and select at least one language.'
       );
@@ -696,7 +697,7 @@ export default function ScribeRequestForm() {
         row => !row.subject.trim() || !row.examDate.trim() || !row.examVenue.trim()
       );
       if (incomplete) {
-        Alert.alert('Missing Fields', 'Please complete the subject, date, and venue for every additional exam you added.');
+        alertBox('Missing Fields', 'Please complete the subject, date, and venue for every additional exam you added.');
         return;
       }
     }
@@ -748,7 +749,7 @@ export default function ScribeRequestForm() {
           .eq('id', params.id);
 
         if (error) throw error;
-        Alert.alert('Success', 'Your scribe request has been updated successfully!');
+        alertBox('Success', 'Your scribe request has been updated successfully!');
       } else {
         // Split the primary subject plus every additional subject into individual requests.
         const allRows = [
@@ -768,7 +769,7 @@ export default function ScribeRequestForm() {
           if (error) throw error;
         }
 
-        Alert.alert(
+        alertBox(
           'Success',
           allRows.length > 1
             ? `${allRows.length} scribe requests have been posted successfully!`
@@ -781,7 +782,7 @@ export default function ScribeRequestForm() {
       // (e.g. straight from the auto-fill flow), so always replace instead.
       router.replace({ pathname: '/console/student' as any, params: { tab: 'requests' } });
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to save request.');
+      alertBox('Error', err.message || 'Failed to save request.');
     } finally {
       setLoading(false);
     }
@@ -800,7 +801,7 @@ export default function ScribeRequestForm() {
         profile={profile}
         onCancel={() => setEntryMode('choice')}
         onSuccess={() => {
-          Alert.alert(t('success'), 'Exam request created successfully via Voice Assistant!');
+          alertBox(t('success'), 'Exam request created successfully via Voice Assistant!');
           router.replace('/console/student/' as any);
         }}
       />
@@ -1962,7 +1963,7 @@ export default function ScribeRequestForm() {
                               if (examLanguages.length > 1) {
                                 setExamLanguages(examLanguages.filter((l) => l !== lang));
                               } else {
-                                Alert.alert('Required', 'Please keep at least one language selected.');
+                                alertBox('Required', 'Please keep at least one language selected.');
                               }
                             } else {
                               setExamLanguages([...examLanguages, lang]);

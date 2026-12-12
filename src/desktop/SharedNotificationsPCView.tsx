@@ -15,7 +15,8 @@
  * The preference toggles are local UI state only; they are not saved anywhere.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, Pressable, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, Pressable, ActivityIndicator } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
 import { api } from '@/core/api';
 
@@ -99,7 +100,7 @@ export default function SharedNotificationsPCView({
       if (error) throw error;
       setNotifications(notifications.map(n => ({ ...n, is_read: 1 })));
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to update notifications.');
+      alertBox('Error', err.message || 'Failed to update notifications.');
     }
   };
 

@@ -1,4 +1,5 @@
-import { Linking, Alert } from 'react-native';
+import { Linking } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 
 /**
  * Structure of a search result for a college, university, school, or exam center.
@@ -51,7 +52,7 @@ export async function openGoogleMaps(
 ): Promise<void> {
   const url = getGoogleMapsUrl(venueOrUrl, lat, lon);
   if (!url) {
-    Alert.alert('Location unavailable', 'No exam venue address is available.');
+    alertBox('Location unavailable', 'No exam venue address is available.');
     return;
   }
 
@@ -64,7 +65,7 @@ export async function openGoogleMaps(
     }
   } catch (err: any) {
     console.error('Failed to open Google Maps URL:', err);
-    Alert.alert('Could not open Maps', 'Please check your internet connection or Google Maps app.');
+    alertBox('Could not open Maps', 'Please check your internet connection or Google Maps app.');
   }
 }
 

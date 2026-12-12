@@ -13,7 +13,8 @@
  * scribe portal (`/console/scribe`) with a `tab` param selecting Home / Commitments / Plan / Account.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -111,12 +112,12 @@ export default function VolunteerProfile() {
   const handleUpdateProfile = async () => {
     // Validation: name, phone and at least one language are mandatory.
     if (!fullName.trim() || !phone.trim()) {
-      Alert.alert('Required Fields', 'Name and Phone number are required.');
+      alertBox('Required Fields', 'Name and Phone number are required.');
       return;
     }
 
     if (selectedLanguages.length === 0) {
-      Alert.alert('Selection Required', 'Please select at least one language you can scribe in.');
+      alertBox('Selection Required', 'Please select at least one language you can scribe in.');
       return;
     }
 
@@ -137,9 +138,9 @@ export default function VolunteerProfile() {
         .eq('id', user.id);
 
       if (error) throw error;
-      Alert.alert('Success', 'Profile updated successfully!');
+      alertBox('Success', 'Profile updated successfully!');
     } catch (err: any) {
-      Alert.alert('Update Failed', err.message || 'Failed to update profile.');
+      alertBox('Update Failed', err.message || 'Failed to update profile.');
     } finally {
       setUpdating(false);
     }

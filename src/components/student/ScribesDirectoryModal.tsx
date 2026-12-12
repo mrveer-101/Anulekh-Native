@@ -19,7 +19,8 @@
  * picker sub-modal lets them choose the exam/assignment to invite the scribe to.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, Modal, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, Alert, FlatList, Platform } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, FlatList, Platform } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { api } from '@/core/api';
@@ -177,7 +178,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
         console.log('Rust recommendation engine fallback:', err);
       }
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to load scribes database.');
+      alertBox('Error', e.message || 'Failed to load scribes database.');
     } finally {
       setLoading(false);
     }
@@ -235,7 +236,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
   const handleOpenInvite = (scribe: any) => {
     setInvitingScribe(scribe);
     if (preSelectedRequest) {
-      Alert.alert(
+      alertBox(
         'Confirm Invitation',
         `Would you like to invite ${scribe.full_name} to help with "${preSelectedRequest.subject}"?`,
         [
@@ -259,7 +260,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
    */
   const sendInvitation = async (scribe: any, request: any, type: 'exam' | 'assignment') => {
     if (!scribe) {
-      Alert.alert('Error', 'No scribe selected.');
+      alertBox('Error', 'No scribe selected.');
       return;
     }
     setActionLoading(true);
@@ -274,7 +275,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
         .single();
 
       if (existing) {
-        Alert.alert('Already Sent', 'An invitation or application already exists for this scribe and request.');
+        alertBox('Already Sent', 'An invitation or application already exists for this scribe and request.');
         setActionLoading(false);
         return;
       }
@@ -306,13 +307,13 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
 
       if (notifErr) throw notifErr;
 
-      Alert.alert('Invitation Sent', `You have successfully invited ${scribe.full_name}!`);
+      alertBox('Invitation Sent', `You have successfully invited ${scribe.full_name}!`);
       // Optimistically mark as sent
       setSentInvites(prev => new Set([...prev, scribe.id]));
       setShowInvitePicker(false);
       setInvitingScribe(null);
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to send invitation');
+      alertBox('Error', e.message || 'Failed to send invitation');
     } finally {
       setActionLoading(false);
     }

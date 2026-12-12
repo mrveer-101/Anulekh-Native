@@ -20,7 +20,8 @@
  * - the profile photo lives only in AsyncStorage under `profile_photo_<userId>`.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Image } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Image } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { api } from '@/core/api';
@@ -83,7 +84,7 @@ export default function ScribeProfileView() {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Please allow photo library access to upload a profile photo.');
+        alertBox('Permission Required', 'Please allow photo library access to upload a profile photo.');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -100,7 +101,7 @@ export default function ScribeProfileView() {
         await AsyncStorage.setItem(`profile_photo_${user.id}`, dataUri);
       }
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to select image.');
+      alertBox('Error', e.message || 'Failed to select image.');
     }
   };
 
@@ -179,12 +180,12 @@ export default function ScribeProfileView() {
   const handleUpdateProfile = async () => {
     // Validation: name and phone required, plus at least one exam language.
     if (!fullName.trim() || !phone.trim()) {
-      Alert.alert(t('error'), t('enter_name') + ' & ' + t('enter_phone'));
+      alertBox(t('error'), t('enter_name') + ' & ' + t('enter_phone'));
       return;
     }
 
     if (selectedLanguages.length === 0) {
-      Alert.alert('Selection Required', 'Please select at least one scribe language.');
+      alertBox('Selection Required', 'Please select at least one scribe language.');
       return;
     }
 
@@ -205,9 +206,9 @@ export default function ScribeProfileView() {
         .eq('id', user.id);
 
       if (error) throw error;
-      Alert.alert(t('success'), t('save_success_desc'));
+      alertBox(t('success'), t('save_success_desc'));
     } catch (err: any) {
-      Alert.alert(t('error'), err.message || 'Failed to update profile.');
+      alertBox(t('error'), err.message || 'Failed to update profile.');
     } finally {
       setUpdating(false);
     }
@@ -218,7 +219,7 @@ export default function ScribeProfileView() {
    * On web the global Alert polyfill (app/_layout.tsx) auto-confirms this dialog.
    */
   const handleSignOut = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to log out?', [
+    alertBox('Sign Out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign Out', style: 'destructive',
@@ -551,7 +552,7 @@ export default function ScribeProfileView() {
             onPress={() => {
               if (user) {
                 const apiHost = process.env.EXPO_PUBLIC_API_URL || 'https://anulekh-axum.onrender.com';
-                Alert.alert("Verified Certificate", `Certificate ID: ANULEKH-CERT-${user.id.substring(0,8).toUpperCase()}-2026\n\nAccess online at:\n${apiHost}/api/certificates/view/${user.id}`);
+                alertBox("Verified Certificate", `Certificate ID: ANULEKH-CERT-${user.id.substring(0,8).toUpperCase()}-2026\n\nAccess online at:\n${apiHost}/api/certificates/view/${user.id}`);
               }
             }}
             style={{ backgroundColor: 'rgba(37,99,235,0.08)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(37,99,235,0.2)' }}

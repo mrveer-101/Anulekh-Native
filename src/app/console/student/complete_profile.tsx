@@ -18,7 +18,8 @@
  * Styling mixes NativeWind `className` utilities and inline `style` objects.
  */
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, FlatList } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, FlatList } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -83,7 +84,7 @@ export default function StudentCompleteProfileForm() {
     setUploadingSlot(null);
     if (!res) return; // cancelled
     if (res.error || !res.value) {
-      Alert.alert('Upload failed', res.error || 'Please try again.');
+      alertBox('Upload failed', res.error || 'Please try again.');
       return;
     }
     if (slot === 'doc') {
@@ -229,7 +230,7 @@ export default function StudentCompleteProfileForm() {
       }, 3000);
 
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to submit profile.');
+      alertBox('Error', err.message || 'Failed to submit profile.');
     } finally {
       setLoading(false);
     }
