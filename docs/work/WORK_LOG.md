@@ -103,7 +103,7 @@ PR #2 `NEXT → main` (https://github.com/ArionGD/Anulekh-Native/pull/2) is open
 ## 7. Open items
 
 - [x] Owner: create the 4 Android OAuth clients (done 12 Dec 2026).
-- [ ] Owner: Render → Environment → `GOOGLE_CLIENT_IDS`; tell which repo/branch Render deploys from.
+- [x] Owner: Render → Environment → `GOOGLE_CLIENT_IDS` (done; Render deploys mrveer-101/Anulekh-Axum main).
 - [ ] Push backend `chore/cleanup` + app `refactor/desktop-split`, open PRs, owner merges, Render deploys.
 - [ ] New preview APK → test Google sign-in with two accounts.
 - [ ] **Play upload key:** Expo's keystore (`8E:C2…`) is not Play's upload key → fix before a Play release
@@ -112,3 +112,10 @@ PR #2 `NEXT → main` (https://github.com/ArionGD/Anulekh-Native/pull/2) is open
 - [ ] Unlink Netlify sites `tryithard` / `artemiseco` from the GitHub repo (Netlify dashboard).
 - [ ] Oracle Cloud web hosting; then add its address to the Web client's JavaScript origins and `CORS_ORIGINS`.
 - [ ] Later: Sign in with Apple (then show Google on iOS too).
+
+## 8. Update — 12 Dec 2026 (afternoon)
+
+- **Backend live with Google sign-in:** PR https://github.com/mrveer-101/Anulekh-Axum/pull/5 merged by the owner; Render redeployed (live 10:52 UTC). Render deploys from `mrveer-101/Anulekh-Axum` `main`; `GOOGLE_CLIENT_IDS` is set there. Web Google sign-in tested OK by the owner.
+- **Mobile number for new Google accounts:** the "One last step" card now asks Student/Scribe, then a +91 mobile number (validated on the device). Backend requires role + phone for new Google accounts, stores `+91` + 10 digits and refuses numbers already used (409). App commit `9c716bc`; backend commit `8c321ad` → PR https://github.com/mrveer-101/Anulekh-Axum/pull/6 (merge to deploy).
+- **Builds:** preview APK `c8fb7b62` cancelled (built before the phone step); replaced by `3ec1f377` → https://expo.dev/accounts/orion-celestial/projects/anulekh/builds/3ec1f377-3be1-4c81-872d-8a943387e8f8
+- **How backend changes reach Render:** push a branch to `mrveer-101/Anulekh-Axum` (the ArionGD account has no write access there; the mrveer-101 account does), open a PR into `main`, owner merges → Render auto-deploys in ~10–20 min.
