@@ -113,8 +113,8 @@ class QueryBuilder {
   }
 
   /**
-   * Makes this an INSERT of one row.
-   * @param data Column -> value object for the new row (a single object; arrays are not supported).
+   * Makes this an INSERT of one row, or of several rows when given an array (sent as one insert each).
+   * @param data Column -> value object for the new row, or an array of them.
    *             On success the backend echoes this object back as `data`.
    */
   insert(data: any) {
@@ -197,6 +197,16 @@ class QueryBuilder {
    * resolve to `{ data: null, error: <string> }` (via friendlyAuthError).
    */
   async execute(): Promise<any> {
+    // The backend inserts one row per request: a list of rows is sent as one insert each (in parallel).
+    if (this.action === 'insert' && Array.isArray(this.insertData)) {
+      const results: any[] = await Promise.all(this.insertData.map((row: any): Promise<any> => {
+        const q = new QueryBuilder(this.table);
+        q.action = 'insert';
+        q.insertData = row;
+        return q.execute();
+      }));
+      return results.find((r) => r?.error) || { data: this.insertData, error: null };
+    }
     const inFilter = this.filters.find((flt) => flt.operator === 'in');
     if (inFilter && this.action === 'select') {
       if (inFilter.value.length === 0) return { data: this.isSingle ? null : [], error: null };
