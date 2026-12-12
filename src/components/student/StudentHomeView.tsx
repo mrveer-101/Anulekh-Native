@@ -586,7 +586,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
             <View style={S.createIcon}>
               <Feather name="plus" size={18} color="#FFFFFF" />
             </View>
-            <Text style={S.createText} numberOfLines={1}>{t('request_short')}</Text>
+            <Text style={S.createText} numberOfLines={1}>{t('new_request')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -599,7 +599,6 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
           >
             <Ionicons name="sparkles" size={20} color="#6D28D9" />
             <Text style={S.aiText} numberOfLines={1}>{t('ask_ai')}</Text>
-            <Feather name="chevron-right" size={18} color="#6D28D9" />
           </TouchableOpacity>
         </Animated.View>
 
@@ -756,7 +755,7 @@ const S = StyleSheet.create({
 
   actionsRow: { flexDirection: 'row', gap: 12 },
   createButton: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+    flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
     backgroundColor: '#2563EB', borderRadius: 20, height: 58, paddingHorizontal: 14,
     boxShadow: '0px 6px 14px rgba(37,99,235,0.28)',
   },
@@ -766,8 +765,8 @@ const S = StyleSheet.create({
   },
   createText: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
   aiButton: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    backgroundColor: '#DDD6FE', borderRadius: 20, height: 58, paddingHorizontal: 12,
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    backgroundColor: '#DDD6FE', borderRadius: 20, height: 58, paddingHorizontal: 8,
     borderWidth: 1.5, borderColor: '#A78BFA',
     boxShadow: '0px 6px 14px rgba(109,40,217,0.16)',
   },
