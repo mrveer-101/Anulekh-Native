@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Modal, Linking } from 'react-native';
 import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
-import { Feather, Ionicons, FontAwesome5 } from '@expo/vector-icons';
+import { Feather, Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
@@ -1094,7 +1094,7 @@ export default function ScribeHomeView() {
                               borderColor: '#bfdbfe',
                             }}
                           >
-                            <Feather name="navigation" size={10} color="#2563eb" />
+                            <MaterialCommunityIcons name="google-maps" size={13} color="#2563eb" />
                             <Text style={{ fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', color: '#2563eb' }}>
                               Maps ↗
                             </Text>

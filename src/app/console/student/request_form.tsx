@@ -29,7 +29,7 @@ import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator,
 import { alertBox } from '@/core/alertBox';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 // SDK 56: readAsStringAsync lives in the "legacy" entry (the main entry throws on phones).
@@ -1106,7 +1106,7 @@ export default function ScribeRequestForm() {
                       onPress={() => openGoogleMaps(googleMapsUrl || examVenue)}
                       className="flex-row items-center gap-1 bg-white border border-emerald-300 px-2.5 py-1 rounded-lg shadow-sm"
                     >
-                      <Feather name="navigation" size={11} color="#059669" />
+                      <MaterialCommunityIcons name="google-maps" size={14} color="#059669" />
                       <Text className="text-[11px] font-bold text-emerald-700">Open ↗</Text>
                     </TouchableOpacity>
                   </View>
@@ -1253,7 +1253,7 @@ export default function ScribeRequestForm() {
                           onPress={() => openGoogleMaps(row.google_maps_url || row.examVenue)}
                           className="flex-row items-center gap-1 bg-white border border-emerald-300 px-2 py-0.5 rounded shadow-sm"
                         >
-                          <Feather name="navigation" size={10} color="#059669" />
+                          <MaterialCommunityIcons name="google-maps" size={13} color="#059669" />
                           <Text className="text-[10px] font-bold text-emerald-700">Open ↗</Text>
                         </TouchableOpacity>
                       </View>
@@ -1544,7 +1544,7 @@ export default function ScribeRequestForm() {
                         onPress={() => openGoogleMaps(loc.mapsUrl || loc.name + ', ' + loc.address)}
                         className="flex-row items-center gap-1"
                       >
-                        <Feather name="navigation" size={11} color="#059669" />
+                        <MaterialCommunityIcons name="google-maps" size={14} color="#059669" />
                         <Text className="text-[10px] font-bold text-emerald-700">Preview on Maps ↗</Text>
                       </TouchableOpacity>
 

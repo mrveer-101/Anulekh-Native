@@ -300,7 +300,7 @@ export function StudentRequestCard({
                 accessibilityRole="link"
                 accessibilityLabel={`${t('open_in_maps')}: ${item.exam_venue}`}
               >
-                <Feather name="navigation" size={13} color="#1D4ED8" />
+                <MaterialCommunityIcons name="google-maps" size={16} color="#1D4ED8" />
                 <Text style={F.mapsText}>{t('maps_short')}</Text>
               </TouchableOpacity>
             ) : null}
@@ -417,7 +417,7 @@ export function StudentRequestCard({
                   accessibilityRole="link"
                   accessibilityLabel={`${t('open_in_maps')}: ${item.exam_venue}`}
                 >
-                  <Feather name="navigation" size={13} color="#1D4ED8" />
+                  <MaterialCommunityIcons name="google-maps" size={16} color="#1D4ED8" />
                   <Text style={F.mapsText}>{t('maps_short')}</Text>
                 </TouchableOpacity>
               ) : null}

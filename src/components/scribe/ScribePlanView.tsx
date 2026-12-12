@@ -25,7 +25,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
 import { shadowCss } from '@/core/shadow';
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
@@ -535,7 +535,7 @@ export default function ScribePlanView() {
                         borderColor: '#bfdbfe',
                       }}
                     >
-                      <Feather name="navigation" size={10} color="#2563eb" />
+                      <MaterialCommunityIcons name="google-maps" size={13} color="#2563eb" />
                       <Text style={{ fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', color: '#2563eb' }}>
                         Maps ↗
                       </Text>

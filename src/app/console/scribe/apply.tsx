@@ -24,7 +24,7 @@ import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { api } from '@/core/api';
 import PolicyModal from '@/components/modals/PolicyModal';
 import { fileLabel, openVerificationDocument } from '@/services/storageService';
@@ -419,7 +419,7 @@ export default function ScribeApplyDetailsPage() {
                                 className="flex-row items-center bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full active:bg-emerald-100"
                                 style={{ gap: 4 }}
                               >
-                                <Feather name="navigation" size={12} color="#059669" />
+                                <MaterialCommunityIcons name="google-maps" size={15} color="#059669" />
                                 <Text className="text-xs font-bold text-emerald-700">{t('maps_short')}</Text>
                               </TouchableOpacity>
                             ) : null}

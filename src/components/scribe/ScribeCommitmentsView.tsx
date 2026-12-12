@@ -21,7 +21,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, TextInput } from 'react-native';
 import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
@@ -627,7 +627,7 @@ export default function ScribeCommitmentsView() {
                       borderColor: '#bfdbfe',
                     }}
                   >
-                    <Feather name="navigation" size={10} color="#2563eb" />
+                    <MaterialCommunityIcons name="google-maps" size={13} color="#2563eb" />
                     <Text style={{ fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', color: '#2563eb' }}>
                       Maps ↗
                     </Text>
