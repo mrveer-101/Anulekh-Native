@@ -600,7 +600,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
         <Animated.View entering={rise(4)} style={S.scheduleCard}>
           <View style={S.scheduleHeader}>
             <View style={S.scheduleTitleRow}>
-              <Feather name="calendar" size={22} color={THEME.primary} />
+              <Feather name="calendar" size={18} color={THEME.primary} />
               <Text style={S.scheduleTitle} accessibilityRole="header">{t('my_schedule')}</Text>
             </View>
             {confirmedPlans.length > 0 && (
@@ -611,7 +611,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
                 accessibilityLabel={t('view_all_count', { count: confirmedPlans.length })}
               >
                 <Text style={S.viewAllText}>{t('view_all_count', { count: confirmedPlans.length })}</Text>
-                <Feather name="arrow-right" size={16} color={THEME.primary} />
+                <Feather name="arrow-right" size={14} color={THEME.primary} />
               </TouchableOpacity>
             )}
           </View>
@@ -766,14 +766,14 @@ const S = StyleSheet.create({
 
   scheduleCard: {
     backgroundColor: '#FFFFFF', borderRadius: 24, borderWidth: 1, borderColor: '#E4EBFA',
-    padding: 14, gap: 12,
+    padding: 12, gap: 10,
     boxShadow: '0px 6px 16px rgba(37,99,235,0.07)',
   },
   scheduleHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingTop: 2 },
-  scheduleTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  scheduleTitle: { fontFamily: 'Roboto', fontSize: 19, fontWeight: '800', color: '#0F172A' },
-  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6, paddingLeft: 8 },
-  viewAllText: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: '#2563EB' },
+  scheduleTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  scheduleTitle: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#0F172A' },
+  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingLeft: 8 },
+  viewAllText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: '#2563EB' },
   emptySchedule: { alignItems: 'center', paddingVertical: 20, paddingHorizontal: 12 },
   emptyIcon: {
     width: 56, height: 56, borderRadius: 28, backgroundColor: '#EAF1FF',

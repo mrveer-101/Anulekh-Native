@@ -256,15 +256,15 @@ export function StudentRequestCard({
           )}
         </TouchableOpacity>
       ) : featured ? (
-        /* ── Featured (Home): status, date + timing, venue + Maps, chevron for more ── */
+        /* ── Featured (Home): title + status, date + timing, venue + Maps + chevron ── */
         <View style={F.body}>
           <View style={F.row}>
             <View style={{ flex: 1 }}>
               <Text style={F.title} numberOfLines={2}>{item.subject || item.assignment_title || 'Exam'}</Text>
-              <Text style={F.level} numberOfLines={1}>Level: {item.exam_type || item.academic_level || 'General'}</Text>
+              <Text style={F.level} numberOfLines={1}>{item.exam_type || item.academic_level || 'General'}</Text>
             </View>
             <View style={[F.pill, { backgroundColor: statusColor.bg, borderColor: statusColor.border }]}>
-              <Ionicons name={featuredStatus.icon} size={15} color={statusColor.text} />
+              <Ionicons name={featuredStatus.icon} size={13} color={statusColor.text} />
               <Text style={[F.pillText, { color: statusColor.text }]}>{featuredStatus.label}</Text>
             </View>
           </View>
@@ -272,27 +272,19 @@ export function StudentRequestCard({
           <View style={F.divider} />
 
           <View style={[F.row, { alignItems: 'center' }]}>
-            <View style={[F.row, { flex: 1, alignItems: 'center' }]}>
-              <Feather name="calendar" size={18} color="#F97316" />
-              <Text style={F.date}>{shortDate}</Text>
-            </View>
+            <Feather name="calendar" size={16} color="#F97316" />
+            <Text style={[F.date, { flex: 1 }]}>{shortDate}</Text>
             <View style={[F.pill, { backgroundColor: timing.bg, borderColor: timing.border }]}>
-              <Feather name={timing.icon} size={13} color={timing.color} />
+              <Feather name={timing.icon} size={12} color={timing.color} />
               <Text style={[F.pillText, { color: timing.color }]}>{timing.label}</Text>
             </View>
           </View>
 
-          <View style={F.divider} />
-
-          <View style={F.row}>
-            <Ionicons name="location" size={20} color="#EF4444" style={{ marginTop: 1 }} />
-            <View style={{ flex: 1 }}>
-              <Text style={F.venueTitle}>{t('exam_center')}</Text>
-              <Text style={F.venue} numberOfLines={2}>{item.exam_venue || 'Venue not specified'}</Text>
-            </View>
-          </View>
-
-          <View style={[F.row, { alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }]}>
+          <View style={[F.row, { alignItems: 'center', marginTop: 10 }]}>
+            <Ionicons name="location" size={17} color="#EF4444" />
+            <Text style={F.venue} numberOfLines={2} accessibilityLabel={`${t('exam_center')}: ${item.exam_venue || 'Venue not specified'}`}>
+              {item.exam_venue || 'Venue not specified'}
+            </Text>
             {item.exam_venue ? (
               <TouchableOpacity
                 onPress={() => openGoogleMaps(item.google_maps_url || item.exam_venue)}
@@ -301,10 +293,10 @@ export function StudentRequestCard({
                 accessibilityRole="link"
                 accessibilityLabel={`${t('open_in_maps')}: ${item.exam_venue}`}
               >
-                <Feather name="navigation" size={14} color="#1D4ED8" />
-                <Text style={F.mapsText}>{t('open_in_maps')}</Text>
+                <Feather name="navigation" size={13} color="#1D4ED8" />
+                <Text style={F.mapsText}>{t('maps_short')}</Text>
               </TouchableOpacity>
-            ) : <View />}
+            ) : null}
             <TouchableOpacity
               onPress={onToggleExpand}
               activeOpacity={0.7}
@@ -313,7 +305,7 @@ export function StudentRequestCard({
               accessibilityLabel={isExpanded ? 'Hide scribe and actions' : 'Show scribe and actions'}
               accessibilityState={{ expanded: isExpanded }}
             >
-              <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={22} color="#2563EB" />
+              <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={20} color="#2563EB" />
             </TouchableOpacity>
           </View>
         </View>
@@ -755,23 +747,22 @@ export function StudentRequestCard({
 
 /** Styles for the featured (Home tab) card. */
 const F = StyleSheet.create({
-  body: { padding: 16, paddingBottom: 14 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  title: { fontFamily: 'Roboto', fontSize: 18, fontWeight: '800', color: '#0F172A', letterSpacing: -0.3 },
-  level: { fontFamily: 'Roboto', fontSize: 13, color: '#64748B', marginTop: 4 },
+  body: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  title: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#0F172A', letterSpacing: -0.2 },
+  level: { fontFamily: 'Roboto', fontSize: 12, color: '#64748B', marginTop: 2 },
   pill: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1,
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1,
   },
-  pillText: { fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800' },
-  divider: { height: 1, backgroundColor: '#DCE7F9', marginVertical: 12 },
-  date: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#0F172A' },
-  venueTitle: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '800', color: '#0F172A' },
-  venue: { fontFamily: 'Roboto', fontSize: 13, color: '#64748B', marginTop: 2, lineHeight: 18 },
+  pillText: { fontFamily: 'Roboto', fontSize: 11.5, fontWeight: '800' },
+  divider: { height: 1, backgroundColor: '#DCE7F9', marginVertical: 10 },
+  date: { fontFamily: 'Roboto', fontSize: 14.5, fontWeight: '800', color: '#0F172A' },
+  venue: { flex: 1, fontFamily: 'Roboto', fontSize: 13, color: '#334155', lineHeight: 17 },
   mapsButton: {
-    flexDirection: 'row', alignItems: 'center', gap: 7,
-    backgroundColor: '#E0EBFF', borderRadius: 999, paddingHorizontal: 16, height: 38,
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    backgroundColor: '#E0EBFF', borderRadius: 999, paddingHorizontal: 10, height: 30,
   },
-  mapsText: { fontFamily: 'Roboto', fontSize: 13.5, fontWeight: '800', color: '#1D4ED8' },
-  chevron: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  mapsText: { fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#1D4ED8' },
+  chevron: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });
