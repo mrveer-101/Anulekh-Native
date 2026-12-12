@@ -12,7 +12,7 @@
  */
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { DefaultTheme, ThemeProvider, Stack } from 'expo-router';
-import { DesktopPageFrame } from '@/desktop/DesktopPageFrame';
+import { DesktopPageFrame } from '@/desktop';
 import type { DesktopFrameWidth } from '@/desktop/layout';
 import { Alert, Platform, View, Text, TextInput, ScrollView, LogBox } from 'react-native';
 import {

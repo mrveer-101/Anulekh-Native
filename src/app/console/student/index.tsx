@@ -8,7 +8,7 @@
  *    Notifications tab has no bottom-bar button and is opened from the header
  *    bell; the header avatar opens Account ('settings'). The 'profile' tab is
  *    only reachable through the `tab` URL param.
- *  - Desktop (>= 768px): renders ConsoleStudentPC instead, passing the profile.
+ *  - Desktop browser (web window >= 768px): renders ConsoleStudentPC instead, passing the profile.
  *
  * Each tab body is wrapped in a TabPane, so a tab mounts on first visit and is
  * then kept alive (hidden) when the user switches away.
@@ -52,7 +52,8 @@ import StudentProfileView from '@/components/student/StudentProfileView';
 import SharedSettingsView from '@/components/shared/SharedSettingsView';
 import SharedNotificationsView from '@/components/shared/SharedNotificationsView';
 import StudentPlanView from '@/components/student/StudentPlanView';
-import ConsoleStudentPC from '@/desktop/ConsoleStudentPC';
+import { ConsoleStudentPC } from '@/desktop';
+import { DESKTOP_MIN_WIDTH } from '@/desktop/layout';
 import { TabPane } from '@/components/ui/TabPane';
 import { ClassicHeader } from '@/components/navigation/ClassicHeader';
 
@@ -151,7 +152,8 @@ export default function StudentDashboard() {
 
   // Only evaluate responsive layout AFTER client has mounted (avoids SSR mismatch)
   const currentWidth = mounted ? screenWidth : windowWidth;
-  const isDesktop = currentWidth >= 768;
+  // Desktop console on wide web windows only; phones and tablets always get the phone tabs.
+  const isDesktop = Platform.OS === 'web' && currentWidth >= DESKTOP_MIN_WIDTH;
 
   // ── HELPER FUNCTIONS ───────────────────────────────────────────────────
   /**

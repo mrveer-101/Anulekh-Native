@@ -5,7 +5,7 @@
  * (see `app/auth/login.tsx`, `app/console/index.tsx`, `app/index.tsx`).
  *
  * Layout:
- *  - Width >= 768px (desktop / large web): renders `ConsoleScribePC` instead.
+ *  - Web window >= 768px wide (desktop browser): renders `ConsoleScribePC` instead (web only).
  *  - Otherwise: a mobile shell with a header (logo, notifications bell,
  *    avatar), a tab body built from keep-alive `TabPane`s (Home, Search /
  *    Explore, Requests / Commitments, Account / Settings, Notifications) and
@@ -45,7 +45,8 @@ import ScribeCommitmentsView from '@/components/scribe/ScribeCommitmentsView';
 import SharedSettingsView from '@/components/shared/SharedSettingsView';
 import SharedNotificationsView from '@/components/shared/SharedNotificationsView';
 import { useWindowDimensions } from 'react-native';
-import ConsoleScribePC from '@/desktop/ConsoleScribePC';
+import { ConsoleScribePC } from '@/desktop';
+import { DESKTOP_MIN_WIDTH } from '@/desktop/layout';
 import { TabPane } from '@/components/ui/TabPane';
 import { ClassicHeader } from '@/components/navigation/ClassicHeader';
 
@@ -148,7 +149,8 @@ export default function ScribeDashboard() {
 
   // Only evaluate responsive layout AFTER client has mounted (avoids SSR mismatch)
   const currentWidth = mounted ? screenWidth : windowWidth;
-  const isDesktop = currentWidth >= 768;
+  // Desktop console on wide web windows only; phones and tablets always get the phone tabs.
+  const isDesktop = Platform.OS === 'web' && currentWidth >= DESKTOP_MIN_WIDTH;
 
   // ── HELPER FUNCTIONS ───────────────────────────────────────────────────
   /**

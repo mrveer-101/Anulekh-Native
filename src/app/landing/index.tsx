@@ -4,7 +4,7 @@
  * The first thing a signed-out user sees (the root route "/" redirects here when there is no session).
  * On phones it renders the animated welcome page: logo + tagline, three feature cards, a
  * "Get Started" button (-> /landing/induction, the intro/role-selection flow) and a "Log In" link
- * (-> /auth/login). On wide screens (>= 768 px) it renders the desktop version, <LandingPC />, instead.
+ * (-> /auth/login). In wide web windows (>= 768 px) it renders the desktop version, <LandingPC />, instead (web only).
  *
  * Data: on mount it re-checks the stored session via `supabase.auth.getSession()` and, if one exists,
  * reads the user's `role` from the `profiles` table and replaces the route with the matching console
@@ -38,7 +38,8 @@ import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { supabase } from '@/core/supabase';
 import { Feather } from '@expo/vector-icons';
-import LandingPC from '@/desktop/LandingPC';
+import { LandingPC } from '@/desktop';
+import { useIsDesktopWeb } from '@/desktop/layout';
 
 /** Pressable that accepts Reanimated animated styles (used for the scaling "Get Started" button). */
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -56,7 +57,8 @@ const FOOTER_DELAY = 950;
 export default function LandingScreen() {
   // Window size drives the phone/desktop switch and positions the background orbs.
   const { width, height } = useWindowDimensions();
-  const isDesktop = width >= 768;
+  // Desktop landing on wide web windows only; phones and tablets always get this phone design.
+  const isDesktop = useIsDesktopWeb();
 
   // Honour the OS "Reduce Motion" setting: when on, content simply appears without animation.
   const reduceMotion = useReducedMotion();
