@@ -1,10 +1,12 @@
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { alertBox } from '@/core/alertBox';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { openGoogleMaps } from '@/core/maps';
+import { useLanguage } from '@/core/translation';
+import { isExamPast, isExamToday } from '@/core/examDate';
 
 export interface StudentRequestCardProps {
   item: any;
@@ -21,6 +23,12 @@ export interface StudentRequestCardProps {
   onViewApplications?: (item: any) => void;
   onInviteScribes?: (item: any) => void;
   onSOS?: (item: any) => void;
+  /**
+   * 'featured' = the Home tab's "next exam" design: tinted card, title-case status pill, date with an
+   * Upcoming / Today / Past pill, exam centre + Google Maps up front, chevron for scribe and actions.
+   * Other screens use the default look.
+   */
+  variant?: 'default' | 'featured';
 }
 
 export function StudentRequestCard({
@@ -38,7 +46,10 @@ export function StudentRequestCard({
   onViewApplications,
   onInviteScribes,
   onSOS,
+  variant = 'default',
 }: StudentRequestCardProps) {
+  const { t } = useLanguage();
+  const featured = variant === 'featured';
   const isEmergency = item.is_emergency === 'yes';
   const isMatched = item.status === 'matched' || (!item.status && !!item.scribe_id) || (!!item.scribeProfile && item.status !== 'pending');
   const isCompleted = item.status === 'completed';
@@ -68,6 +79,23 @@ export function StudentRequestCard({
       default: return { text: '#059669', border: '#a7f3d0', bg: '#f0fdf4' };
     }
   })();
+
+  // Featured look: title-case status with an icon, and when the exam is relative to today.
+  const featuredStatus = (() => {
+    if (isEmergency) return { label: 'Emergency SOS', icon: 'alert-circle' as const };
+    const st = (item.status || (isMatched ? 'matched' : 'pending')).toLowerCase();
+    if (st === 'pending') return { label: 'Not assigned', icon: 'time' as const };
+    if (st === 'completed') return { label: 'Completed', icon: 'checkmark-circle' as const };
+    if (st === 'cancelled') return { label: 'Cancelled', icon: 'close-circle' as const };
+    return { label: 'Assigned', icon: 'checkmark-circle' as const };
+  })();
+  const whenRaw = item.exam_date || item.deadline;
+  const timing = isExamToday(whenRaw)
+    ? { label: t('timing_today'), icon: 'sun' as const, color: '#C2410C', bg: '#FFF7ED', border: '#FED7AA' }
+    : isExamPast(whenRaw)
+      ? { label: t('timing_past'), icon: 'check' as const, color: '#475569', bg: '#F1F5F9', border: '#E2E8F0' }
+      : { label: t('timing_upcoming'), icon: 'clock' as const, color: '#1D4ED8', bg: '#EFF6FF', border: '#BFDBFE' };
+  const shortDate = item.exam_date ? item.exam_date.split(' ')[0] : (item.deadline ? item.deadline.split(' ')[0] : 'Scheduled');
 
   const cardBorderColor = isEmergency ? '#fca5a5' : (isMatched || isCompleted) ? '#a7f3d0' : '#e2e8f0';
 
@@ -118,10 +146,10 @@ export function StudentRequestCard({
 
   return (
     <Animated.View entering={rise} style={{
-      backgroundColor: isEmergency ? '#fffdfd' : '#ffffff',
+      backgroundColor: isEmergency ? '#fffdfd' : featured ? '#F5F9FF' : '#ffffff',
       borderRadius: 20,
       borderWidth: 1.5,
-      borderColor: cardBorderColor,
+      borderColor: featured && !isEmergency ? '#CFE0FB' : cardBorderColor,
       boxShadow: '0px 4px 12px rgba(15,23,42,0.05)',
       marginBottom: 12,
       overflow: 'hidden',
@@ -227,6 +255,68 @@ export function StudentRequestCard({
             </View>
           )}
         </TouchableOpacity>
+      ) : featured ? (
+        /* ── Featured (Home): status, date + timing, venue + Maps, chevron for more ── */
+        <View style={F.body}>
+          <View style={F.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={F.title} numberOfLines={2}>{item.subject || item.assignment_title || 'Exam'}</Text>
+              <Text style={F.level} numberOfLines={1}>Level: {item.exam_type || item.academic_level || 'General'}</Text>
+            </View>
+            <View style={[F.pill, { backgroundColor: statusColor.bg, borderColor: statusColor.border }]}>
+              <Ionicons name={featuredStatus.icon} size={15} color={statusColor.text} />
+              <Text style={[F.pillText, { color: statusColor.text }]}>{featuredStatus.label}</Text>
+            </View>
+          </View>
+
+          <View style={F.divider} />
+
+          <View style={[F.row, { alignItems: 'center' }]}>
+            <View style={[F.row, { flex: 1, alignItems: 'center' }]}>
+              <Feather name="calendar" size={18} color="#F97316" />
+              <Text style={F.date}>{shortDate}</Text>
+            </View>
+            <View style={[F.pill, { backgroundColor: timing.bg, borderColor: timing.border }]}>
+              <Feather name={timing.icon} size={13} color={timing.color} />
+              <Text style={[F.pillText, { color: timing.color }]}>{timing.label}</Text>
+            </View>
+          </View>
+
+          <View style={F.divider} />
+
+          <View style={F.row}>
+            <Ionicons name="location" size={20} color="#EF4444" style={{ marginTop: 1 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={F.venueTitle}>{t('exam_center')}</Text>
+              <Text style={F.venue} numberOfLines={2}>{item.exam_venue || 'Venue not specified'}</Text>
+            </View>
+          </View>
+
+          <View style={[F.row, { alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }]}>
+            {item.exam_venue ? (
+              <TouchableOpacity
+                onPress={() => openGoogleMaps(item.google_maps_url || item.exam_venue)}
+                activeOpacity={0.8}
+                style={F.mapsButton}
+                accessibilityRole="link"
+                accessibilityLabel={`${t('open_in_maps')}: ${item.exam_venue}`}
+              >
+                <Feather name="navigation" size={14} color="#1D4ED8" />
+                <Text style={F.mapsText}>{t('open_in_maps')}</Text>
+              </TouchableOpacity>
+            ) : <View />}
+            <TouchableOpacity
+              onPress={onToggleExpand}
+              activeOpacity={0.7}
+              style={F.chevron}
+              accessibilityRole="button"
+              accessibilityLabel={isExpanded ? 'Hide scribe and actions' : 'Show scribe and actions'}
+              accessibilityState={{ expanded: isExpanded }}
+            >
+              <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={22} color="#2563EB" />
+            </TouchableOpacity>
+          </View>
+        </View>
       ) : (
         /* ── Top section: Title & Subtitle on Left, Status Badge on Right ── */
         <TouchableOpacity onPress={onToggleExpand} activeOpacity={0.85} style={{ padding: 16, paddingBottom: 12 }}>
@@ -306,8 +396,9 @@ export function StudentRequestCard({
           {/* Divider */}
           <View style={{ height: 1, backgroundColor: '#f1f5f9', marginHorizontal: 18 }} />
 
-          {/* Exam Center block */}
-          <View style={{ paddingHorizontal: 18, paddingVertical: 14 }}>
+          {/* Exam Center block (the featured header already shows it) */}
+          <View style={{ paddingHorizontal: 18, paddingVertical: featured ? 4 : 14 }}>
+            {!featured && (
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
               <Feather name="map-pin" size={18} color="#ef4444" style={{ marginTop: 1 }} />
               <View style={{ flex: 1 }}>
@@ -342,6 +433,7 @@ export function StudentRequestCard({
                 ) : null}
               </View>
             </View>
+            )}
 
             {/* Matched Scribe block */}
             {(isMatched || isCompleted) && item.scribeProfile && (
@@ -660,3 +752,26 @@ export function StudentRequestCard({
     </Animated.View>
   );
 }
+
+/** Styles for the featured (Home tab) card. */
+const F = StyleSheet.create({
+  body: { padding: 16, paddingBottom: 14 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  title: { fontFamily: 'Roboto', fontSize: 18, fontWeight: '800', color: '#0F172A', letterSpacing: -0.3 },
+  level: { fontFamily: 'Roboto', fontSize: 13, color: '#64748B', marginTop: 4 },
+  pill: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1,
+  },
+  pillText: { fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800' },
+  divider: { height: 1, backgroundColor: '#DCE7F9', marginVertical: 12 },
+  date: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#0F172A' },
+  venueTitle: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '800', color: '#0F172A' },
+  venue: { fontFamily: 'Roboto', fontSize: 13, color: '#64748B', marginTop: 2, lineHeight: 18 },
+  mapsButton: {
+    flexDirection: 'row', alignItems: 'center', gap: 7,
+    backgroundColor: '#E0EBFF', borderRadius: 999, paddingHorizontal: 16, height: 38,
+  },
+  mapsText: { fontFamily: 'Roboto', fontSize: 13.5, fontWeight: '800', color: '#1D4ED8' },
+  chevron: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+});

@@ -155,12 +155,12 @@ export function ClassicHeader({
             accessibilityRole="button"
             accessibilityLabel={`Notifications, ${unreadCount} unread`}
             style={{
-              width: 42,
-              height: 42,
-              borderRadius: 14,
+              width: 46,
+              height: 46,
+              borderRadius: 23,
               backgroundColor: isNotificationActive ? '#0f172a' : '#ffffff',
-              borderWidth: 1.5,
-              borderColor: isNotificationActive ? '#0f172a' : '#cbd5e1',
+              borderWidth: 1,
+              borderColor: isNotificationActive ? '#0f172a' : '#E2E8F0',
               alignItems: 'center',
               justifyContent: 'center',
               boxShadow: shadowCss('#0f172a', isNotificationActive ? 0.25 : 0.08, 0, isNotificationActive ? 4 : 2, isNotificationActive ? 8 : 6),
@@ -177,8 +177,8 @@ export function ClassicHeader({
               <View
                 style={{
                   position: 'absolute',
-                  top: -5,
-                  right: -5,
+                  top: -3,
+                  right: -3,
                   minWidth: 19,
                   height: 19,
                   paddingHorizontal: 4,
@@ -207,41 +207,39 @@ export function ClassicHeader({
             accessibilityRole="button"
             accessibilityLabel={`Profile, ${fullName || 'User'}`}
             style={{
-              width: 42,
-              height: 42,
-              borderRadius: 14,
+              width: 46,
+              height: 46,
+              borderRadius: 23,
               backgroundColor: '#ffffff',
-              borderWidth: 1.5,
-              borderColor: '#cbd5e1',
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
               alignItems: 'center',
               justifyContent: 'center',
               overflow: 'hidden',
-              boxShadow: '0px 2px 8px rgba(15,23,42,0.08)',
+              boxShadow: '0px 4px 12px rgba(15,23,42,0.08)',
               position: 'relative',
             }}
           >
             {profilePhoto && typeof profilePhoto === 'string' && profilePhoto.trim().length > 0 && !imgError ? (
               <Image
                 source={{ uri: profilePhoto }}
-                style={{ width: '100%', height: '100%', borderRadius: 12 }}
+                style={{ width: '100%', height: '100%', borderRadius: 23 }}
                 onError={() => setImgError(true)}
               />
             ) : (
               <View
                 style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 10,
-                  backgroundColor: isScribe ? '#ecfdf5' : '#eff6ff',
-                  borderWidth: 1,
-                  borderColor: isScribe ? '#bbf7d0' : '#bfdbfe',
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: isScribe ? '#DCF7E5' : '#E3ECFF',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
                 <Ionicons
                   name="person"
-                  size={17}
+                  size={19}
                   color={isScribe ? '#059669' : '#2563eb'}
                 />
               </View>
@@ -251,8 +249,8 @@ export function ClassicHeader({
             <View
               style={{
                 position: 'absolute',
-                bottom: 2,
-                right: 2,
+                bottom: 6,
+                right: 6,
                 width: 9,
                 height: 9,
                 borderRadius: 4.5,
