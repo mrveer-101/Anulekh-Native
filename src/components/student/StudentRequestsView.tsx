@@ -795,6 +795,7 @@ export default function StudentRequestsView() {
             { 
               key: 'requests', 
               label: t('exams'), 
+              icon: 'file-text' as const,
               activeBg: '#2563eb', 
               activeBorder: '#2563eb', 
               inactiveBg: '#eff6ff', 
@@ -804,6 +805,7 @@ export default function StudentRequestsView() {
             { 
               key: 'assignments', 
               label: t('assignments'), 
+              icon: 'edit-3' as const,
               activeBg: '#f97316', 
               activeBorder: '#f97316', 
               inactiveBg: '#fff7ed', 
@@ -813,6 +815,7 @@ export default function StudentRequestsView() {
             { 
               key: 'past_scribes', 
               label: t('past_scribes'), 
+              icon: 'users' as const,
               activeBg: '#16a34a', 
               activeBorder: '#16a34a', 
               inactiveBg: '#f0fdf4', 
@@ -830,6 +833,8 @@ export default function StudentRequestsView() {
                   flex: 1,
                   paddingVertical: 9,
                   borderRadius: 14,
+                  flexDirection: 'row',
+                  gap: 5,
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: isActive ? tab.activeBg : tab.inactiveBg,
@@ -837,7 +842,8 @@ export default function StudentRequestsView() {
                   borderColor: isActive ? tab.activeBorder : tab.inactiveBorder,
                   boxShadow: shadowCss(isActive ? tab.activeBg : 'transparent', isActive ? 0.35 : 0, 0, 4, 8)}}
               >
-                <Text style={{
+                <Feather name={tab.icon} size={13} color={isActive ? '#ffffff' : tab.inactiveText} />
+                <Text numberOfLines={1} style={{
                   fontFamily: 'Roboto',
                   fontSize: 11.5,
                   fontWeight: '900',

@@ -2,7 +2,8 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { alertBox } from '@/core/alertBox';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { subjectIcon } from '@/core/subjectIcon';
 import { router } from 'expo-router';
 import { openGoogleMaps } from '@/core/maps';
 import { useLanguage } from '@/core/translation';
@@ -50,6 +51,7 @@ export function StudentRequestCard({
 }: StudentRequestCardProps) {
   const { t } = useLanguage();
   const featured = variant === 'featured';
+  const subj = subjectIcon(item.subject || item.assignment_title, item.exam_type || item.academic_level);
   const isEmergency = item.is_emergency === 'yes';
   const isMatched = item.status === 'matched' || (!item.status && !!item.scribe_id) || (!!item.scribeProfile && item.status !== 'pending');
   const isCompleted = item.status === 'completed';
@@ -168,8 +170,10 @@ export function StudentRequestCard({
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             {/* Left: Exam Name */}
             <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 12 }}>
-              {isEmergency && (
+              {isEmergency ? (
                 <Feather name="alert-triangle" size={15} color="#dc2626" style={{ marginRight: 6 }} />
+              ) : (
+                <MaterialCommunityIcons name={subj.icon} size={17} color={subj.color} style={{ marginRight: 6 }} />
               )}
               <Text
                 style={{
@@ -259,6 +263,9 @@ export function StudentRequestCard({
         /* ── Featured (Home): title + status, date + timing, venue + Maps + chevron ── */
         <View style={F.body}>
           <View style={F.row}>
+            <View style={[F.iconTile, { backgroundColor: subj.bg }]}>
+              <MaterialCommunityIcons name={subj.icon} size={22} color={subj.color} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={F.title} numberOfLines={2}>{item.subject || item.assignment_title || 'Exam'}</Text>
               <Text style={F.level} numberOfLines={1}>{item.exam_type || item.academic_level || 'General'}</Text>
@@ -313,6 +320,9 @@ export function StudentRequestCard({
         /* ── Top section: Title & Subtitle on Left, Status Badge on Right ── */
         <TouchableOpacity onPress={onToggleExpand} activeOpacity={0.85} style={{ padding: 16, paddingBottom: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+            <View style={[F.iconTile, { backgroundColor: subj.bg }]}>
+              <MaterialCommunityIcons name={subj.icon} size={22} color={subj.color} />
+            </View>
             <View style={{ flex: 1, marginRight: 10 }}>
               <Text style={{ fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#0f172a', letterSpacing: -0.2 }}>
                 {item.subject || item.assignment_title || 'Exam'}
@@ -748,6 +758,7 @@ export function StudentRequestCard({
 /** Styles for the featured (Home tab) card. */
 const F = StyleSheet.create({
   body: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 },
+  iconTile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   title: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#0F172A', letterSpacing: -0.2 },
   level: { fontFamily: 'Roboto', fontSize: 12, color: '#64748B', marginTop: 2 },
