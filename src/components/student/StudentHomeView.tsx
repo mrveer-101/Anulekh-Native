@@ -28,6 +28,7 @@ import { useInDesktopShell } from '@/desktop/layout';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
 import { getProfilesByIds } from '@/core/profileLookup';
+import { fetchPendingApplications, acceptApplication } from '@/core/applications';
 import { CallSheetModal } from '@/components/common/modals/CallSheetModal';
 import { RatingModal } from '@/components/common/modals/RatingModal';
 import { StudentRequestCard } from '@/components/student/StudentRequestCard';
@@ -62,6 +63,8 @@ function pickNextPlan(plans: any[]): any | null {
 
 /** Everything the student home shows, cached so the next visit paints instantly (see core/screenCache). */
 interface StudentHomeSnapshot {
+  /** Pending scribe applications on the student's open requests (each carries its `request`). */
+  pendingApps?: any[];
   profile: any;
   confirmedPlans: any[];
   examRequestsCount: number;
@@ -92,6 +95,8 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [confirmedPlans, setConfirmedPlans] = useState<any[]>([]);
+  const [pendingApps, setPendingApps] = useState<any[]>([]);
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [examRequestsCount, setExamRequestsCount] = useState(0);
   const [assignmentRequestsCount, setAssignmentRequestsCount] = useState(0);
   const [confirmedAssignmentsCount, setConfirmedAssignmentsCount] = useState(0);
@@ -131,6 +136,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
   const applySnapshot = (snap: StudentHomeSnapshot) => {
     setProfile(snap.profile);
     setConfirmedPlans(snap.confirmedPlans);
+    setPendingApps(snap.pendingApps || []);
     setExamRequestsCount(snap.examRequestsCount);
     setAssignmentRequestsCount(snap.assignmentRequestsCount);
     setConfirmedAssignmentsCount(snap.confirmedAssignmentsCount);
@@ -197,7 +203,12 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
       const activePlans = (committed || []).filter((exam: any) => {
         return exam.status === 'matched' || (exam.status === 'pending' && exam.is_emergency === 'yes');
       });
-      const scribes = await getProfilesByIds(activePlans.map((exam: any) => exam.scribe_id));
+      // Pending applications on the open requests (shown as cards above the schedule)
+      const apps = await fetchPendingApplications((committed || []).filter((exam: any) => exam.status === 'pending'));
+      const scribes = await getProfilesByIds([
+        ...activePlans.map((exam: any) => exam.scribe_id),
+        ...apps.map((app: any) => app.scribe_id),
+      ]);
       const enrichedPlans = activePlans.map((exam: any) => ({
         ...exam,
         scribeProfile: (exam.scribe_id && scribes.get(exam.scribe_id)) || undefined,
@@ -207,6 +218,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
       const snapshot: StudentHomeSnapshot = {
         profile: profileData,
         confirmedPlans: enrichedPlans,
+        pendingApps: apps.map((app: any) => ({ ...app, scribeProfile: scribes.get(app.scribe_id) || undefined })),
         examRequestsCount: (committed || []).length,
         assignmentRequestsCount: assignments ? assignments.length : 0,
         confirmedAssignmentsCount: (assignments || []).filter((a: any) => a.status === 'matched').length,
@@ -267,6 +279,28 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
 
     setCallExam(exam);
     setIsCallOpen(true);
+  };
+
+  /** Asks for confirmation, then accepts the scribe's application and reloads the home. */
+  const confirmAccept = (app: any) => {
+    const name = app.scribe_name || app.scribeProfile?.full_name || 'Scribe';
+    alertBox(t('confirm_match'), t('accept_scribe_msg', { name, subject: app.request?.subject || '' }), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('accept'),
+        onPress: async () => {
+          setAcceptingId(app.id);
+          try {
+            await acceptApplication(app, app.request);
+            await fetchSession();
+          } catch (err: any) {
+            alertBox('Could not accept', err?.message || 'Please try again.');
+          } finally {
+            setAcceptingId(null);
+          }
+        },
+      },
+    ]);
   };
 
   // Rating Modal State
@@ -596,8 +630,69 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
           </TouchableOpacity>
         </Animated.View>
 
-        {/* ── My Schedule: next exam (featured card) ── */}
+        {/* ── Scribe applications: accept from Home, or open the full list ── */}
         <Animated.View entering={rise(4)} style={S.scheduleCard}>
+          <View style={S.scheduleHeader}>
+            <View style={S.scheduleTitleRow}>
+              <Feather name="users" size={18} color={THEME.primary} />
+              <Text style={S.scheduleTitle} accessibilityRole="header">{t('scribe_applications_title')}</Text>
+              {pendingApps.length > 0 && (
+                <View style={S.countBadge}>
+                  <Text style={S.countBadgeText}>{pendingApps.length}</Text>
+                </View>
+              )}
+            </View>
+          </View>
+
+          {examRequestsCount === 0 || pendingApps.length === 0 ? (
+            <View style={S.emptyRow} accessible>
+              <View style={S.emptyRowIcon}>
+                <Feather name={examRequestsCount === 0 ? 'file-plus' : 'inbox'} size={18} color={THEME.accentText} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={S.emptyRowTitle}>{examRequestsCount === 0 ? t('no_requests_found') : t('no_applications_title')}</Text>
+                <Text style={S.emptyRowText}>{examRequestsCount === 0 ? t('no_requests_desc') : t('no_applications_desc')}</Text>
+              </View>
+            </View>
+          ) : (
+            pendingApps.slice(0, 3).map((app) => {
+              const name = app.scribe_name || app.scribeProfile?.full_name || 'Scribe';
+              return (
+                <View key={app.id} style={S.appRow}>
+                  <View style={S.appAvatar}>
+                    <Text style={S.appAvatarText}>{name.trim().charAt(0).toUpperCase()}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={S.appName} numberOfLines={1}>{name}</Text>
+                    <Text style={S.appFor} numberOfLines={1}>{t('applied_for', { subject: app.request?.subject || '' })}</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => router.push(`/console/student/view_applications?id=${app.request_id}&examId=${app.request_id}` as any)}
+                    style={S.appView}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t('view')} ${name}`}
+                  >
+                    <Text style={S.appViewText}>{t('view')}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => confirmAccept(app)}
+                    disabled={acceptingId === app.id}
+                    style={S.appAccept}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t('accept')} ${name}`}
+                  >
+                    {acceptingId === app.id
+                      ? <ActivityIndicator size="small" color="#FFFFFF" />
+                      : <Text style={S.appAcceptText}>{t('accept')}</Text>}
+                  </TouchableOpacity>
+                </View>
+              );
+            })
+          )}
+        </Animated.View>
+
+        {/* ── My Schedule: next exam (featured card) ── */}
+        <Animated.View entering={rise(5)} style={S.scheduleCard}>
           <View style={S.scheduleHeader}>
             <View style={S.scheduleTitleRow}>
               <Feather name="calendar" size={18} color={THEME.primary} />
@@ -644,7 +739,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
         </Animated.View>
 
         {/* ── Need help? ── */}
-        <Animated.View entering={rise(5)}>
+        <Animated.View entering={rise(6)}>
           <TouchableOpacity
             onPress={() => router.push('/console/common/support' as any)}
             activeOpacity={0.85}
@@ -774,6 +869,24 @@ const S = StyleSheet.create({
   scheduleTitle: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#0F172A' },
   viewAll: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingLeft: 8 },
   viewAllText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: '#2563EB' },
+  countBadge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center' },
+  countBadgeText: { fontFamily: 'Roboto', fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
+  emptyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#F5F9FF', borderRadius: 16, padding: 12 },
+  emptyRowIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#EAF1FF', alignItems: 'center', justifyContent: 'center' },
+  emptyRowTitle: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '800', color: '#0F172A' },
+  emptyRowText: { fontFamily: 'Roboto', fontSize: 12.5, color: '#64748B', marginTop: 2, lineHeight: 17 },
+  appRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: '#F5F9FF', borderRadius: 16, borderWidth: 1, borderColor: '#DCE7F9', padding: 10,
+  },
+  appAvatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#DBEAFE', alignItems: 'center', justifyContent: 'center' },
+  appAvatarText: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '900', color: '#1D4ED8' },
+  appName: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '800', color: '#0F172A' },
+  appFor: { fontFamily: 'Roboto', fontSize: 12, color: '#64748B', marginTop: 1 },
+  appView: { height: 32, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: '#BFD3F6', alignItems: 'center', justifyContent: 'center' },
+  appViewText: { fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#1D4ED8' },
+  appAccept: { height: 32, minWidth: 68, paddingHorizontal: 12, borderRadius: 999, backgroundColor: '#16A34A', alignItems: 'center', justifyContent: 'center' },
+  appAcceptText: { fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#FFFFFF' },
   emptySchedule: { alignItems: 'center', paddingVertical: 20, paddingHorizontal: 12 },
   emptyIcon: {
     width: 56, height: 56, borderRadius: 28, backgroundColor: '#EAF1FF',

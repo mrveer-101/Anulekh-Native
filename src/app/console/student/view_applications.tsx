@@ -30,6 +30,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ClassicHeader } from '@/components/navigation/ClassicHeader';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { api } from '@/core/api';
+import { acceptApplication, rejectApplication } from '@/core/applications';
 import { useInDesktopFrame } from '@/desktop/layout';
 import { useLanguage } from '@/core/translation';
 
@@ -273,86 +274,8 @@ export default function ViewApplicationsPage() {
 
     try {
       if (actionType === 'accept') {
-        // 1. Update this application to 'accepted'
-        await api
-          .from('scribe_applications')
-          .update({ status: 'accepted' })
-          .eq('id', selectedApp.id);
-
-        // 2. Update all other applications for this request to 'rejected'
-        await api
-          .from('scribe_applications')
-          .update({ status: 'rejected' })
-          .eq('request_id', exam.id)
-          .neq('id', selectedApp.id);
-
-        // 3. Update request to 'matched' and assign the scribe_id
         const reqType = (params as any).type === 'assignment' ? 'assignment' : 'exam';
-        const targetTable = reqType === 'assignment' ? 'assignment_requests' : 'exam_requests';
-        const { error } = await api
-          .from(targetTable)
-          .update({ 
-            status: 'matched',
-            scribe_id: selectedApp.scribe_id
-          })
-          .eq('id', exam.id);
-
-        if (error) throw error;
-
-        // 4. Create Notification for Accepted Scribe
-        await api
-          .from('notifications')
-          .insert({
-            user_id: selectedApp.scribe_id,
-            title: 'Application Accepted! 🎉',
-            message: `Your application to scribe for "${exam.subject}" has been accepted. You are now confirmed!`,
-            is_read: 0,
-            created_at: new Date().toISOString()
-          });
-
-        // 5. Create Notification for Student
-        await api
-          .from('notifications')
-          .insert({
-            user_id: exam.student_id,
-            title: 'Scribe Confirmed',
-            message: `You have confirmed ${selectedApp.scribe_name} as your scribe for "${exam.subject}".`,
-            is_read: 0,
-            created_at: new Date().toISOString()
-          });
-
-        // 6. Create Notifications for Rejected Scribes
-        const otherApps = applications.filter(app => app.id !== selectedApp.id);
-        for (const otherApp of otherApps) {
-          await api
-            .from('notifications')
-            .insert({
-              user_id: otherApp.scribe_id,
-              title: 'Application Update',
-              message: `Your application to scribe for "${exam.subject}" was not accepted.`,
-              is_read: 0,
-              created_at: new Date().toISOString()
-            });
-        }
-        // 7. If it was an emergency request, notify all emergency scribes that it has been filled
-        if (exam.is_emergency === 'yes') {
-          const { data: emergencyScribes } = await api
-            .from('profiles')
-            .select('id')
-            .eq('role', 'scribe')
-            .eq('urgent_calls', 'yes');
-            
-          if (emergencyScribes && emergencyScribes.length > 0) {
-            const emergencyNotifs = emergencyScribes.map((s: any) => ({
-              user_id: s.id,
-              title: '✅ SOS Request Filled',
-              message: `The emergency request for "${exam.subject}" today has been matched successfully. No need for anyone now, thank you!`,
-              is_read: 0,
-              created_at: new Date().toISOString()
-            }));
-            await api.from('notifications').insert(emergencyNotifs);
-          }
-        }
+        await acceptApplication(selectedApp, exam, reqType === 'assignment' ? 'assignment_requests' : 'exam_requests');
 
         // Show Success Overlay and route back
         setShowSuccessOverlay(true);
@@ -364,27 +287,8 @@ export default function ViewApplicationsPage() {
             router.replace('/console/student' as any);
           }
         }, 2500);
-
       } else {
-        // Reject Action
-        const { error } = await api
-          .from('scribe_applications')
-          .update({ status: 'rejected' })
-          .eq('id', selectedApp.id);
-
-        if (error) throw error;
-
-        // Create Notification for Rejected Scribe
-        await api
-          .from('notifications')
-          .insert({
-            user_id: selectedApp.scribe_id,
-            title: 'Application Update',
-            message: `Your application to scribe for "${exam.subject}" was not accepted.`,
-            is_read: 0,
-            created_at: new Date().toISOString()
-          });
-
+        await rejectApplication(selectedApp, exam);
         // Reload so the rejected applicant drops off the list.
         fetchApplications();
       }
