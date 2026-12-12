@@ -596,9 +596,9 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
             accessibilityLabel={t('ask_ai')}
             accessibilityHint="Opens the AI assistant to create an exam request by voice"
           >
-            <Ionicons name="sparkles" size={20} color="#7C3AED" />
+            <Ionicons name="sparkles" size={20} color="#6D28D9" />
             <Text style={S.aiText} numberOfLines={1}>{t('ask_ai')}</Text>
-            <Feather name="chevron-right" size={18} color="#7C3AED" />
+            <Feather name="chevron-right" size={18} color="#6D28D9" />
           </TouchableOpacity>
         </Animated.View>
 
@@ -765,10 +765,11 @@ const S = StyleSheet.create({
   createText: { flex: 1, fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
   aiButton: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    backgroundColor: '#EEEBFF', borderRadius: 20, height: 58, paddingHorizontal: 12,
-    borderWidth: 1.5, borderColor: '#DDD6FE',
+    backgroundColor: '#DDD6FE', borderRadius: 20, height: 58, paddingHorizontal: 12,
+    borderWidth: 1.5, borderColor: '#A78BFA',
+    boxShadow: '0px 6px 14px rgba(109,40,217,0.16)',
   },
-  aiText: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#3B0764' },
+  aiText: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#2E1065' },
 
   scheduleCard: {
     backgroundColor: '#FFFFFF', borderRadius: 24, borderWidth: 1, borderColor: '#E4EBFA',
