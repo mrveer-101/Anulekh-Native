@@ -7,8 +7,8 @@
  * verification-document status card and an account-security card (reset password,
  * log out).
  *
- * Data (via the `supabase` shim in core/supabase.ts, which talks to the Rust/Axum
- * backend, not real Supabase):
+ * Data (via the `api` client in core/api.ts, which talks to the Rust/Axum
+ * backend:
  *   - reads the session and the user's `profiles` row on mount
  *   - "Save Profile Changes" updates `profiles` (full_name, phone, education_grade)
  *     and then calls the parent's `onRefresh`
@@ -20,7 +20,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, Image } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -68,7 +68,7 @@ export default function StudentProfilePCView({
    */
   const fetchProfile = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
       setUser(session.user);
@@ -86,7 +86,7 @@ export default function StudentProfilePCView({
         setProfilePhoto(localPhoto);
       }
 
-      const { data: profileData } = await supabase
+      const { data: profileData } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -168,10 +168,10 @@ export default function StudentProfilePCView({
 
     setUpdating(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({
           full_name: fullName.trim(),
@@ -203,7 +203,7 @@ export default function StudentProfilePCView({
         text: 'Log Out',
         style: 'destructive',
         onPress: async () => {
-          await supabase.auth.signOut();
+          await api.auth.signOut();
           router.replace('/auth/login');
         },
       },

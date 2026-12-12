@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, Modal, Linking } from 'react-native';
 import { Feather, Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
 import PolicyModal from '@/components/modals/PolicyModal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -85,7 +85,7 @@ export default function ScribeHomeView() {
     setIsSosRegistered(nextVal);
     setTogglingSos(true);
     try {
-      await supabase
+      await api
         .from('profiles')
         .update({ is_sos_registered: nextVal ? 1 : 0 })
         .eq('id', user.id);
@@ -202,7 +202,7 @@ export default function ScribeHomeView() {
    */
   const fetchSession = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       const userId = session.user.id;
       setUser(session.user);
@@ -216,7 +216,7 @@ export default function ScribeHomeView() {
       // 1. Profile (+ locally stored photo) — gates access to the dashboard
       const [localPhoto, { data: profileData }, skippedFlag] = await Promise.all([
         AsyncStorage.getItem(`profile_photo_${userId}`),
-        supabase.from('profiles').select('*').eq('id', userId).single(),
+        api.from('profiles').select('*').eq('id', userId).single(),
         AsyncStorage.getItem(`onboarding_skipped_${userId}`).catch(() => null),
       ]);
       if (localPhoto) {
@@ -232,7 +232,7 @@ export default function ScribeHomeView() {
       }
 
       if (profileData && hasIdProof && profileData.verification_status !== 'approved') {
-        supabase.from('profiles').update({ verification_status: 'approved' }).eq('id', userId);
+        api.from('profiles').update({ verification_status: 'approved' }).eq('id', userId);
         profileData.verification_status = 'approved';
       }
 
@@ -247,14 +247,14 @@ export default function ScribeHomeView() {
         { data: reviewsData },     // reviews of this scribe
         { data: invitations },     // private invitations awaiting a reply
       ] = await Promise.all([
-        supabase.from('exam_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
-        supabase.from('student_reviews').select('student_id, rating_overall'),
-        supabase.from('exam_requests').select('student_id').eq('scribe_id', userId),
-        supabase.from('scribe_applications').select('request_id, status').eq('scribe_id', userId),
-        supabase.from('exam_requests').select('*').eq('status', 'matched').eq('scribe_id', userId).order('created_at', { ascending: false }),
-        supabase.from('exam_requests').select('id').eq('status', 'completed').eq('scribe_id', userId),
-        supabase.from('scribe_reviews').select('*').eq('scribe_id', userId),
-        supabase.from('scribe_applications').select('*').eq('scribe_id', userId).eq('status', 'invited'),
+        api.from('exam_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
+        api.from('student_reviews').select('student_id, rating_overall'),
+        api.from('exam_requests').select('student_id').eq('scribe_id', userId),
+        api.from('scribe_applications').select('request_id, status').eq('scribe_id', userId),
+        api.from('exam_requests').select('*').eq('status', 'matched').eq('scribe_id', userId).order('created_at', { ascending: false }),
+        api.from('exam_requests').select('id').eq('status', 'completed').eq('scribe_id', userId),
+        api.from('scribe_reviews').select('*').eq('scribe_id', userId),
+        api.from('scribe_applications').select('*').eq('scribe_id', userId).eq('status', 'invited'),
       ]);
 
       // Average rating per student (students with no reviews get the maximum, so new students aren't buried)
@@ -310,7 +310,7 @@ export default function ScribeHomeView() {
       const enrichedInvitations = await Promise.all(
         (invitations || []).map(async (invite: any) => {
           const table = invite.type === 'assignment' ? 'assignment_requests' : 'exam_requests';
-          const { data } = await supabase.from(table).select('*').eq('id', invite.request_id).single();
+          const { data } = await api.from(table).select('*').eq('id', invite.request_id).single();
           return { ...invite, details: data };
         })
       );
@@ -349,7 +349,7 @@ export default function ScribeHomeView() {
 
   const handleAcceptInvitation = async (invite: any) => {
     try {
-      const { error: appErr } = await supabase
+      const { error: appErr } = await api
         .from('scribe_applications')
         .update({ status: 'accepted' })
         .eq('id', invite.id);
@@ -357,14 +357,14 @@ export default function ScribeHomeView() {
       if (appErr) throw appErr;
 
       const table = invite.type === 'assignment' ? 'assignment_requests' : 'exam_requests';
-      const { error: reqErr } = await supabase
+      const { error: reqErr } = await api
         .from(table)
         .update({ status: 'matched', scribe_id: profile.id })
         .eq('id', invite.request_id);
 
       if (reqErr) throw reqErr;
 
-      await supabase
+      await api
         .from('notifications')
         .insert({
           user_id: invite.details.student_id,
@@ -383,7 +383,7 @@ export default function ScribeHomeView() {
 
   const handleRejectInvitation = async (invite: any) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('scribe_applications')
         .update({ status: 'rejected' })
         .eq('id', invite.id);
@@ -393,7 +393,7 @@ export default function ScribeHomeView() {
       // Revert the request back to pending (so the student can receive other scribes)
       // and clear the scribe_id & private_scribe_id so this scribe no longer appears as a commitment.
       const table = invite.type === 'assignment' ? 'assignment_requests' : 'exam_requests';
-      await supabase
+      await api
         .from(table)
         .update({ status: 'pending', scribe_id: null, private_scribe_id: null })
         .eq('id', invite.request_id);
@@ -402,7 +402,7 @@ export default function ScribeHomeView() {
       setIncomingInvitations(prev => prev.filter(inv => inv.id !== invite.id));
       setScribeCommitments(prev => prev.filter(c => c.id !== invite.request_id));
 
-      await supabase
+      await api
         .from('notifications')
         .insert({
           user_id: invite.details.student_id,
@@ -423,7 +423,7 @@ export default function ScribeHomeView() {
     setLoading(true);
     try {
       // 1. Get application row for this invitation
-      const { data: apps } = await supabase
+      const { data: apps } = await api
         .from('scribe_applications')
         .select('id')
         .eq('request_id', exam.id)
@@ -433,12 +433,12 @@ export default function ScribeHomeView() {
       
       const appId = apps?.[0]?.id;
       if (appId) {
-        await supabase
+        await api
           .from('scribe_applications')
           .update({ status: 'accepted' })
           .eq('id', appId);
       } else {
-        await supabase
+        await api
           .from('scribe_applications')
           .insert({
             request_id: exam.id,
@@ -450,13 +450,13 @@ export default function ScribeHomeView() {
       }
 
       // 2. Update request status to matched
-      await supabase
+      await api
         .from('exam_requests')
         .update({ status: 'matched', scribe_id: profile.id })
         .eq('id', exam.id);
 
       // 3. Notify student
-      await supabase
+      await api
         .from('notifications')
         .insert({
           user_id: exam.student_id,
@@ -486,7 +486,7 @@ export default function ScribeHomeView() {
     setLoading(true);
     try {
       // Check if already applied
-      const { data: existingApps } = await supabase
+      const { data: existingApps } = await api
         .from('scribe_applications')
         .select('id')
         .eq('request_id', exam.id)
@@ -500,7 +500,7 @@ export default function ScribeHomeView() {
       }
 
       // 1. Insert pending application for manual student review
-      await supabase
+      await api
         .from('scribe_applications')
         .insert({
           request_id: exam.id,
@@ -511,7 +511,7 @@ export default function ScribeHomeView() {
         });
 
       // 2. Notify student
-      await supabase
+      await api
         .from('notifications')
         .insert({
           user_id: exam.student_id,

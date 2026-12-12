@@ -11,8 +11,8 @@
  *    Explore, Requests / Commitments, Account / Settings, Notifications) and
  *    a bottom tab bar. The initial tab can be set via the `?tab=` param.
  *
- * Data (via the `supabase` shim — a custom client for the Rust/Axum backend,
- * not real Supabase): the session, the scribe's `profiles` row and the count
+ * Data (via the `api` client — a custom client for the Rust/Axum backend,
+ *: the session, the scribe's `profiles` row and the count
  * of unread `notifications`. Uses AsyncStorage for a locally cached profile
  * photo (`profile_photo_<userId>`) and a one-time welcome toast flag
  * (`scribe_welcome_shown`). Redirects to `/landing` if there is no session.
@@ -33,7 +33,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '@/core/translation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -159,7 +159,7 @@ export default function ScribeDashboard() {
    * @param uid the signed-in user's id.
    */
   const fetchUnread = async (uid: string) => {
-    const { data } = await supabase
+    const { data } = await api
       .from('notifications').select('id').eq('user_id', uid).eq('is_read', 0);
     setUnread(data?.length ?? 0);
   };
@@ -173,11 +173,11 @@ export default function ScribeDashboard() {
    */
   const fetchSession = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) { router.replace('/landing'); return; }
 
       // Full profile row for the header avatar, welcome name and desktop view.
-      const { data: profileData } = await supabase
+      const { data: profileData } = await api
         .from('profiles').select('*').eq('id', session.user.id).single();
 
       setProfile(profileData);

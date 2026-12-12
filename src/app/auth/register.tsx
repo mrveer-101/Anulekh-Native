@@ -29,7 +29,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
-import { supabase, friendlyAuthError, API_URL } from '@/core/supabase';
+import { api, friendlyAuthError, API_URL } from '@/core/api';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import PolicyModal from '@/components/modals/PolicyModal';
 import { announceForAccessibility } from '@/core/a11y';
@@ -157,7 +157,7 @@ export default function RegisterScreen() {
 
       if (resData.user?.id) {
         try {
-          const { error: profileError } = await supabase
+          const { error: profileError } = await api
             .from('profiles')
             .update({
               full_name: fullName.trim(),
@@ -167,7 +167,7 @@ export default function RegisterScreen() {
             .eq('id', resData.user.id);
 
           if (profileError) {
-            await supabase.from('profiles').insert([
+            await api.from('profiles').insert([
               {
                 id: resData.user.id,
                 full_name: fullName.trim(),

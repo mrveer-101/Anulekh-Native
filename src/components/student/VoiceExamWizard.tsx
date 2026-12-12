@@ -15,7 +15,7 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import * as Speech from 'expo-speech';
 import * as Location from 'expo-location';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { announceForAccessibility } from '@/core/a11y';
 import { useLanguage } from '@/core/translation';
 
@@ -569,7 +569,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
     stopListening();
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) throw new Error('You must be logged in to create a request.');
 
       const finalDate = examDate || parseSpokenDate('tomorrow');
@@ -593,7 +593,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
         exam_venue: finalVenue,
       };
 
-      const { error } = await supabase.from('exam_requests').insert(payload);
+      const { error } = await api.from('exam_requests').insert(payload);
       if (error) throw error;
 
       speakPrompt('Success! Your exam scribe request has been created and is now active.', () => {

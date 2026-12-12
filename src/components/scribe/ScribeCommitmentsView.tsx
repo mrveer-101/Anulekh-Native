@@ -7,7 +7,7 @@
  * status filter pills and one expandable card per application (with call, chat, declaration,
  * withdraw and rate-student actions), plus three modals: scribe declaration, call sheet, rate student.
  *
- * Data goes through the `supabase` shim (core/supabase.ts → Rust backend `POST /api/query`), cached
+ * Data goes through the `api` client (core/api.ts → Rust backend `POST /api/query`), cached
  * stale-while-revalidate in core/screenCache under the key 'scribe_commitments'.
  *   Reads:  profiles, scribe_applications, scribe_reviews, student_reviews, exam_requests,
  *           assignment_requests.
@@ -21,7 +21,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Alert, Modal, Linking, TextInput } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
 import { canScribeWithdraw, isWithin24HoursOfExam } from '@/core/examDate';
 import { openGoogleMaps } from '@/core/maps';
@@ -201,7 +201,7 @@ export default function ScribeCommitmentsView() {
   const fetchApplications = async () => {
     try {
       // Every query is scoped to the signed-in user; no session means nothing to load.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       const userId = session.user.id;
 
@@ -219,10 +219,10 @@ export default function ScribeCommitmentsView() {
         { data: reviewsData },           // reviews students left for this scribe
         { data: studentReviewsData },    // ratings this scribe left for students
       ] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', userId).single(),
-        supabase.from('scribe_applications').select('*').eq('scribe_id', userId).order('created_at', { ascending: false }),
-        supabase.from('scribe_reviews').select('*').eq('scribe_id', userId),
-        supabase.from('student_reviews').select('*').eq('scribe_id', userId),
+        api.from('profiles').select('*').eq('id', userId).single(),
+        api.from('scribe_applications').select('*').eq('scribe_id', userId).order('created_at', { ascending: false }),
+        api.from('scribe_reviews').select('*').eq('scribe_id', userId),
+        api.from('student_reviews').select('*').eq('scribe_id', userId),
       ]);
       if (error) throw error;
 
@@ -231,7 +231,7 @@ export default function ScribeCommitmentsView() {
         (data || []).map(async (app: any) => {
           let details = null;
           if (app.type === 'assignment') {
-            const { data: assign } = await supabase
+            const { data: assign } = await api
               .from('assignment_requests')
               .select('*')
               .eq('id', app.request_id)
@@ -250,7 +250,7 @@ export default function ScribeCommitmentsView() {
               };
             }
           } else {
-            const { data: exam } = await supabase
+            const { data: exam } = await api
               .from('exam_requests')
               .select('*')
               .eq('id', app.request_id)
@@ -302,11 +302,11 @@ export default function ScribeCommitmentsView() {
     if (!ratingTarget || submittingRating) return;
     setSubmittingRating(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
       // Insert the rating (overall stars + optional remark) for this request.
-      const { error } = await supabase
+      const { error } = await api
         .from('student_reviews')
         .insert({
           request_id: ratingTarget.request_id,
@@ -383,13 +383,13 @@ export default function ScribeCommitmentsView() {
               // Confirmed commitment: release the request back to pending and tell the student.
               if (isConfirmed && exam) {
                 const table = app.type === 'assignment' ? 'assignment_requests' : 'exam_requests';
-                await supabase
+                await api
                   .from(table)
                   .update({ status: 'pending', scribe_id: null })
                   .eq('id', exam.id);
 
                 if (exam.student_id) {
-                  await supabase.from('notifications').insert({
+                  await api.from('notifications').insert({
                     user_id: exam.student_id,
                     title: 'Scribe Withdrawn',
                     message: `Scribe ${scribeProfile?.full_name || ''} has withdrawn from your request for "${exam.subject}". Your request is back to pending.`,
@@ -400,7 +400,7 @@ export default function ScribeCommitmentsView() {
               }
 
               // Mark this scribe's application as rejected (both pending and confirmed cases).
-              await supabase
+              await api
                 .from('scribe_applications')
                 .update({ status: 'rejected' })
                 .eq('id', app.id);

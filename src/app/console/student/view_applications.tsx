@@ -14,8 +14,8 @@
  * emergency), then shows a success overlay and navigates back. Rejecting marks one application
  * 'rejected', notifies that scribe and reloads the list.
  *
- * All data goes through the `supabase` shim (core/supabase.ts), a custom client for the Rust/Axum
- * backend's `POST /api/query`, not real Supabase. The request table is `exam_requests`, or
+ * All data goes through the `api` client (core/api.ts), a custom client for the Rust/Axum
+ * backend's `POST /api/query` The request table is `exam_requests`, or
  * `assignment_requests` when `type=assignment`.
  *
  * Notes: no current caller passes `type=assignment`; StudentHomeView / StudentPlanView pass no id,
@@ -28,7 +28,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { useInDesktopFrame } from '@/desktop/layout';
 import { useLanguage } from '@/core/translation';
 import { AnulekhLogo } from '@/components/ui/AnulekhLogo';
@@ -101,7 +101,7 @@ export default function ViewApplicationsPage() {
     setLoadingReviews(true);
     try {
       // Load all reviews students have left for this scribe.
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('scribe_reviews')
         .select('*')
         .eq('scribe_id', app.scribe_id);
@@ -135,9 +135,9 @@ export default function ViewApplicationsPage() {
       
       let effectiveId = targetRequestId;
       if (!effectiveId) {
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session } } = await api.auth.getSession();
         if (session?.user?.id) {
-          const { data: latestReqs } = await supabase
+          const { data: latestReqs } = await api
             .from(table)
             .select('id')
             .eq('student_id', session.user.id)
@@ -155,7 +155,7 @@ export default function ViewApplicationsPage() {
       }
 
       // Load the request itself (its subject is shown in the title bar and it is used when accepting).
-      const { data: requestData } = await supabase
+      const { data: requestData } = await api
         .from(table)
         .select('*')
         .eq('id', effectiveId)
@@ -165,7 +165,7 @@ export default function ViewApplicationsPage() {
 
       if (requestData) {
         // Fetch Scribe Applications for this request
-        const { data: apps, error } = await supabase
+        const { data: apps, error } = await api
           .from('scribe_applications')
           .select('*')
           .eq('request_id', requestData.id)
@@ -177,20 +177,20 @@ export default function ViewApplicationsPage() {
         const enrichedApps = await Promise.all(
           (apps || []).map(async (app: any) => {
             // The applicant's profile.
-            const { data: profile } = await supabase
+            const { data: profile } = await api
               .from('profiles')
               .select('*')
               .eq('id', app.scribe_id)
               .single();
 
             // Completed exams and assignments, counted to award achievement badges.
-            const { data: completedExams } = await supabase
+            const { data: completedExams } = await api
               .from('exam_requests')
               .select('id')
               .eq('scribe_id', app.scribe_id)
               .eq('status', 'completed');
 
-            const { data: completedAsgs } = await supabase
+            const { data: completedAsgs } = await api
               .from('assignment_requests')
               .select('id')
               .eq('scribe_id', app.scribe_id)
@@ -208,7 +208,7 @@ export default function ViewApplicationsPage() {
             if (asgCount >= 5) achievements.push('Submission Hero');
             
             // Rating = mean over reviews of each review's average of its five category scores (0 when unreviewed).
-            const { data: reviews } = await supabase
+            const { data: reviews } = await api
               .from('scribe_reviews')
               .select('*')
               .eq('scribe_id', app.scribe_id);
@@ -274,13 +274,13 @@ export default function ViewApplicationsPage() {
     try {
       if (actionType === 'accept') {
         // 1. Update this application to 'accepted'
-        await supabase
+        await api
           .from('scribe_applications')
           .update({ status: 'accepted' })
           .eq('id', selectedApp.id);
 
         // 2. Update all other applications for this request to 'rejected'
-        await supabase
+        await api
           .from('scribe_applications')
           .update({ status: 'rejected' })
           .eq('request_id', exam.id)
@@ -289,7 +289,7 @@ export default function ViewApplicationsPage() {
         // 3. Update request to 'matched' and assign the scribe_id
         const reqType = (params as any).type === 'assignment' ? 'assignment' : 'exam';
         const targetTable = reqType === 'assignment' ? 'assignment_requests' : 'exam_requests';
-        const { error } = await supabase
+        const { error } = await api
           .from(targetTable)
           .update({ 
             status: 'matched',
@@ -300,7 +300,7 @@ export default function ViewApplicationsPage() {
         if (error) throw error;
 
         // 4. Create Notification for Accepted Scribe
-        await supabase
+        await api
           .from('notifications')
           .insert({
             user_id: selectedApp.scribe_id,
@@ -311,7 +311,7 @@ export default function ViewApplicationsPage() {
           });
 
         // 5. Create Notification for Student
-        await supabase
+        await api
           .from('notifications')
           .insert({
             user_id: exam.student_id,
@@ -324,7 +324,7 @@ export default function ViewApplicationsPage() {
         // 6. Create Notifications for Rejected Scribes
         const otherApps = applications.filter(app => app.id !== selectedApp.id);
         for (const otherApp of otherApps) {
-          await supabase
+          await api
             .from('notifications')
             .insert({
               user_id: otherApp.scribe_id,
@@ -336,7 +336,7 @@ export default function ViewApplicationsPage() {
         }
         // 7. If it was an emergency request, notify all emergency scribes that it has been filled
         if (exam.is_emergency === 'yes') {
-          const { data: emergencyScribes } = await supabase
+          const { data: emergencyScribes } = await api
             .from('profiles')
             .select('id')
             .eq('role', 'scribe')
@@ -350,7 +350,7 @@ export default function ViewApplicationsPage() {
               is_read: 0,
               created_at: new Date().toISOString()
             }));
-            await supabase.from('notifications').insert(emergencyNotifs);
+            await api.from('notifications').insert(emergencyNotifs);
           }
         }
 
@@ -367,7 +367,7 @@ export default function ViewApplicationsPage() {
 
       } else {
         // Reject Action
-        const { error } = await supabase
+        const { error } = await api
           .from('scribe_applications')
           .update({ status: 'rejected' })
           .eq('id', selectedApp.id);
@@ -375,7 +375,7 @@ export default function ViewApplicationsPage() {
         if (error) throw error;
 
         // Create Notification for Rejected Scribe
-        await supabase
+        await api
           .from('notifications')
           .insert({
             user_id: selectedApp.scribe_id,

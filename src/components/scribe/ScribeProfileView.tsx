@@ -15,7 +15,7 @@
  * - app display-language picker (useLanguage / changeLanguage);
  * - Save Changes and Log Out buttons.
  *
- * Data (via the `supabase` shim, a custom client for the Rust/Axum backend):
+ * Data (via the `api` client, a custom client for the Rust/Axum backend):
  * - reads and updates the scribe's `profiles` row;
  * - the profile photo lives only in AsyncStorage under `profile_photo_<userId>`.
  */
@@ -23,7 +23,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Image } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLanguage, LanguageType } from '@/core/translation';
 import * as ImagePicker from 'expo-image-picker';
@@ -115,7 +115,7 @@ export default function ScribeProfileView() {
    */
   const fetchProfile = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       setUser(session.user);
       const rawEmail = session.user.email || '';
@@ -132,7 +132,7 @@ export default function ScribeProfileView() {
         setProfilePhoto(localPhoto);
       }
 
-      const { data: profile, error } = await supabase
+      const { data: profile, error } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -190,7 +190,7 @@ export default function ScribeProfileView() {
 
     setUpdating(true);
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({
           full_name: fullName.trim(),
@@ -225,7 +225,7 @@ export default function ScribeProfileView() {
         onPress: async () => {
           await AsyncStorage.removeItem('welcome_toast_shown');
           await AsyncStorage.removeItem('scribe_welcome_shown');
-          await supabase.auth.signOut();
+          await api.auth.signOut();
           router.replace('/landing');
         }
       }

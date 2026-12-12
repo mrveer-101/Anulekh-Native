@@ -4,7 +4,7 @@
  * Renders an "or" divider and full-width pill buttons:
  *   - "Sign in with Google": opens Google's account chooser (core/googleAuth: the phone's chooser
  *     on Android, Google's popup on web), sends the resulting token to the backend
- *     (supabase.auth.signInWithGoogle) and routes the user like an email
+ *     (api.auth.signInWithGoogle) and routes the user like an email
  *     sign-in (core/authRouting). A brand-new Google account gets a "One last step" card:
  *     "Student or Scribe?" (skipped when the screen already knows the role — register passes it in),
  *     then a mobile number (+91, 10 digits), before the account is created and the normal
@@ -30,7 +30,7 @@ import {
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { GoogleGLogo } from '@/components/auth/AuthDecorations';
 import { GOOGLE_SIGN_IN_ENABLED, getGoogleCredential, preloadGoogleSignIn } from '@/core/googleAuth';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { routeAfterSignIn } from '@/core/authRouting';
 import { announceForAccessibility } from '@/core/a11y';
 
@@ -112,7 +112,7 @@ export function SocialSignIn({ role, onError, disabled, beforeStart }: SocialSig
       const result = await getGoogleCredential();
       if ('cancelled' in result) return;
       const credential = { idToken: result.idToken, accessToken: result.accessToken };
-      const res = await supabase.auth.signInWithGoogle({ ...credential, role });
+      const res = await api.auth.signInWithGoogle({ ...credential, role });
       if (res.needsRole) {
         // New account: ask for the role (unless the screen already chose it), then the mobile number.
         setPendingToken(credential);
@@ -155,7 +155,7 @@ export function SocialSignIn({ role, onError, disabled, beforeStart }: SocialSig
     setSaving(true);
     setDetailsError('');
     try {
-      const res = await supabase.auth.signInWithGoogle({ ...pendingToken, role: chosenRole, phone: `+91${mobile}` });
+      const res = await api.auth.signInWithGoogle({ ...pendingToken, role: chosenRole, phone: `+91${mobile}` });
       if (res.needsRole) {
         setDetailsError('Please choose an account type and add your mobile number.');
         return;

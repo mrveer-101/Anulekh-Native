@@ -7,7 +7,7 @@
  *
  * Mirrors a row of the backend `notifications` table, which the Rust/Axum
  * backend creates when e.g. a scribe applies to or accepts an exam request.
- * Note: screens currently query the table directly through the `supabase`
+ * Note: screens currently query the table directly through the `api`
  * shim and filter on an `is_read` column, so this interface's `read` field
  * may not match the live column name.
  */

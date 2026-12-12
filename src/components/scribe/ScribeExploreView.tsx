@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, TextInput, Alert, Platform, Modal } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
 import { parseExamDate } from '@/core/examDate';
 import DateRangeCalendarModal from '@/components/modals/DateRangeCalendarModal';
@@ -248,7 +248,7 @@ export default function ScribeExploreView() {
    */
   const fetchSession = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       const userId = session.user.id;
 
@@ -266,12 +266,12 @@ export default function ScribeExploreView() {
         { data: studentReviews },                    // ratings used to prioritise students
         { data: pastMatches },                       // students this scribe worked with before
       ] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', userId).single(),
-        supabase.from('scribe_applications').select('*').eq('scribe_id', userId),
-        supabase.from('exam_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
-        supabase.from('assignment_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
-        supabase.from('student_reviews').select('student_id, rating_overall'),
-        supabase.from('exam_requests').select('student_id').eq('scribe_id', userId),
+        api.from('profiles').select('*').eq('id', userId).single(),
+        api.from('scribe_applications').select('*').eq('scribe_id', userId),
+        api.from('exam_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
+        api.from('assignment_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
+        api.from('student_reviews').select('student_id, rating_overall'),
+        api.from('exam_requests').select('student_id').eq('scribe_id', userId),
       ]);
       if (examsErr) throw examsErr;
       if (assignmentsErr) throw assignmentsErr;

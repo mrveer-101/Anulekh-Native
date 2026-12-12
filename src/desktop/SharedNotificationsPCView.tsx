@@ -6,7 +6,7 @@
  *
  * Data: reads the signed-in user's rows from the `notifications` table (newest first) once on mount,
  * and writes back to the same table to mark one/all as read (`is_read = 1`) or delete a row. The
- * `supabase` client is the app's shim over the Rust/Axum backend (core/supabase.ts), not real Supabase.
+ * `api` client is the app's shim over the Rust/Axum backend (core/api.ts)
  * The list is not polled or refreshed when the tab is re-shown; it reloads only on remount.
  *
  * Layout: a summary bar (unread badge + "Mark All as Read"), then a two-column grid — the filterable
@@ -17,7 +17,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, Pressable, ActivityIndicator, Alert } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 
 /** One row of the `notifications` table as returned by the backend (`is_read` is SQLite 0/1). */
 interface Notification {
@@ -63,10 +63,10 @@ export default function SharedNotificationsPCView({
   const fetchNotifications = async () => {
     setLoading(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
-      const { data: notifs, error } = await supabase
+      const { data: notifs, error } = await api
         .from('notifications')
         .select('*')
         .eq('user_id', session.user.id)
@@ -88,10 +88,10 @@ export default function SharedNotificationsPCView({
   const handleMarkAllAsRead = async () => {
     if (notifications.length === 0) return;
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
-      const { error } = await supabase
+      const { error } = await api
         .from('notifications')
         .update({ is_read: 1 })
         .eq('user_id', session.user.id);
@@ -106,7 +106,7 @@ export default function SharedNotificationsPCView({
   /** Sets `is_read = 1` on one `notifications` row (by id) and reflects it locally; logs on failure. */
   const handleMarkSingleAsRead = async (id: number) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('notifications')
         .update({ is_read: 1 })
         .eq('id', id);
@@ -121,7 +121,7 @@ export default function SharedNotificationsPCView({
   /** Permanently deletes one `notifications` row (by id) and removes it from the list; logs on failure. */
   const handleDeleteNotification = async (id: number) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('notifications')
         .delete()
         .eq('id', id);

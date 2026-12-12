@@ -7,7 +7,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 
 /**
  * Re-reads the user's profile and replaces the current route with the right screen.
@@ -24,7 +24,7 @@ export async function routeAfterSignIn(user: any): Promise<void> {
   } catch {}
 
   try {
-    const { data: profileData } = await supabase
+    const { data: profileData } = await api
       .from('profiles')
       .select('role, verification_status, aadhar_number, aadhar_image_proof, disability_certificate, location')
       .eq('id', user.id)

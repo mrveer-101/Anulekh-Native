@@ -6,10 +6,10 @@
  * "Get Started" button (-> /landing/induction, the intro/role-selection flow) and a "Log In" link
  * (-> /auth/login). In wide web windows (>= 768 px) it renders the desktop version, <LandingPC />, instead (web only).
  *
- * Data: on mount it re-checks the stored session via `supabase.auth.getSession()` and, if one exists,
+ * Data: on mount it re-checks the stored session via `api.auth.getSession()` and, if one exists,
  * reads the user's `role` from the `profiles` table and replaces the route with the matching console
- * (/console/scribe or /console/student). `supabase` is the app's shim over the Rust/Axum backend
- * (core/supabase.ts), not real Supabase.
+ * (/console/scribe or /console/student). `api` is the app's shim over the Rust/Axum backend
+ * (core/api.ts)
  *
  * Accessibility: all entrance animations are skipped when the OS "Reduce Motion" setting is on.
  */
@@ -36,7 +36,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { Feather } from '@expo/vector-icons';
 import { LandingPC } from '@/desktop';
 import { useIsDesktopWeb } from '@/desktop/layout';
@@ -83,9 +83,9 @@ export default function LandingScreen() {
    */
   const checkExistingSession = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
-      const { data: profile } = await supabase
+      const { data: profile } = await api
         .from('profiles').select('role').eq('id', session.user.id).single();
       router.replace((profile?.role === 'scribe' ? '/console/scribe?tab=home' : '/console/student?tab=home') as any);
     } catch {}

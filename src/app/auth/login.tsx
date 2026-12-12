@@ -27,7 +27,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
-import { supabase, friendlyAuthError } from '@/core/supabase';
+import { api, friendlyAuthError } from '@/core/api';
 import { Feather } from '@expo/vector-icons';
 import { announceForAccessibility } from '@/core/a11y';
 import Animated, {
@@ -218,7 +218,7 @@ export default function LoginScreen() {
         identifier = clean10.length === 10 ? clean10 : rawInput;
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await api.auth.signInWithPassword({
         identifier,
         email: emailArg,
         phone: phoneArg,

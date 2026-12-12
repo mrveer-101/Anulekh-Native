@@ -11,7 +11,7 @@
  */
 
 import * as Speech from 'expo-speech';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { sendActionNotification } from '@/core/notificationWatcher';
 import { router } from 'expo-router';
 
@@ -55,7 +55,7 @@ export function stopSpeech(): void {
  */
 export async function voiceCheckScribeApplications(): Promise<VoiceActionResult> {
   try {
-    const { data: { session } } = await supabase.auth.getSession();
+    const { data: { session } } = await api.auth.getSession();
     if (!session?.user?.id) {
       const msg = 'Please log in to check your scribe applications.';
       speakAloud(msg);
@@ -63,7 +63,7 @@ export async function voiceCheckScribeApplications(): Promise<VoiceActionResult>
     }
 
     // 1. Get student's most recent active or pending exam request
-    const { data: exams, error: examErr } = await supabase
+    const { data: exams, error: examErr } = await api
       .from('exam_requests')
       .select('*')
       .eq('student_id', session.user.id)
@@ -80,7 +80,7 @@ export async function voiceCheckScribeApplications(): Promise<VoiceActionResult>
 
     // If already matched
     if (currentExam.status === 'matched' && currentExam.scribe_id) {
-      const { data: scribeProfile } = await supabase
+      const { data: scribeProfile } = await api
         .from('profiles')
         .select('full_name, official_name, phone')
         .eq('id', currentExam.scribe_id)
@@ -93,7 +93,7 @@ export async function voiceCheckScribeApplications(): Promise<VoiceActionResult>
     }
 
     // 2. Fetch applications for this request
-    const { data: apps, error: appErr } = await supabase
+    const { data: apps, error: appErr } = await api
       .from('scribe_applications')
       .select('*')
       .eq('request_id', currentExam.id)
@@ -132,7 +132,7 @@ export async function voiceCheckScribeApplications(): Promise<VoiceActionResult>
  */
 export async function voiceAcceptScribe(scribeNameQuery: string): Promise<VoiceActionResult> {
   try {
-    const { data: { session } } = await supabase.auth.getSession();
+    const { data: { session } } = await api.auth.getSession();
     if (!session?.user?.id) {
       const msg = 'Please log in to accept a scribe.';
       speakAloud(msg);
@@ -140,7 +140,7 @@ export async function voiceAcceptScribe(scribeNameQuery: string): Promise<VoiceA
     }
 
     // Get active exam
-    const { data: exams } = await supabase
+    const { data: exams } = await api
       .from('exam_requests')
       .select('*')
       .eq('student_id', session.user.id)
@@ -157,7 +157,7 @@ export async function voiceAcceptScribe(scribeNameQuery: string): Promise<VoiceA
     const exam = exams[0];
 
     // Find pending applications for this exam
-    const { data: apps } = await supabase
+    const { data: apps } = await api
       .from('scribe_applications')
       .select('*')
       .eq('request_id', exam.id)
@@ -189,13 +189,13 @@ export async function voiceAcceptScribe(scribeNameQuery: string): Promise<VoiceA
     }
 
     // 1. Mark application as accepted
-    await supabase
+    await api
       .from('scribe_applications')
       .update({ status: 'accepted' })
       .eq('id', targetApp.id);
 
     // 2. Lock exam_request to this scribe
-    await supabase
+    await api
       .from('exam_requests')
       .update({ status: 'matched', scribe_id: targetApp.scribe_id })
       .eq('id', exam.id);
@@ -231,7 +231,7 @@ export async function voiceAcceptScribe(scribeNameQuery: string): Promise<VoiceA
  */
 export async function voiceSendMessageToScribe(messageText: string): Promise<VoiceActionResult> {
   try {
-    const { data: { session } } = await supabase.auth.getSession();
+    const { data: { session } } = await api.auth.getSession();
     if (!session?.user?.id) {
       const msg = 'Please log in to send a message.';
       speakAloud(msg);
@@ -239,7 +239,7 @@ export async function voiceSendMessageToScribe(messageText: string): Promise<Voi
     }
 
     // Find student's matched exam
-    const { data: exams } = await supabase
+    const { data: exams } = await api
       .from('exam_requests')
       .select('*')
       .eq('student_id', session.user.id)
@@ -256,7 +256,7 @@ export async function voiceSendMessageToScribe(messageText: string): Promise<Voi
     const exam = exams[0];
 
     // Insert message into chat_messages
-    const { error: msgErr } = await supabase
+    const { error: msgErr } = await api
       .from('chat_messages')
       .insert({
         request_id: exam.id,
@@ -269,7 +269,7 @@ export async function voiceSendMessageToScribe(messageText: string): Promise<Voi
     if (msgErr) throw msgErr;
 
     // Get current student's name
-    const { data: profile } = await supabase
+    const { data: profile } = await api
       .from('profiles')
       .select('full_name, official_name')
       .eq('id', session.user.id)
@@ -306,7 +306,7 @@ export async function voiceSendMessageToScribe(messageText: string): Promise<Voi
  */
 export async function voiceTriggerEmergencySOS(): Promise<VoiceActionResult> {
   try {
-    const { data: { session } } = await supabase.auth.getSession();
+    const { data: { session } } = await api.auth.getSession();
     if (!session?.user?.id) {
       const msg = 'Please log in to trigger an SOS alert.';
       speakAloud(msg);
@@ -314,7 +314,7 @@ export async function voiceTriggerEmergencySOS(): Promise<VoiceActionResult> {
     }
 
     // Find student's most recent request
-    const { data: exams } = await supabase
+    const { data: exams } = await api
       .from('exam_requests')
       .select('*')
       .eq('student_id', session.user.id)
@@ -330,13 +330,13 @@ export async function voiceTriggerEmergencySOS(): Promise<VoiceActionResult> {
     const exam = exams[0];
 
     // Mark as emergency
-    await supabase
+    await api
       .from('exam_requests')
       .update({ is_emergency: 'yes', status: 'pending', scribe_id: null })
       .eq('id', exam.id);
 
     // Broadcast notifications to approved scribes
-    const { data: scribes } = await supabase
+    const { data: scribes } = await api
       .from('profiles')
       .select('id')
       .eq('role', 'scribe')
@@ -350,7 +350,7 @@ export async function voiceTriggerEmergencySOS(): Promise<VoiceActionResult> {
         is_read: 0,
         created_at: new Date().toISOString(),
       }));
-      await supabase.from('notifications').insert(notifs);
+      await api.from('notifications').insert(notifs);
     }
 
     const msg = `Emergency SOS alert triggered! All nearby standby scribes have been notified for your ${exam.subject || 'exam'}.`;
@@ -389,14 +389,14 @@ export async function voiceCreateRequest(): Promise<VoiceActionResult> {
  */
 export async function voiceEditRequest(): Promise<VoiceActionResult> {
   try {
-    const { data: { session } } = await supabase.auth.getSession();
+    const { data: { session } } = await api.auth.getSession();
     if (!session?.user?.id) {
       const msg = 'Please log in to edit your requests.';
       speakAloud(msg);
       return { success: false, message: msg, spokenResponse: msg, actionType: 'edit_request' };
     }
 
-    const { data: exams, error } = await supabase
+    const { data: exams, error } = await api
       .from('exam_requests')
       .select('*')
       .eq('student_id', session.user.id)
@@ -435,7 +435,7 @@ export async function voiceEditRequest(): Promise<VoiceActionResult> {
  */
 export async function voiceDeleteRequest(): Promise<VoiceActionResult> {
   try {
-    const { data: { session } } = await supabase.auth.getSession();
+    const { data: { session } } = await api.auth.getSession();
     if (!session?.user?.id) {
       const msg = 'Please log in to manage your requests.';
       speakAloud(msg);

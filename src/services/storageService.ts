@@ -17,7 +17,7 @@
 import { Alert, Linking, Platform } from 'react-native';
 // SDK 56: the classic upload/info functions live in the "legacy" entry (the main entry throws).
 import * as FileSystem from 'expo-file-system/legacy';
-import { API_URL, supabase } from '@/core/supabase';
+import { API_URL, api } from '@/core/api';
 import * as DocumentPicker from 'expo-document-picker';
 
 /** Upload kinds — must match `RULES` in Anulekh-Axum/src/storage.rs. */
@@ -125,7 +125,7 @@ export const storageService = {
     let contentType = clean(options.contentType);
     try {
       // Who is uploading (the backend only issues links for existing accounts).
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       const userId = session?.user?.id;
       if (!userId) return fail('Please sign in again to upload files.', contentType);
 

@@ -10,8 +10,8 @@
  *      optional certificate file;
  *   3. Preferences - exam languages, daily availability slots, urgent-call and first-time flags.
  *
- * On submit it inserts or updates the user's `profiles` row via the `supabase` shim (a
- * custom client for the Rust/Axum backend, not real Supabase), setting
+ * On submit it inserts or updates the user's `profiles` row via the `api` client (a
+ * custom client for the Rust/Axum backend, setting
  * `verification_status: 'approved'` immediately, then shows a success overlay and redirects
  * to `/console/scribe` after 3 seconds.
  *
@@ -26,7 +26,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { storageService } from '@/services/storageService';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -279,10 +279,10 @@ export default function CompleteProfileForm() {
   const handleQuickSkip = async () => {
     try {
       setLoading(true);
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (session) {
         await AsyncStorage.setItem(`onboarding_skipped_${session.user.id}`, 'true');
-        await supabase.from('profiles').update({
+        await api.from('profiles').update({
           verification_status: 'approved',
         }).eq('id', session.user.id);
       }
@@ -335,7 +335,7 @@ export default function CompleteProfileForm() {
     setLoading(true);
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) throw new Error("No active session found.");
 
       // Column values for `profiles`; document fields hold private storage keys (`r2p:...`).
@@ -356,21 +356,21 @@ export default function CompleteProfileForm() {
       };
 
       // Check if profile exists, if not insert, else update
-      const { data: existingProfile } = await supabase
+      const { data: existingProfile } = await api
         .from('profiles')
         .select('id')
         .eq('id', session.user.id)
         .single();
 
       if (!existingProfile) {
-        await supabase.from('profiles').insert({
+        await api.from('profiles').insert({
           id: session.user.id,
           role: 'scribe',
           full_name: officialName.trim(),
           ...profilePayload,
         });
       } else {
-        const { error } = await supabase
+        const { error } = await api
           .from('profiles')
           .update(profilePayload)
           .eq('id', session.user.id);

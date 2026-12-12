@@ -18,7 +18,7 @@ import { ChatMessage, SendChatMessageInput } from '../../types';
 /**
  * Chat API for exam-request chat rooms (at the time of writing no screen
  * imports it directly; chat screens query `chat_messages` via the
- * `supabase` shim instead).
+ * `api` client instead).
  * Methods: `getMessages`, `sendMessage`, `sendVoiceNote`, `sendImageMessage`.
  * The voice / image helpers call `this.sendMessage`, so they must be invoked
  * as `chatService.sendVoiceNote(...)` (not detached from the object).

@@ -1,15 +1,15 @@
 /**
- * supabase.ts — the app's single data client.
+ * api.ts — the app's single data client for the Anulekh backend.
  *
  * WHAT IT IS
- * Despite the name, this is NOT the Supabase SDK. It is a small shim that imitates the subset of the
- * supabase-js API the app was originally written against, and translates every call into an HTTP
- * request to the project's own Rust/Axum backend (Anulekh-Axum, backed by libSQL/SQLite). Keeping the
- * supabase-js shape means screens can keep writing `supabase.from('exam_requests').select('*').eq(...)`
- * and `supabase.auth.signInWithPassword(...)` unchanged.
+ * A small query-builder client that turns calls like
+ * `api.from('exam_requests').select('*').eq('student_id', id)` and `api.auth.signInWithPassword(...)`
+ * into HTTP requests to the project's own Rust/Axum backend (Anulekh-Axum). The backend stores data in
+ * Turso (libSQL/SQLite; `local.db` in development) and files in Cloudflare R2 / Oracle object storage.
+ * (Its chainable style came from the Supabase client the app used years ago; no Supabase code remains.)
  *
  * HOW A QUERY TRAVELS
- *   supabase.from(table)           -> new MockQueryBuilder(table)
+ *   api.from(table)           -> new QueryBuilder(table)
  *     .select()/.insert()/.update()/.delete()   chooses the action
  *     .eq()/.neq()/.gte()/.lte()                 appends filters (all ANDed)
  *     .order()/.limit()/.single()               shapes the result
@@ -22,14 +22,14 @@
  * student_reviews, assignment_requests) and builds the SQL itself.
  *
  * AUTH
- * `supabase.auth.*` calls the backend's /api/auth/* routes. There are no tokens: a "session" is just
+ * `api.auth.*` calls the backend's /api/auth/* routes. There are no tokens: a "session" is just
  * `{ user }` saved under the AsyncStorage key 'local_db_session', and `getSession()` reads it back.
- * Google sign-in is wrapped as `supabase.auth.signInWithGoogle` (token from core/googleAuth).
+ * Google sign-in is wrapped as `api.auth.signInWithGoogle` (token from core/googleAuth).
  * Other auth flows (OTP signup, password reset, account deletion) are not wrapped here;
  * screens such as app/auth/register.tsx and app/auth/login.tsx call /api/auth/... with fetch directly
  * (or via services/api/*).
  *
- * DIFFERENCES FROM REAL supabase-js (worth knowing before relying on behaviour)
+ * BEHAVIOUR NOTES (worth knowing before relying on it)
  *   - Nothing ever throws: network/HTTP failures resolve to `{ data: null, error: <string> }`.
  *     `error` is a plain string, not an object with `.message`.
  *   - `.select(columns)` ignores its argument; the backend always returns full rows (SELECT *).
@@ -81,13 +81,13 @@ export function friendlyAuthError(err: any, fallback: string): string {
 }
 
 /**
- * Chainable query builder returned by `supabase.from(table)`.
+ * Chainable query builder returned by `api.from(table)`.
  *
  * Each chained method only records state and returns `this`; nothing is sent until the builder is
  * awaited (via `then`), at which point `execute()` POSTs the recorded query to /api/query.
  * A builder is meant to be used once — build, await, discard.
  */
-class MockQueryBuilder {
+class QueryBuilder {
   // Recorded query state, serialised into the /api/query request body by execute().
   private table: string;
   private action: 'select' | 'insert' | 'update' | 'delete' = 'select';
@@ -106,7 +106,7 @@ class MockQueryBuilder {
 
   /**
    * Makes this a read (SELECT) query. This is also the default action.
-   * @param columns Accepted for supabase-js compatibility but ignored — full rows are always returned.
+   * @param columns Accepted for call-site readability but ignored — full rows are always returned.
    */
   select(columns?: string) {
     this.action = 'select';
@@ -187,7 +187,7 @@ class MockQueryBuilder {
 
   /**
    * Asks for one row instead of an array: `data` becomes the first matching row, or null when none
-   * match (no error is raised, unlike supabase-js).
+   * match (no error is raised).
    */
   single() {
     this.isSingle = true;
@@ -245,11 +245,11 @@ class MockQueryBuilder {
 }
 
 /**
- * supabase-js-style `auth` namespace, backed by the Axum /api/auth/* routes and AsyncStorage.
+ * `auth` namespace, backed by the Axum /api/auth/* routes and AsyncStorage.
  * The stored "session" ('local_db_session') is simply `{ user }` — there is no token or expiry, and
  * other requests are not authenticated with it.
  */
-const mockAuth = {
+const authClient = {
   /**
    * Creates an account via POST /api/auth/signup and, on success, stores `{ user }` as the session
    * (so the new user is signed in immediately).
@@ -421,19 +421,19 @@ const mockAuth = {
 };
 
 /**
- * The client object imported throughout the app (`import { supabase } from '@/core/supabase'`).
+ * The client object imported throughout the app (`import { api } from '@/core/api'`).
  * `from(table)` returns a fresh query builder per call; `auth` is the shared auth namespace above.
  */
-export const supabase = {
-  auth: mockAuth,
-  from: (table: string) => new MockQueryBuilder(table)
+export const api = {
+  auth: authClient,
+  from: (table: string) => new QueryBuilder(table)
 };
 
 /**
  * Placeholder default export that renders nothing; this module is not a screen. It exists only so
  * tooling that expects a default export (e.g. Expo Router route scanning) stays quiet.
  */
-export default function SupabaseNonRoute() {
+export default function ApiNonRoute() {
   return null;
 }
 

@@ -11,7 +11,7 @@
  *   - unread cards are tinted with a "New" pill, read cards are plain white;
  *   - the whole card is the action: tapping marks it read and opens the related tab/page.
  *
- * Data (via the `supabase` shim → Rust/Axum backend): `profiles.role` (theme + tap targets) and
+ * Data (via the `api` client → Rust/Axum backend): `profiles.role` (theme + tap targets) and
  * the user's `notifications` rows (`is_read` 0/1). Notifications have no link to a specific
  * request, so taps open the relevant tab (e.g. Requests / Schedule) rather than one request.
  * Reloads every time the tab becomes visible, and on pull-to-refresh.
@@ -20,7 +20,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
 import { useTabActive } from '@/components/ui/TabPane';
 import { haptic } from '@/core/haptics';
@@ -128,13 +128,13 @@ export default function SharedNotificationsView({ onOpenTab, onUnreadChange }: S
   /** Loads the role and the notification list (newest first). Errors are only logged. */
   const fetchNotifications = useCallback(async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
-      const { data: profile } = await supabase.from('profiles').select('role').eq('id', session.user.id).single();
+      const { data: profile } = await api.from('profiles').select('role').eq('id', session.user.id).single();
       if (profile?.role) setRole(profile.role === 'scribe' ? 'scribe' : 'student');
 
-      const { data: notifs, error } = await supabase
+      const { data: notifs, error } = await api
         .from('notifications')
         .select('*')
         .eq('user_id', session.user.id)
@@ -169,9 +169,9 @@ export default function SharedNotificationsView({ onOpenTab, onUnreadChange }: S
     haptic('success');
     announceForAccessibility('All notifications marked as read');
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
-      const { error } = await supabase.from('notifications').update({ is_read: 1 }).eq('user_id', session.user.id);
+      const { error } = await api.from('notifications').update({ is_read: 1 }).eq('user_id', session.user.id);
       if (error) throw error;
     } catch (err: any) {
       setNotifications(previous);
@@ -184,7 +184,7 @@ export default function SharedNotificationsView({ onOpenTab, onUnreadChange }: S
     haptic('tap');
     if (item.is_read === 0) {
       setNotifications((list) => list.map((n) => (n.id === item.id ? { ...n, is_read: 1 } : n)));
-      supabase
+      api
         .from('notifications')
         .update({ is_read: 1 })
         .eq('id', item.id)

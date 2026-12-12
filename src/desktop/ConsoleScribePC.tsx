@@ -10,7 +10,7 @@
  *
  * Each tab view is wrapped in a TabPane, so it is mounted on first visit and then kept
  * alive (just hidden) when switching tabs; every view loads its own data. This shell
- * itself only touches the backend to sign out (via the `supabase` shim, which talks to
+ * itself only touches the backend to sign out (via the `api` client, which talks to
  * the Rust/Axum backend). Styles such as `backdropFilter`, `boxShadow` and
  * `backgroundImage` are web-only and cast with `as any`.
  */
@@ -18,7 +18,7 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 
 import ScribeHomeView from '@/components/scribe/ScribeHomeView';
 import ScribeExploreView from '@/components/scribe/ScribeExploreView';
@@ -90,7 +90,7 @@ export default function ConsoleScribePC({
   /** Signs out (errors ignored) and always navigates to the login screen. */
   const handleLogout = async () => {
     try {
-      await supabase.auth.signOut();
+      await api.auth.signOut();
     } catch {}
     router.replace('/auth/login');
   };

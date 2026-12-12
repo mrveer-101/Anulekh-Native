@@ -4,7 +4,7 @@
  * this screen currently ignores). Opened from the student/scribe Home, Requests, Plan and
  * Commitments views.
  *
- * Data (via the `supabase` shim, which calls the Rust/Axum backend rather than real Supabase):
+ * Data (via the `api` client, which calls the Rust/Axum backend):
  *   - reads `profiles` (current user and the other party) and the request from `exam_requests`
  *     (assignment requests are not looked up here);
  *   - reads/writes `chat_messages` for the request. There is no realtime socket: messages are
@@ -29,7 +29,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
 import { isExamToday, isExamPast, isWithin24HoursOfExam } from '@/core/examDate';
 import { showInAppAlert } from '@/core/inAppAlert';
@@ -143,7 +143,7 @@ export default function ChatRoomScreen() {
      */
     const initializeChat = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session } } = await api.auth.getSession();
         if (!session) {
           router.replace('/auth/login');
           return;
@@ -151,7 +151,7 @@ export default function ChatRoomScreen() {
         setCurrentUser(session.user);
 
         // Current user's profile (its `role` drives the theme and the bottom tab bar).
-        const { data: profileData } = await supabase
+        const { data: profileData } = await api
           .from('profiles')
           .select('*')
           .eq('id', session.user.id)
@@ -168,21 +168,21 @@ export default function ChatRoomScreen() {
         const isAssignmentRequested = params.type === 'assignment';
 
         if (isAssignmentRequested) {
-          const { data } = await supabase
+          const { data } = await api
             .from('assignment_requests')
             .select('*')
             .eq('id', activeRequestId)
             .single();
           reqData = data;
         } else {
-          const { data } = await supabase
+          const { data } = await api
             .from('exam_requests')
             .select('*')
             .eq('id', activeRequestId)
             .single();
           reqData = data;
           if (!reqData) {
-            const { data: asgData } = await supabase
+            const { data: asgData } = await api
               .from('assignment_requests')
               .select('*')
               .eq('id', activeRequestId)
@@ -211,7 +211,7 @@ export default function ChatRoomScreen() {
             setOtherPartyRole('Volunteer');
             
             if (reqData.scribe_id) {
-              const { data: scribeProfile } = await supabase
+              const { data: scribeProfile } = await api
                 .from('profiles')
                 .select('*')
                 .eq('id', reqData.scribe_id)
@@ -227,7 +227,7 @@ export default function ChatRoomScreen() {
             setOtherPartyName(reqData.student_name || 'Student');
             setOtherPartyRole('Student');
             
-            const { data: studentProfile } = await supabase
+            const { data: studentProfile } = await api
               .from('profiles')
               .select('*')
               .eq('id', reqData.student_id)
@@ -256,7 +256,7 @@ export default function ChatRoomScreen() {
     const reqId = targetRequestId;
     if (!reqId) return;
     try {
-      const { data } = await supabase
+      const { data } = await api
         .from('chat_messages')
         .select('*')
         .eq('request_id', reqId)
@@ -301,7 +301,7 @@ export default function ChatRoomScreen() {
     setNewMessage('');
 
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('chat_messages')
         .insert({
           request_id: targetRequestId,
@@ -367,7 +367,7 @@ export default function ChatRoomScreen() {
       return;
     }
 
-    const { error } = await supabase.from('chat_messages').insert({
+    const { error } = await api.from('chat_messages').insert({
       request_id: exam.id,
       sender_id: currentUser.id,
       message: item.label,

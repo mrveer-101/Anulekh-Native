@@ -28,7 +28,7 @@ No secrets here — the client secret is in the git-ignored `Native-Mobile/CREDE
 
 **Code:**
 - `src/core/googleAuth.ts` (native) · `src/core/googleAuth.web.ts` (web) — `getGoogleCredential()`
-- `src/core/supabase.ts` → `supabase.auth.signInWithGoogle()`
+- `src/core/api.ts` → `api.auth.signInWithGoogle()`
 - `src/components/auth/SocialSignIn.tsx` — pill buttons + Student/Scribe picker (used by login and register)
 - `src/core/authRouting.ts` — where to go after sign-in (shared with email login)
 - Backend: `Anulekh - Axum/src/auth.rs` → `google_login`, `verify_google_identity`

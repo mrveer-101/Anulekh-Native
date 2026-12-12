@@ -10,8 +10,8 @@
  * languages / availability / first-time options), app language picker, a demo card for test push
  * notifications, and Save / Sign Out / Delete Account buttons.
  *
- * Data: `supabase` is the custom shim in core/supabase.ts that sends queries to the Rust/Axum backend
- * (`POST /api/query`); it is not real Supabase. Reads and updates the user's `profiles` row; account
+ * Data: `api` is the custom shim in core/api.ts that sends queries to the Rust/Axum backend
+ * (`POST /api/query`); it is Reads and updates the user's `profiles` row; account
  * deletion calls the backend directly at `POST /api/auth/delete-account`. The welcome flags live only
  * in AsyncStorage; the photo URL is cached there too (`profile_photo_<userId>`).
  */
@@ -20,7 +20,7 @@ import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator,
 import { Feather, FontAwesome5, Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { router } from 'expo-router';
-import { supabase, API_URL } from '@/core/supabase';
+import { api, API_URL } from '@/core/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLanguage, LanguageType } from '@/core/translation';
 import * as ImagePicker from 'expo-image-picker';
@@ -267,7 +267,7 @@ export default function SharedSettingsView() {
    */
   const fetchUserData = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         router.replace('/auth/login');
         return;
@@ -292,7 +292,7 @@ export default function SharedSettingsView() {
       }
 
       // The user's profile row from the backend.
-      const { data: profile, error } = await supabase
+      const { data: profile, error } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -370,7 +370,7 @@ export default function SharedSettingsView() {
         Alert.alert('Upload failed', res.error || 'Could not upload the photo.');
         return;
       }
-      const { error } = await supabase.from('profiles').update({ avatar_url: res.publicUrl }).eq('id', user.id);
+      const { error } = await api.from('profiles').update({ avatar_url: res.publicUrl }).eq('id', user.id);
       if (error) throw error;
       setProfilePhoto(res.publicUrl);
       await AsyncStorage.setItem(`profile_photo_${user.id}`, res.publicUrl);
@@ -411,7 +411,7 @@ export default function SharedSettingsView() {
         updateData.availability_slots = availabilitySlots.join(', ');
       }
 
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update(updateData)
         .eq('id', user.id);
@@ -472,7 +472,7 @@ export default function SharedSettingsView() {
         onPress: async () => {
           await AsyncStorage.removeItem('welcome_toast_shown');
           await AsyncStorage.removeItem('scribe_welcome_shown');
-          await supabase.auth.signOut();
+          await api.auth.signOut();
           router.replace('/landing');
         }
       }
@@ -508,7 +508,7 @@ export default function SharedSettingsView() {
         });
         await AsyncStorage.removeItem(`account_deletion_hold_${userId}`);
         await AsyncStorage.clear();
-        await supabase.auth.signOut();
+        await api.auth.signOut();
         router.replace('/landing');
         return;
       }

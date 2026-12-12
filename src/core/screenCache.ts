@@ -3,7 +3,7 @@
  *
  * Used by StudentHomeView, StudentRequestsView, StudentPlanView, ScribeHomeView, ScribeExploreView
  * and ScribeCommitmentsView (read on mount, written after each successful fetch), by
- * core/profileLookup (via `profileMemo`), and by core/supabase, whose sign-out calls
+ * core/profileLookup (via `profileMemo`), and by core/api, whose sign-out calls
  * `clearScreenCache`. It talks to no backend tables itself; it only stores what screens hand it.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -18,7 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  *
  * Snapshots live in memory for the current session and in device storage (AsyncStorage) so they
  * survive an app restart. Keys are scoped per user, so accounts sharing a device never see each
- * other's data, and everything is wiped on sign-out (see `supabase.auth.signOut`).
+ * other's data, and everything is wiped on sign-out (see `api.auth.signOut`).
  */
 
 /** Namespace for every persisted key; bump the version suffix to orphan old snapshot shapes. */

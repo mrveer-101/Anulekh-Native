@@ -5,7 +5,7 @@
  * tab, wrapped in a keep-alive TabPane). Shows the scribe's confirmed work as a month calendar
  * plus a filterable list of cards.
  *
- * Data (via the `supabase` shim, which calls the Rust/Axum backend), loaded once on mount and on
+ * Data (via the `api` client, which calls the Rust/Axum backend), loaded once on mount and on
  * pull-to-refresh:
  * - the scribe's own `profiles` row (shown in the declaration letter),
  * - `exam_requests` with status 'matched' and scribe_id = this scribe,
@@ -26,7 +26,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Alert, Modal, Linking } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
 import { CallSheetModal } from '@/components/common/modals/CallSheetModal';
 import { DeclarationModal } from '@/components/common/modals/DeclarationModal';
@@ -74,11 +74,11 @@ export default function ScribePlanView() {
    */
   const fetchPlans = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
       // Fetch Scribe Profile
-      const { data: profile } = await supabase
+      const { data: profile } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -91,9 +91,9 @@ export default function ScribePlanView() {
         { data: assignments, error: assignmentsErr },
         { data: rejectedApps }
       ] = await Promise.all([
-        supabase.from('exam_requests').select('*').eq('status', 'matched').eq('scribe_id', session.user.id),
-        supabase.from('assignment_requests').select('*').eq('status', 'matched').eq('scribe_id', session.user.id),
-        supabase.from('scribe_applications').select('request_id').eq('scribe_id', session.user.id).eq('status', 'rejected')
+        api.from('exam_requests').select('*').eq('status', 'matched').eq('scribe_id', session.user.id),
+        api.from('assignment_requests').select('*').eq('status', 'matched').eq('scribe_id', session.user.id),
+        api.from('scribe_applications').select('request_id').eq('scribe_id', session.user.id).eq('status', 'rejected')
       ]);
 
       if (examsErr) throw examsErr;

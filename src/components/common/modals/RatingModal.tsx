@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, Modal, TouchableOpacity, ScrollView, TextInput, Platform, ActivityIndicator, Alert } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 
 interface RatingModalProps {
   visible: boolean;
@@ -37,11 +37,11 @@ export function RatingModal({ visible, onClose, exam, onSuccess }: RatingModalPr
     if (!exam) return;
     setSubmittingRating(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) throw new Error("No active session.");
 
       // 1. Insert review into scribe_reviews
-      const { error: reviewError } = await supabase.from('scribe_reviews').insert({
+      const { error: reviewError } = await api.from('scribe_reviews').insert({
         request_id: exam.id,
         student_id: session.user.id,
         scribe_id: exam.scribe_id,
@@ -56,7 +56,7 @@ export function RatingModal({ visible, onClose, exam, onSuccess }: RatingModalPr
 
       // 2. Update status to completed in exam_requests (or assignment_requests)
       const table = (exam.is_assignment || exam.requestType === 'assignment') ? 'assignment_requests' : 'exam_requests';
-      const { error: requestUpdateError } = await supabase
+      const { error: requestUpdateError } = await api
         .from(table)
         .update({ status: 'completed' })
         .eq('id', exam.id);

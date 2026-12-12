@@ -9,9 +9,9 @@
  * - `client`: `apiClient` fetch wrapper, `API_BASE_URL`, `ApiResponse`, `formatApiError`.
  * - the `*Service` modules: thin wrappers that build JSON query objects and POST
  *   them to the Rust/Axum backend's `/api/query` endpoint (the same backend the
- *   `supabase` shim in core/supabase.ts talks to).
+ *   `api` client in core/api.ts talks to).
  *
- * Note: at the time of writing, screens mostly use the `supabase` shim directly;
+ * Note: at the time of writing, screens mostly use the `api` client directly;
  * this barrel is not imported anywhere in the app.
  */
 

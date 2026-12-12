@@ -7,7 +7,7 @@
  * Each call posts a JSON query descriptor ({ table, action, filters, data, single }) which the
  * Rust/Axum server translates into SQL, and resolves to an `ApiResponse` ({ data, error }) rather
  * than throwing. Re-exported from `services/api/index.ts`, but no screen imports it today — screens
- * read/write `profiles` through the `supabase` shim (core/supabase) directly.
+ * read/write `profiles` through the `api` client (core/api) directly.
  */
 import { apiClient, ApiResponse } from './client';
 import { UserProfile } from '../../types';

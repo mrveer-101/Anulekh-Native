@@ -11,7 +11,7 @@
  * `ApiResponse` ({ data, error }) instead of throwing.
  *
  * Re-exported by `services/api/index.ts`; not currently imported by any screen
- * (screens use the `supabase` shim in core/supabase.ts for the same tables).
+ * (screens use the `api` client in core/api.ts for the same tables).
  */
 
 import { apiClient, ApiResponse } from './client';

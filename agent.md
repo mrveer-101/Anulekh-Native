@@ -224,7 +224,7 @@ Application/
 │   │   └── StudentProfilePCView.tsx, SharedNotificationsPCView.tsx
 │   │
 │   ├── core/                   # Core infrastructure & system utilities
-│   │   ├── supabase.ts         # Query engine client serializing to POST /api/query
+│   │   ├── api.ts              # Data client: query builder → POST /api/query (Rust/Axum backend)
 │   │   ├── haptics.ts          # Tactile feedback wrapper (expo-haptics / web navigator.vibrate)
 │   │   ├── screenCache.ts      # Fast in-memory & AsyncStorage cache for instant tab renders
 │   │   ├── portalTheme.ts      # Semantic color palette, dark mode & high-contrast tokens
@@ -281,12 +281,12 @@ Calls `expo-haptics` (`impactAsync`, `notificationAsync`, `selectionAsync`) on n
 
 ## 6. How the App Communicates with the Backend
 
-The app communicates with the Rust / Axum backend via [`src/core/supabase.ts`](file:///home/ubuntu/Desktop/Anulekh/Application/src/core/supabase.ts) and the domain services in [`src/services/api/`](file:///home/ubuntu/Desktop/Anulekh/Application/src/services/api/):
+The app communicates with the Rust / Axum backend via [`src/core/api.ts`](file:///home/ubuntu/Desktop/Anulekh/Application/src/core/api.ts) and the domain services in [`src/services/api/`](file:///home/ubuntu/Desktop/Anulekh/Application/src/services/api/):
 
 * **API Base URL Resolution:**
   * Uses `process.env.EXPO_PUBLIC_API_URL`.
   * Fallback: Web localhost defaults to `http://localhost:3000`, mobile production to `https://anulekh-axum.onrender.com`.
-* **Query Builder Interface:** Implements standard Supabase-style query operations (`select`, `insert`, `update`, `delete`, `eq`, `order`, `limit`, `single`), which serializes to `POST /api/query`.
+* **Query Builder Interface:** Implements standard query-builder style query operations (`select`, `insert`, `update`, `delete`, `eq`, `order`, `limit`, `single`), which serializes to `POST /api/query`.
 * **Direct Endpoints:**
   * Authentication: `POST /api/auth/*`
   * Presigned File Uploads: `POST /api/storage/presigned-url`

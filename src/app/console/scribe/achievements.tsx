@@ -5,7 +5,7 @@
  * Shows the signed-in scribe's milestone badges with progress bars, a small
  * stats card, and their volunteering certificate.
  *
- * Data (via the `supabase` shim, which calls the Rust/Axum backend):
+ * Data (via the `api` client, which calls the Rust/Axum backend):
  * - the auth session (current user id),
  * - `profiles` row of the scribe (for the display name),
  * - `exam_requests` with status 'completed' assigned to this scribe (only the count is used).
@@ -20,7 +20,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Linking } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 
 /**
  * Screen component (default export used by expo-router). Takes no props.
@@ -47,12 +47,12 @@ export default function ScribeAchievementsPage() {
   const fetchData = async () => {
     try {
       // 1. Current user from the auth session; nothing to load when signed out.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       setUser(session.user);
 
       // 2. Scribe's profile row (display name on badges and certificate).
-      const { data: prof } = await supabase
+      const { data: prof } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -60,7 +60,7 @@ export default function ScribeAchievementsPage() {
       setProfile(prof);
 
       // 3. Exams this scribe has completed; only the row count drives the badges.
-      const { data: completed } = await supabase
+      const { data: completed } = await api
         .from('exam_requests')
         .select('id')
         .eq('status', 'completed')

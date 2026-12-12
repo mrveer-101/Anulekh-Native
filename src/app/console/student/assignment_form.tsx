@@ -10,8 +10,8 @@
  * calendar + time modal and stored as the string "YYYY-MM-DD hh:mm AM|PM"),
  * description, and optional reference attachments (PDFs/docs/images).
  *
- * Data (via the `supabase` shim in core/supabase.ts, which calls the Rust/Axum
- * backend's /api/query endpoint — not real Supabase):
+ * Data (via the `api` client in core/api.ts, which calls the Rust/Axum
+ * backend's /api/query endpoint —:
  *   - reads the student's `profiles` row (name used for attachment file names)
  *   - edit mode: reads the existing `assignment_requests` row
  *   - save: inserts or updates `assignment_requests` with status 'pending'
@@ -29,7 +29,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert, TextInput, Modal, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { FormSection, RequestHeader, RequestPage, SubmitButton } from '@/components/student/RequestKit';
@@ -112,14 +112,14 @@ export default function AssignmentRequestForm() {
   const fetchProfile = async () => {
     setLoading(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
-      const { data: profileData } = await supabase.from('profiles').select('*').eq('id', session.user.id).single();
+      const { data: profileData } = await api.from('profiles').select('*').eq('id', session.user.id).single();
       setProfile(profileData);
 
       // Edit mode: copy the saved request into the form.
       if (isEditing) {
-        const { data: requestData } = await supabase.from('assignment_requests').select('*').eq('id', params.id).single();
+        const { data: requestData } = await api.from('assignment_requests').select('*').eq('id', params.id).single();
         if (requestData) {
           setSubject(requestData.subject || '');
           setTitle(requestData.assignment_title || '');
@@ -255,7 +255,7 @@ export default function AssignmentRequestForm() {
 
     setLoading(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) throw new Error('You must be logged in.');
 
       // Title is optional in the UI; fall back to the subject so the request always has one.
@@ -280,8 +280,8 @@ export default function AssignmentRequestForm() {
       // Single save helper: UPDATE by id when editing, INSERT a new row otherwise.
       const save = async (payload: any) =>
         isEditing
-          ? supabase.from('assignment_requests').update(payload).eq('id', params.id)
-          : supabase.from('assignment_requests').insert(payload);
+          ? api.from('assignment_requests').update(payload).eq('id', params.id)
+          : api.from('assignment_requests').insert(payload);
 
       const res = await save({ ...basePayload, attachments: attachmentEntries });
       if (res.error) throw new Error(res.error.message || 'Failed to save.');

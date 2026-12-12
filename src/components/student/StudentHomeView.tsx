@@ -9,16 +9,15 @@
  *
  * Data: reads `profiles` (own row, plus matched scribes via core/profileLookup `getProfilesByIds`),
  * `exam_requests` and `assignment_requests`; writes `profiles.verification_status`, `exam_requests`
- * (SOS reopen) and `notifications` (SOS broadcast). All of it goes through the `supabase` object from
- * core/supabase.ts, a custom shim that sends `POST /api/query` to the Rust/Axum backend (not real
- * Supabase). The profile photo is read from AsyncStorage (`profile_photo_<userId>`).
+ * (SOS reopen) and `notifications` (SOS broadcast). All of it goes through the `api` object from
+ * core/api.ts, a custom shim that sends `POST /api/query` to the Rust/Axum backend. The profile photo is read from AsyncStorage (`profile_photo_<userId>`).
  * Navigates to complete_profile, request_form, view_applications, common/chat and common/support.
  */
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, Modal, Linking } from 'react-native';
 import { Feather, Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
 import { hoursUntilExam } from '@/core/examDate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -135,7 +134,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
   const fetchSession = async () => {
     try {
       // Nothing to load without a signed-in session.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       const userId = session.user.id;
       setUser(session.user);
@@ -151,7 +150,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
       // 1. Profile (+ locally stored photo) — gates access to the dashboard
       const [localPhoto, { data: profileData }, skippedFlag] = await Promise.all([
         AsyncStorage.getItem(`profile_photo_${userId}`),
-        supabase.from('profiles').select('*').eq('id', userId).single(),
+        api.from('profiles').select('*').eq('id', userId).single(),
         AsyncStorage.getItem(`onboarding_skipped_${userId}`).catch(() => null),
       ]);
       if (localPhoto) {
@@ -172,14 +171,14 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
       // the update query is not awaited, and the shim only sends a request when a query is awaited
       // (`then`), so this write does not actually reach the backend.
       if (profileData && hasIdProof && profileData.verification_status !== 'approved') {
-        supabase.from('profiles').update({ verification_status: 'approved' }).eq('id', userId);
+        api.from('profiles').update({ verification_status: 'approved' }).eq('id', userId);
         profileData.verification_status = 'approved';
       }
 
       // 2. All of the student's exam requests and assignment requests, in parallel
       const [{ data: committed }, { data: assignments }] = await Promise.all([
-        supabase.from('exam_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
-        supabase.from('assignment_requests').select('id, status').eq('student_id', userId),
+        api.from('exam_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
+        api.from('assignment_requests').select('id, status').eq('student_id', userId),
       ]);
 
       // Schedule = matched exams + pending SOS requests, with the matched scribe's profile attached
@@ -218,7 +217,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
   const simulateAdminApproval = async () => {
     setLoading(true);
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({ verification_status: 'approved' })
         .eq('id', user.id);
@@ -303,21 +302,21 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
           onPress: async () => {
             const oldScribeId = item.scribe_id;
             const table = isAssignment ? 'assignment_requests' : 'exam_requests';
-            await supabase
+            await api
               .from(table)
               .update({ status: 'pending', scribe_id: null })
               .eq('id', item.id);
 
             if (oldScribeId) {
               if (!isAssignment) {
-                await supabase
+                await api
                   .from('scribe_applications')
                   .update({ status: 'rejected' })
                   .eq('request_id', item.id)
                   .eq('scribe_id', oldScribeId);
               }
 
-              await supabase.from('notifications').insert({
+              await api.from('notifications').insert({
                 user_id: oldScribeId,
                 title: 'Match Cancelled',
                 message: `The student has changed the scribe for "${item.subject || item.exam_type}". The request is now open for new applications.`,
@@ -344,7 +343,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
           text: 'Delete Request', style: 'destructive',
           onPress: async () => {
             if (item.scribe_id) {
-              await supabase.from('notifications').insert({
+              await api.from('notifications').insert({
                 user_id: item.scribe_id,
                 title: 'Request Cancelled',
                 message: `The student has cancelled their request for "${item.subject || item.exam_type}".`,
@@ -353,9 +352,9 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
               });
             }
             const table = isAssignment ? 'assignment_requests' : 'exam_requests';
-            await supabase.from(table).delete().eq('id', item.id);
+            await api.from(table).delete().eq('id', item.id);
             if (!isAssignment) {
-              await supabase.from('scribe_applications').delete().eq('request_id', item.id);
+              await api.from('scribe_applications').delete().eq('request_id', item.id);
             }
             fetchSession();
           }
@@ -398,14 +397,14 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
             setSosSendingId(exam.id);
             try {
               // 1. Reopen the request so a new scribe can apply, and flag it as emergency SOS.
-              const { error: reqErr } = await supabase
+              const { error: reqErr } = await api
                 .from('exam_requests')
                 .update({ status: 'pending', scribe_id: null, is_emergency: 'yes' })
                 .eq('id', exam.id);
               if (reqErr) throw reqErr;
 
               // 2. Alert all approved scribes with a high-priority notification.
-              const { data: scribes } = await supabase
+              const { data: scribes } = await api
                 .from('profiles')
                 .select('*')
                 .eq('role', 'scribe')
@@ -416,7 +415,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
 
               // One notification per scribe, inserted one after another.
               for (const scribe of scribes || []) {
-                await supabase.from('notifications').insert({
+                await api.from('notifications').insert({
                   user_id: scribe.id,
                   title,
                   message,

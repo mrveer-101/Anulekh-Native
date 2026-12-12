@@ -3,7 +3,7 @@
  *
  * Uses @react-native-google-signin/google-signin, which opens the phone's own Google account
  * chooser and returns a Google ID token. The token is sent to the backend
- * (POST /api/auth/google-login, see core/supabase.ts `signInWithGoogle`), which verifies it with
+ * (POST /api/auth/google-login, see core/api.ts `signInWithGoogle`), which verifies it with
  * Google and checks that it was issued for Anulekh's OAuth client before signing the user in.
  *
  * Configuration: EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID — the "Web application" OAuth client ID from

@@ -11,7 +11,7 @@
 
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import {
   triggerLocalNotification,
   requestNotificationPermissions,
@@ -54,7 +54,7 @@ export async function sendActionNotification({
 }): Promise<void> {
   if (!recipientUserId) return;
   try {
-    await supabase.from('notifications').insert({
+    await api.from('notifications').insert({
       user_id: recipientUserId,
       title,
       message,
@@ -133,7 +133,7 @@ async function checkNewNotifications(userId: string) {
     let lastSeenId = lastSeenStr ? parseInt(lastSeenStr, 10) : 0;
 
     // Fetch unread notifications for this user
-    const { data: notifs, error } = await supabase
+    const { data: notifs, error } = await api
       .from('notifications')
       .select('*')
       .eq('user_id', userId)
@@ -197,7 +197,7 @@ export function startNotificationWatcher() {
 
   const runCheck = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session?.user?.id) {
         currentSubscribedUserId = null;
         return;

@@ -7,7 +7,7 @@
  *
  * Data:
  * - auth session (user id + email); redirects to `/auth/login` when signed out,
- * - the user's `profiles` row (role and phone) via the `supabase` shim (Rust/Axum backend).
+ * - the user's `profiles` row (role and phone) via the `api` client (Rust/Axum backend).
  * The role only changes the accent colour (blue = student, emerald = scribe) and the fallback
  * route used by the back button.
  *
@@ -22,7 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { storageService } from '@/services/storageService';
 
 /** Categories offered in the issue-type picker; the chosen string is sent as `issue_type`. */
@@ -70,7 +70,7 @@ export default function SupportScreen() {
   const fetchUserData = async () => {
     try {
       // 1. Session: user id and email; signed-out users are sent to the login screen.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         router.replace('/auth/login');
         return;
@@ -80,7 +80,7 @@ export default function SupportScreen() {
       setEmail(session.user.email || '');
 
       // 2. Profile row: role (for theming / back navigation) and phone number.
-      const { data: profile, error } = await supabase
+      const { data: profile, error } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)

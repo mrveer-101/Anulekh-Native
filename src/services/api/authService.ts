@@ -6,10 +6,10 @@
  * `apiClient` (services/api/client.ts), so every method resolves to
  * `{ data, error }` and never throws.
  *
- * Unlike `supabase.auth` in core/supabase.ts, these methods do NOT store a
+ * Unlike `api.auth` in core/api.ts, these methods do NOT store a
  * session in AsyncStorage — callers must persist the returned user themselves.
  * At the time of writing the screens (login, register, settings) call
- * `supabase.auth` / `fetch` directly and this service is only re-exported from
+ * `api.auth` / `fetch` directly and this service is only re-exported from
  * services/api/index.ts.
  */
 
@@ -87,7 +87,7 @@ export const authService = {
   async deleteAccount(userId: string): Promise<ApiResponse<{ success: boolean }>> {
     // Backend removes the user's chat_messages, notifications, scribe_applications,
     // exam_requests (as student or scribe), profiles row and users row.
-    // It does not clear the local AsyncStorage session — call supabase.auth.signOut() too.
+    // It does not clear the local AsyncStorage session — call api.auth.signOut() too.
     return apiClient<{ success: boolean }>('/api/auth/delete-account', {
       method: 'POST',
       body: JSON.stringify({ user_id: userId }),

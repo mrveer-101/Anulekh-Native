@@ -15,8 +15,8 @@
  *
  * Data: reads the student's `profiles` row and, when editing, the `exam_requests` row; on submit it
  * updates that row or inserts one `exam_requests` row per subject (status 'pending'), then returns to
- * the console's Requests tab. All DB access goes through the `supabase` shim (core/supabase.ts), a custom
- * client for the Rust/Axum backend's `POST /api/query`, not real Supabase.
+ * the console's Requests tab. All DB access goes through the `api` client (core/api.ts), a custom
+ * client for the Rust/Axum backend's `POST /api/query`
  *
  * Notes: the admit card is saved only as the picked file NAME in `admit_card_proof`; the file is sent to
  * the AI parser but not stored. Page frame, header, section cards, submit button, tab bar and the
@@ -33,7 +33,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 // SDK 56: readAsStringAsync lives in the "legacy" entry (the main entry throws on phones).
 import * as FileSystem from 'expo-file-system/legacy';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { FormSection, RequestHeader, RequestPage, RequestTabBar, RequestTypeChooser, SubmitButton } from '@/components/student/RequestKit';
 import VoiceExamWizard from '@/components/student/VoiceExamWizard';
 import { announceForAccessibility } from '@/core/a11y';
@@ -205,11 +205,11 @@ export default function ScribeRequestForm() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session } } = await api.auth.getSession();
         if (!session) return;
 
         // 1. Fetch Profile
-        const { data: profileData } = await supabase
+        const { data: profileData } = await api
           .from('profiles')
           .select('*')
           .eq('id', session.user.id)
@@ -221,7 +221,7 @@ export default function ScribeRequestForm() {
 
         // 2. Fetch Request details if in edit mode
         if (isEditing && params.id) {
-          const { data: examData } = await supabase
+          const { data: examData } = await api
             .from('exam_requests')
             .select('*')
             .eq('id', params.id)
@@ -705,7 +705,7 @@ export default function ScribeRequestForm() {
 
     try {
       // The session gives the student id stored on each request.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
 
       if (!session) {
         throw new Error("You must be logged in to create a request.");
@@ -742,7 +742,7 @@ export default function ScribeRequestForm() {
 
       // Edit: update the existing row in place.
       if (isEditing) {
-        const { error } = await supabase
+        const { error } = await api
           .from('exam_requests')
           .update(requestPayload)
           .eq('id', params.id);
@@ -764,7 +764,7 @@ export default function ScribeRequestForm() {
 
         // Insert one row at a time; the first error stops the loop and is shown to the student.
         for (const row of allRows) {
-          const { error } = await supabase.from('exam_requests').insert(row);
+          const { error } = await api.from('exam_requests').insert(row);
           if (error) throw error;
         }
 

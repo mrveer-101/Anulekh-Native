@@ -5,8 +5,8 @@
  * Small typed `fetch` wrapper used by the REST service modules in services/api/
  * (authService, examService, ...) and by services/versionService.ts.
  *
- * It talks to the project's Rust/Axum backend — the same server the `supabase`
- * shim in core/supabase.ts calls — and never throws: every call resolves to an
+ * It talks to the project's Rust/Axum backend — the same server the `api`
+ * shim in core/api.ts calls — and never throws: every call resolves to an
  * `{ data, error }` pair so callers can branch on `error` without try/catch.
  * No auth token or cookie is attached; the backend identifies users by the ids
  * sent in the request body.
@@ -22,7 +22,7 @@ import { Platform } from 'react-native';
  * - Everything else (native apps, deployed web) → `EXPO_PUBLIC_API_URL` if set,
  *   otherwise the hosted Render instance.
  *
- * Mirrors `API_URL` in core/supabase.ts; keep the two in sync.
+ * Mirrors `API_URL` in core/api.ts; keep the two in sync.
  */
 export const API_BASE_URL = (
   Platform.OS === 'web' &&

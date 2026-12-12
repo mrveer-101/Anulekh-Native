@@ -1,15 +1,15 @@
 # Architecture
 
-## Data client — `core/supabase.ts`
+## Data client — `core/api.ts`
 
-Not real Supabase: a Supabase-style shim over the Axum backend.
+The app's own query-builder client over the Axum backend (Turso data, R2/Oracle file storage).
 
 ```ts
-const { data } = await supabase.from('exam_requests').select('*').eq('student_id', id);
+const { data } = await api.from('exam_requests').select('*').eq('student_id', id);
 ```
 
 * Awaiting a chain sends one `POST /api/query` (filters `eq`/`neq`; ⚠️ `gte`/`lte` act as `=`).
-* `supabase.auth.*` wraps `/api/auth/*`; session in AsyncStorage `local_db_session`; sign-out clears all caches.
+* `api.auth.*` wraps `/api/auth/*`; session in AsyncStorage `local_db_session`; sign-out clears all caches.
 * Backend URL: `http://localhost:3000` on web at localhost, otherwise `EXPO_PUBLIC_API_URL` (fixed at build time).
 
 ## Routes — `src/app`

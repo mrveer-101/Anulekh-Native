@@ -9,7 +9,7 @@
  * TabPane. Optional `children` replace the tab content (no page uses this at the moment).
  *
  * Loads no data itself (tab views fetch their own); the only backend call is
- * `supabase.auth.signOut()` on log out, followed by navigation to `/auth/login`.
+ * `api.auth.signOut()` on log out, followed by navigation to `/auth/login`.
  * Styling relies on web-only CSS (backdropFilter, boxShadow, backgroundImage gradients, hover
  * states via Pressable), so this component is meant for react-native-web.
  */
@@ -17,7 +17,7 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 
 // Home and Requests use the same full-featured screens as the phone app (chat, edit, delete,
 // assignments, ratings, SOS, past scribes, ...); DesktopShellProvider gives them a wide layout.
@@ -97,7 +97,7 @@ export default function ConsoleStudentPC({
   /** Signs out (ignoring errors) and replaces the route with the login screen. */
   const handleLogout = async () => {
     try {
-      await supabase.auth.signOut();
+      await api.auth.signOut();
     } catch {}
     router.replace('/auth/login');
   };

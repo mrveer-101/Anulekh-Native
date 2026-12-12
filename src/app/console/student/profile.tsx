@@ -5,8 +5,8 @@
  * (the student console's Settings tab is the main account UI). It still works if
  * opened directly.
  *
- * Data (via the `supabase` shim in core/supabase.ts, which calls the Rust/Axum
- * backend rather than real Supabase):
+ * Data (via the `api` client in core/api.ts, which calls the Rust/Axum
+ * backend):
  *   - reads the session (redirects to /auth/login if none) and the user's `profiles` row
  *   - on save, updates `profiles.full_name` and `profiles.phone`
  * The colour theme switches between blue (student) and emerald (scribe) from
@@ -19,7 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 
 /**
  * Account screen component (default export used by Expo Router for this route).
@@ -47,7 +47,7 @@ export default function ProfileScreen() {
    */
   const fetchProfile = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         router.replace('/auth/login');
         return;
@@ -61,7 +61,7 @@ export default function ProfileScreen() {
         rawEmail.toLowerCase().startsWith('user_');
       setEmail(isSynthetic ? '' : rawEmail);
 
-      const { data: profile, error } = await supabase
+      const { data: profile, error } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -95,10 +95,10 @@ export default function ProfileScreen() {
 
     setUpdating(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({
           full_name: fullName.trim(),

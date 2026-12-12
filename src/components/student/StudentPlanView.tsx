@@ -9,15 +9,15 @@
  * modals: the scribe declaration certificate and the "call your scribe" bottom sheet.
  *
  * Data (read-only): `profiles` (own row, plus matched scribes via core/profileLookup
- * `getProfilesByIds`), `exam_requests` and `assignment_requests`. Queries go through the `supabase`
- * object from core/supabase.ts, a custom shim that sends `POST /api/query` to the Rust/Axum backend
- * (not real Supabase). Navigates to view_applications and common/chat.
+ * `getProfilesByIds`), `exam_requests` and `assignment_requests`. Queries go through the `api`
+ * object from core/api.ts, a custom shim that sends `POST /api/query` to the Rust/Axum backend
+ * Navigates to view_applications and common/chat.
  */
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, Alert, Modal, Linking, ScrollView, useWindowDimensions } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
 import { parseExamDate, isExamPast, isWithin24HoursOfExam } from '@/core/examDate';
 import { schedule24HourExamReminder } from '@/core/notificationWatcher';
@@ -115,7 +115,7 @@ export default function StudentPlanView() {
   const fetchPlans = async () => {
     try {
       // Nothing to load without a signed-in session.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       const userId = session.user.id;
 
@@ -129,9 +129,9 @@ export default function StudentPlanView() {
 
       // Profile, exam requests and assignment requests in parallel (requests newest first).
       const [{ data: profile }, { data: examData }, { data: asgData }] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', userId).single(),
-        supabase.from('exam_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
-        supabase.from('assignment_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
+        api.from('profiles').select('*').eq('id', userId).single(),
+        api.from('exam_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
+        api.from('assignment_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
       ]);
 
       // Tag each row with its source table so exams and assignments can share one list.
@@ -616,21 +616,21 @@ export default function StudentPlanView() {
           onPress: async () => {
             const oldScribeId = item.scribe_id;
             const table = isAssignment ? 'assignment_requests' : 'exam_requests';
-            await supabase
+            await api
               .from(table)
               .update({ status: 'pending', scribe_id: null })
               .eq('id', item.id);
 
             if (oldScribeId) {
               if (!isAssignment) {
-                await supabase
+                await api
                   .from('scribe_applications')
                   .update({ status: 'rejected' })
                   .eq('request_id', item.id)
                   .eq('scribe_id', oldScribeId);
               }
 
-              await supabase.from('notifications').insert({
+              await api.from('notifications').insert({
                 user_id: oldScribeId,
                 title: 'Match Cancelled',
                 message: `The student has changed the scribe for "${item.subject || item.exam_type}". The request is now open for new applications.`,
@@ -658,7 +658,7 @@ export default function StudentPlanView() {
           text: 'Delete Request', style: 'destructive',
           onPress: async () => {
             if (item.scribe_id) {
-              await supabase.from('notifications').insert({
+              await api.from('notifications').insert({
                 user_id: item.scribe_id,
                 title: 'Request Cancelled',
                 message: `The student has cancelled their request for "${item.subject || item.exam_type}".`,
@@ -667,9 +667,9 @@ export default function StudentPlanView() {
               });
             }
             const table = isAssignment ? 'assignment_requests' : 'exam_requests';
-            await supabase.from(table).delete().eq('id', item.id);
+            await api.from(table).delete().eq('id', item.id);
             if (!isAssignment) {
-              await supabase.from('scribe_applications').delete().eq('request_id', item.id);
+              await api.from('scribe_applications').delete().eq('request_id', item.id);
             }
             fetchPlans();
           }

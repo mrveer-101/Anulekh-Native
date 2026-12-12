@@ -2,11 +2,11 @@
  * profileLookup — shared helper for resolving user ids to `profiles` rows.
  *
  * Used by the student tab views (StudentHomeView, StudentPlanView, StudentRequestsView) to show the
- * scribe attached to each exam request. Reads the `profiles` table through the `supabase` shim
- * (a custom client that calls the Rust/Axum backend, not real Supabase). The in-memory cache lives in
+ * scribe attached to each exam request. Reads the `profiles` table through the `api` client
+ * (a custom client that calls the Rust/Axum backend The in-memory cache lives in
  * core/screenCache.ts (`profileMemo`) so that the sign-out cache wipe there also clears these entries.
  */
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { profileMemo as cache } from '@/core/screenCache';
 
 /**
@@ -36,7 +36,7 @@ export async function getProfilesByIds(ids: (string | null | undefined)[]): Prom
   await Promise.all(
     missing.map(async (id) => {
       try {
-        const { data } = await supabase.from('profiles').select('*').eq('id', id).single();
+        const { data } = await api.from('profiles').select('*').eq('id', id).single();
         cache.set(id, { profile: data ?? null, at: now });
       } catch {
         cache.set(id, { profile: null, at: now });

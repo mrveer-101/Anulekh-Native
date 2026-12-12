@@ -4,11 +4,11 @@
 /**
  * Typed wrapper around the `exam_requests` table, talking to the Rust/Axum backend's generic
  * POST /api/query endpoint through `apiClient` (services/api/client.ts). Each method builds the same
- * `{ table, action, filters, data, sortField, sortAscending, single }` body that the `supabase` shim
- * (core/supabase.ts) sends, then unwraps the backend's `{ data }` envelope into an `ApiResponse`.
+ * `{ table, action, filters, data, sortField, sortAscending, single }` body that the `api` client
+ * (core/api.ts) sends, then unwraps the backend's `{ data }` envelope into an `ApiResponse`.
  *
  * Exported via the services/api barrel; at the time of writing no screen imports it — screens query
- * `exam_requests` through the `supabase` shim directly. Note that this service uses status 'open'
+ * `exam_requests` through the `api` client directly. Note that this service uses status 'open'
  * for new/explorable requests, whereas the screens use 'pending'.
  */
 

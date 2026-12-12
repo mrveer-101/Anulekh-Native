@@ -6,7 +6,7 @@
  * exam or assignment request, and from the invitations list on the scribe Home tab
  * (components/scribe/ScribeHomeView.tsx).
  *
- * Data (via the `supabase` shim, which calls the Rust/Axum backend rather than real Supabase):
+ * Data (via the `api` client, which calls the Rust/Axum backend):
  *   - reads  `profiles` (the signed-in scribe), `exam_requests` or `assignment_requests` (the request),
  *            `scribe_applications` (this scribe's existing application for the request, if any)
  *   - writes `scribe_applications` (new 'pending' application, or invite -> 'accepted' / 'rejected'),
@@ -24,7 +24,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import PolicyModal from '@/components/modals/PolicyModal';
 import { fileLabel, openVerificationDocument } from '@/services/storageService';
 import { useLanguage } from '@/core/translation';
@@ -90,14 +90,14 @@ export default function ScribeApplyDetailsPage() {
   const fetchExamAndProfile = async () => {
     try {
       // Must be signed in; otherwise go to login.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         router.replace('/auth/login');
         return;
       }
 
       // 1. Fetch Scribe Profile
-      const { data: profileData } = await supabase
+      const { data: profileData } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -108,14 +108,14 @@ export default function ScribeApplyDetailsPage() {
       // 2. Fetch Details based on type
       let examData = null;
       if (type === 'assignment') {
-        const { data } = await supabase
+        const { data } = await api
           .from('assignment_requests')
           .select('*')
           .eq('id', params.id)
           .single();
         examData = data;
       } else {
-        const { data } = await supabase
+        const { data } = await api
           .from('exam_requests')
           .select('*')
           .eq('id', params.id)
@@ -127,7 +127,7 @@ export default function ScribeApplyDetailsPage() {
 
       // 3. Check if Scribe has an active application on this request.
       if (examData) {
-        const { data: existingApps } = await supabase
+        const { data: existingApps } = await api
           .from('scribe_applications')
           .select('*')
           .eq('request_id', examData.id)
@@ -183,7 +183,7 @@ export default function ScribeApplyDetailsPage() {
 
     try {
       // Insert application as 'pending' for manual student approval
-      const { error: insertError } = await supabase
+      const { error: insertError } = await api
         .from('scribe_applications')
         .insert({
           request_id: exam.id,
@@ -196,7 +196,7 @@ export default function ScribeApplyDetailsPage() {
       if (insertError) throw insertError;
 
       // Create notification for the Student to manually review
-      await supabase
+      await api
         .from('notifications')
         .insert({
           user_id: exam.student_id,
@@ -243,7 +243,7 @@ export default function ScribeApplyDetailsPage() {
     setSubmitting(true);
     try {
       // 1. Mark this scribe's application as accepted.
-      const { error: appErr } = await supabase
+      const { error: appErr } = await api
         .from('scribe_applications')
         .update({ status: 'accepted' })
         .eq('id', appId);
@@ -252,7 +252,7 @@ export default function ScribeApplyDetailsPage() {
 
       // 2. Lock the request to this scribe.
       const table = type === 'assignment' ? 'assignment_requests' : 'exam_requests';
-      const { error: reqErr } = await supabase
+      const { error: reqErr } = await api
         .from(table)
         .update({ status: 'matched', scribe_id: profile.id })
         .eq('id', exam.id);
@@ -260,7 +260,7 @@ export default function ScribeApplyDetailsPage() {
       if (reqErr) throw reqErr;
 
       // 3. Tell the student (best effort; the result isn't checked).
-      await supabase
+      await api
         .from('notifications')
         .insert({
           user_id: exam.student_id,
@@ -288,7 +288,7 @@ export default function ScribeApplyDetailsPage() {
     if (!appId || !exam) return;
     setSubmitting(true);
     try {
-      const { error: appErr } = await supabase
+      const { error: appErr } = await api
         .from('scribe_applications')
         .update({ status: 'rejected' })
         .eq('id', appId);
@@ -297,12 +297,12 @@ export default function ScribeApplyDetailsPage() {
 
       // Also revert request back to pending and clear scribe assignment & private invite
       const table = type === 'assignment' ? 'assignment_requests' : 'exam_requests';
-      await supabase
+      await api
         .from(table)
         .update({ status: 'pending', scribe_id: null, private_scribe_id: null })
         .eq('id', exam.id);
 
-      await supabase
+      await api
         .from('notifications')
         .insert({
           user_id: exam.student_id,

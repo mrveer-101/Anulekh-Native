@@ -9,8 +9,7 @@
  *   2. Disability type and a disability certificate.
  *
  * On submit it reads the session, then inserts or updates the user's `profiles` row via the
- * `supabase` shim (a custom client for the Rust/Axum backend's POST /api/query, not real
- * Supabase), setting `verification_status: 'approved'` immediately. A success overlay is shown
+ * `api` client (a custom client for the Rust/Axum backend's POST /api/query), setting `verification_status: 'approved'` immediately. A success overlay is shown
  * and the user is redirected to `/console/student` after 3 seconds.
  *
  * Uploads: the ID document and certificate are picked with the file picker and uploaded straight to
@@ -24,7 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { announceForAccessibility } from '@/core/a11y';
 import { storageService } from '@/services/storageService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -103,10 +102,10 @@ export default function StudentCompleteProfileForm() {
   const handleQuickSkip = async () => {
     try {
       setLoading(true);
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (session) {
         await AsyncStorage.setItem(`onboarding_skipped_${session.user.id}`, 'true');
-        await supabase.from('profiles').update({
+        await api.from('profiles').update({
           verification_status: 'approved',
         }).eq('id', session.user.id);
       }
@@ -124,7 +123,7 @@ export default function StudentCompleteProfileForm() {
   const handleSkipSubmit = async () => {
     setLoading(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) throw new Error("No active session found.");
 
       await AsyncStorage.setItem(`onboarding_skipped_${session.user.id}`, 'true');
@@ -138,7 +137,7 @@ export default function StudentCompleteProfileForm() {
         verification_status: 'approved',
       };
 
-      const { data: existingProfile } = await supabase
+      const { data: existingProfile } = await api
         .from('profiles')
         .select('id')
         .eq('id', session.user.id)
@@ -148,14 +147,14 @@ export default function StudentCompleteProfileForm() {
         const defaultName = (session.user.email && !session.user.email.endsWith('@anulekh.app') && !session.user.email.startsWith('phone_'))
           ? session.user.email.split('@')[0]
           : 'Student';
-        await supabase.from('profiles').insert({
+        await api.from('profiles').insert({
           id: session.user.id,
           role: 'student',
           full_name: defaultName,
           ...profilePayload,
         });
       } else {
-        await supabase
+        await api
           .from('profiles')
           .update(profilePayload)
           .eq('id', session.user.id);
@@ -182,7 +181,7 @@ export default function StudentCompleteProfileForm() {
     setLoading(true);
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) throw new Error("No active session found.");
 
       await AsyncStorage.setItem(`onboarding_skipped_${session.user.id}`, 'true');
@@ -196,7 +195,7 @@ export default function StudentCompleteProfileForm() {
         verification_status: 'approved',
       };
 
-      const { data: existingProfile } = await supabase
+      const { data: existingProfile } = await api
         .from('profiles')
         .select('id')
         .eq('id', session.user.id)
@@ -206,14 +205,14 @@ export default function StudentCompleteProfileForm() {
         const defaultName = (session.user.email && !session.user.email.endsWith('@anulekh.app') && !session.user.email.startsWith('phone_'))
           ? session.user.email.split('@')[0]
           : 'Student';
-        await supabase.from('profiles').insert({
+        await api.from('profiles').insert({
           id: session.user.id,
           role: 'student',
           full_name: defaultName,
           ...profilePayload,
         });
       } else {
-        const { error } = await supabase
+        const { error } = await api
           .from('profiles')
           .update(profilePayload)
           .eq('id', session.user.id);

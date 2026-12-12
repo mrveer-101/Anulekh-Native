@@ -8,7 +8,7 @@
  *
  * What it does:
  *  - Loads the session (no session → `/auth/login`) and the user's `profiles`
- *    row (via the `supabase` shim, i.e. the Rust/Axum backend) to fill in
+ *    row (via the `api` client, i.e. the Rust/Axum backend) to fill in
  *    name, phone, email and role.
  *  - Lets the user edit full name + phone and saves them to `profiles`.
  *  - Shows push / email notification switches — local state only, they are
@@ -23,7 +23,7 @@ import { View, Text, Switch, TouchableOpacity, ScrollView, Alert, ActivityIndica
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLanguage, LanguageType } from '@/core/translation';
 
@@ -66,14 +66,14 @@ export default function SettingsScreen() {
    */
   const fetchUserData = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         router.replace('/auth/login');
         return;
       }
       setEmail(session.user.email || '');
 
-      const { data: profile, error } = await supabase
+      const { data: profile, error } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -107,10 +107,10 @@ export default function SettingsScreen() {
 
     setUpdating(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({
           full_name: fullName.trim(),
@@ -131,13 +131,13 @@ export default function SettingsScreen() {
    * Signs the user out and returns to the app root (`/`).
    * Removes the student/scribe "welcome toast shown" flags first so the next
    * person to sign in on this device sees their welcome message.
-   * `supabase.auth.signOut()` also clears the stored session and screen cache.
+   * `api.auth.signOut()` also clears the stored session and screen cache.
    */
   const handleSignOut = async () => {
     try {
       await AsyncStorage.removeItem('welcome_toast_shown');
       await AsyncStorage.removeItem('scribe_welcome_shown');
-      const { error } = await supabase.auth.signOut();
+      const { error } = await api.auth.signOut();
       if (error) throw error;
       router.replace('/');
     } catch (err: any) {

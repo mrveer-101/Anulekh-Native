@@ -5,7 +5,7 @@
  * with ratings, lets the student search by name / education / location / languages, expand a card for
  * the 5-category rating breakdown, and invite a scribe to one of their pending requests.
  *
- * Data (via the `supabase` shim in core/supabase.ts, which calls the Rust/Axum backend — not real Supabase):
+ * Data (via the `api` client in core/api.ts, which calls the Rust/Axum backend —:
  *   - reads  `profiles` (role 'scribe', verification_status 'approved') — the directory itself
  *   - reads  `scribe_reviews` — averaged client-side into per-scribe ratings
  *   - POST   /api/recommendations (Axum matching engine) — optional smart-match scores that override
@@ -22,7 +22,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, Modal, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, Alert, FlatList, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { useIsDesktopWeb } from '@/desktop/layout';
 
 /**
@@ -87,7 +87,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
     setLoading(true);
     try {
       // 1. Fetch Scribe Profiles
-      const { data: scribeData, error: scribeErr } = await supabase
+      const { data: scribeData, error: scribeErr } = await api
         .from('profiles')
         .select('*')
         .eq('role', 'scribe')
@@ -96,7 +96,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
       if (scribeErr) throw scribeErr;
 
       // 2. Fetch all Scribe Reviews to compute 5 rating distinctions
-      const { data: reviewData, error: reviewErr } = await supabase
+      const { data: reviewData, error: reviewErr } = await api
         .from('scribe_reviews')
         .select('scribe_id, rating_punctuality, rating_communication, rating_speed, rating_behavior, rating_overall');
 
@@ -187,14 +187,14 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
   const fetchStudentRequests = async () => {
     try {
       // Fetch student's unmatched exam requests
-      const { data: exams } = await supabase
+      const { data: exams } = await api
         .from('exam_requests')
         .select('*')
         .eq('student_id', studentId)
         .eq('status', 'pending');
 
       // Fetch student's unmatched assignment requests
-      const { data: assignments } = await supabase
+      const { data: assignments } = await api
         .from('assignment_requests')
         .select('*')
         .eq('student_id', studentId)
@@ -214,7 +214,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
   const fetchSentInvites = async () => {
     if (!preSelectedRequest) return;
     try {
-      const { data } = await supabase
+      const { data } = await api
         .from('scribe_applications')
         .select('scribe_id')
         .eq('request_id', preSelectedRequest.id)
@@ -265,7 +265,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
     setActionLoading(true);
     try {
       // 1. Check if application/invitation already exists
-      const { data: existing } = await supabase
+      const { data: existing } = await api
         .from('scribe_applications')
         .select('*')
         .eq('request_id', request.id)
@@ -280,7 +280,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
       }
 
       // 2. Create scribe_applications row with status 'invited'
-      const { error: insertErr } = await supabase
+      const { error: insertErr } = await api
         .from('scribe_applications')
         .insert({
           request_id: request.id,
@@ -294,7 +294,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
       if (insertErr) throw insertErr;
 
       // 3. Create notification for the scribe
-      const { error: notifErr } = await supabase
+      const { error: notifErr } = await api
         .from('notifications')
         .insert({
           user_id: scribe.id,

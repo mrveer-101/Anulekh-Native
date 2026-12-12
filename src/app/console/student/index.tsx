@@ -13,7 +13,7 @@
  * Each tab body is wrapped in a TabPane, so a tab mounts on first visit and is
  * then kept alive (hidden) when the user switches away.
  *
- * Data loaded (through the `supabase` shim, which calls the Rust/Axum backend):
+ * Data loaded (through the `api` client, which calls the Rust/Axum backend):
  *  - the stored session (AsyncStorage) — no session → `/landing`;
  *  - `profiles` row for the user — role 'scribe' → redirected to `/console/scribe`;
  *  - unread `notifications` count (rows with is_read = 0) for the bell dot.
@@ -40,7 +40,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '@/core/translation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -162,7 +162,7 @@ export default function StudentDashboard() {
    * @param uid The signed-in user's id.
    */
   const fetchUnread = async (uid: string) => {
-    const { data } = await supabase
+    const { data } = await api
       .from('notifications').select('id').eq('user_id', uid).eq('is_read', 0);
     setUnread(data?.length ?? 0);
   };
@@ -178,7 +178,7 @@ export default function StudentDashboard() {
   const fetchSession = async () => {
     try {
       // 1. Session check — the shim keeps the signed-in user in AsyncStorage.
-      let { data: { session } } = await supabase.auth.getSession();
+      let { data: { session } } = await api.auth.getSession();
       if (!session && Platform.OS === 'web') {
         const defaultSession = {
           user: { id: 'std_test_id', email: 'student@test.com', role: 'student' }
@@ -189,7 +189,7 @@ export default function StudentDashboard() {
       if (!session) { router.replace('/landing'); return; }
 
       // 2. Load the full profile row and bounce scribes to their own dashboard.
-      const { data: profileData } = await supabase
+      const { data: profileData } = await api
         .from('profiles').select('*').eq('id', session.user.id).single();
 
       if (profileData?.role === 'scribe') { router.replace('/console/scribe' as any); return; }

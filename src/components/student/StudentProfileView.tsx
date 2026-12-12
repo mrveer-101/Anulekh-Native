@@ -5,8 +5,8 @@
  * and a small form to edit the student's full name and phone number; email is read-only.
  *
  * Data:
- * - reads/updates the student's `profiles` row (`full_name`, `phone`) via the `supabase`
- *   shim (a custom client for the Rust/Axum backend, not real Supabase);
+ * - reads/updates the student's `profiles` row (`full_name`, `phone`) via the `api`
+ *   shim (a custom client for the Rust/Axum backend;
  * - the profile photo is stored ONLY on the device, as a base64 data URI in AsyncStorage
  *   under `profile_photo_<userId>` (the student console header reads the same key).
  *   It is never uploaded to the backend.
@@ -14,7 +14,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Image } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import { useLanguage } from '@/core/translation';
@@ -45,7 +45,7 @@ export default function StudentProfileView() {
    */
   const fetchProfile = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
       // Email comes from the auth session, not the profiles row.
@@ -65,7 +65,7 @@ export default function StudentProfileView() {
       }
 
       // Editable fields from the `profiles` table.
-      const { data: profile, error } = await supabase
+      const { data: profile, error } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -138,10 +138,10 @@ export default function StudentProfileView() {
 
     setUpdating(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({
           full_name: fullName.trim(),

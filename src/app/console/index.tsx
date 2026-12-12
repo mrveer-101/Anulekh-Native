@@ -8,14 +8,14 @@
  *   - any other role        -> `/console/student`
  *   - any error             -> `/landing`
  *
- * Data: reads the current session from `supabase.auth` and the `role` column of the user's
- * row in `profiles`. (`supabase` is the app's own client shim that talks to the Rust/Axum
- * backend, not the hosted Supabase service.)
+ * Data: reads the current session from `api.auth` and the `role` column of the user's
+ * row in `profiles`. (`api` is the app's own client shim that talks to the Rust/Axum
+ * backend.)
  */
 import React, { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { router } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 
 /**
  * Role-based redirector for `/console`. Renders only a centred loading spinner; all the work
@@ -28,14 +28,14 @@ export default function ConsoleIndex() {
     const routeSession = async () => {
       try {
         // Step 1: not signed in -> send to the public landing page.
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session } } = await api.auth.getSession();
         if (!session) {
           router.replace('/landing');
           return;
         }
 
         // Step 2: read the user's role from `profiles` to pick the portal.
-        const { data: profile } = await supabase
+        const { data: profile } = await api
           .from('profiles')
           .select('role')
           .eq('id', session.user.id)
