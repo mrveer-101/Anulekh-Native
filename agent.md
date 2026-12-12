@@ -210,15 +210,18 @@ Application/
 │   │   ├── shared/             # Cross-role components
 │   │   │   ├── SharedNotificationsView.tsx # Embedded notification pane
 │   │   │   └── SharedSettingsView.tsx      # Embedded settings pane
-│   │   ├── pc_view/            # Dedicated desktop/PC responsive wrappers
-│   │   │   ├── LandingPC.tsx
-│   │   │   ├── ConsoleStudentPC.tsx
-│   │   │   ├── ConsoleScribePC.tsx
-│   │   │   ├── HeaderPC.tsx & FooterPC.tsx
-│   │   │   └── StudentProfilePCView.tsx / SharedNotificationsPCView.tsx
 │   │   └── modals/
 │   │       ├── DateRangeCalendarModal.tsx # Accessible date-range calendar picker
 │   │       └── PolicyModal.tsx  # Terms of service and privacy policy viewer
+│   │
+│   ├── desktop/                # Desktop browser screens — web only (see docs/codebase/ARCHITECTURE.md)
+│   │   ├── index.web.ts        # Web entry: real desktop components (import from '@/desktop')
+│   │   ├── index.ts            # Phone entry: empty stand-ins, so phones bundle no desktop code
+│   │   ├── layout.tsx          # useIsDesktopWeb + small hooks shared with phone tab screens
+│   │   ├── DesktopPageFrame.tsx
+│   │   ├── LandingPC.tsx, HeaderPC.tsx, FooterPC.tsx
+│   │   ├── ConsoleStudentPC.tsx, ConsoleScribePC.tsx
+│   │   └── StudentProfilePCView.tsx, SharedNotificationsPCView.tsx
 │   │
 │   ├── core/                   # Core infrastructure & system utilities
 │   │   ├── supabase.ts         # Query engine client serializing to POST /api/query

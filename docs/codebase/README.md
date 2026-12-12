@@ -24,7 +24,7 @@ Expo app (Android · iOS · Web)  ──HTTPS JSON──▶  Rust/Axum backend (
 |---|---|
 | `app/` | Routes (Expo Router). `_layout.tsx` = root shell, `index.tsx` = entry gate |
 | `components/student`, `scribe`, `shared` | Portal tab screens (same screens on phone and desktop) |
-| `components/pc_view` | Desktop consoles (sidebar + header) and landing page |
+| `desktop/` | Desktop-only screens (consoles, landing, page frame), loaded on web only via `@/desktop` |
 | `components/ui` | Splash, `TabPane`, `DesktopShell`, update popup |
 | `core/` | Data client, translation, theme, cache, haptics, notifications, a11y |
 | `services/` | Update checker, uploads (`services/api/*` is unused, kept for a refactor) |

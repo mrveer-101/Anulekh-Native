@@ -40,9 +40,19 @@ const { data } = await supabase.from('exam_requests').select('*').eq('student_id
 | `PastScribesList` | Requests → Past Scribes: search, rating, View Profile, Invite Privately |
 | `RequestKit` | Shared UI for `request_form` / `assignment_form`: page, header, section cards, submit button, tab bar, request-type chooser |
 
-## Desktop (web ≥ 768 px) — `desktop/layout.tsx`
+## Desktop (web only, window ≥ 768 px) — `src/desktop/`
 
-* **Consoles** (`pc_view/ConsoleStudentPC`, `ConsoleScribePC`): sidebar + header around the **same tab
+* **Where:** every desktop-only screen lives in `src/desktop/` (`LandingPC`, `ConsoleStudentPC`,
+  `ConsoleScribePC`, `HeaderPC`, `FooterPC`, `StudentProfilePCView`, `SharedNotificationsPCView`,
+  `DesktopPageFrame`). Phone screens never import these files directly.
+* **Web-only loading:** routes import them from `@/desktop`. Metro resolves that to
+  `desktop/index.web.ts` (real components) on web and to `desktop/index.ts` (typed empty stand-ins)
+  on Android/iOS, so the phone apps do not bundle any desktop code.
+* **One decision:** `useIsDesktopWeb()` / `DESKTOP_MIN_WIDTH` in `desktop/layout.tsx` — web and window
+  ≥ 768 px. Tablets running the app get the phone layout.
+* **Shared helpers:** `desktop/layout.tsx` holds the small hooks the shared tab screens use
+  (`useInDesktopShell`, `DesktopGrid`, `useDesktopColumns`, `useInDesktopFrame`); they do nothing on phones.
+* **Consoles** (`desktop/ConsoleStudentPC`, `ConsoleScribePC`): sidebar + header around the **same tab
   screens** as the phone, so features never diverge. `useInDesktopShell()` → no own background,
   `DesktopGrid` cards in 2 columns, calendar beside the list.
 * **Other pages** (chat, support, forms, sign-in, intro): wrapped by the root Stack's `screenLayout` in
