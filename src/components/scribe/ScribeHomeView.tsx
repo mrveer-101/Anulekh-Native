@@ -108,18 +108,9 @@ export default function ScribeHomeView() {
   };
 
   const [expandedInviteIds, setExpandedInviteIds] = useState<Set<number | string>>(new Set());
-  const [expandedAvailableIds, setExpandedAvailableIds] = useState<Set<number>>(new Set());
 
   const toggleInviteCard = (id: number | string) => {
     setExpandedInviteIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleAvailableCard = (id: number) => {
-    setExpandedAvailableIds(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
@@ -546,8 +537,6 @@ export default function ScribeHomeView() {
 
   const TEXT = '#0f172a';
   const MUTED = '#64748b';
-  const BLUE = '#2563eb';
-  const BLUE_BG_LIGHT = 'rgba(37,99,235,0.08)';
 
   return (
     <>
@@ -1260,7 +1249,6 @@ export default function ScribeHomeView() {
           </View>
         ) : (
           <DesktopGrid>{availableExams.map((exam) => {
-            const isExpanded = expandedAvailableIds.has(exam.id);
             const isEmergency = exam.is_emergency === 'yes';
 
             return (
@@ -1278,7 +1266,10 @@ export default function ScribeHomeView() {
               >
                 {/* ── Collapsed Header Row ── */}
                 <TouchableOpacity
-                  onPress={() => toggleAvailableCard(exam.id)}
+                  onPress={() => (isVerified ? router.push(`/console/scribe/apply?id=${exam.id}&type=exam` as any) : alertBox(t('error'), t('verify_first_error')))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${exam.subject || 'Exam'}, ${exam.exam_date || ''}`}
+                  accessibilityHint={t('view_details_apply')}
                   activeOpacity={0.8}
                   style={{
                     flexDirection: 'row', alignItems: 'center',
@@ -1301,6 +1292,10 @@ export default function ScribeHomeView() {
                     <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '900', color: TEXT }} numberOfLines={1}>
                       {exam.subject || 'Exam'}
                     </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 }}>
+              <Feather name="calendar" size={12} color="#64748b" />
+              <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }} numberOfLines={1}>{exam.exam_date || t('date_not_specified')}</Text>
+            </View>
                   </View>
 
                   {/* Badges container */}
@@ -1322,103 +1317,13 @@ export default function ScribeHomeView() {
                   {/* Chevron Button */}
                   <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#f8fafc', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#f1f5f9' }}>
                     <Feather
-                      name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                      name="chevron-right"
                       size={14} color="#64748b"
                     />
                   </View>
                 </TouchableOpacity>
 
-                {/* ── Expanded Detail Panel ── */}
-                {isExpanded && (
-                  <Animated.View entering={enter(FadeInDown.duration(260))}>
-                  <View style={{ borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, gap: 12 }}>
-                    {/* Remaining details stacked */}
-                    <View style={{ gap: 6 }}>
-                      {/* 1. Level of exam */}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Feather name="award" size={12} color="#64748b" style={{ width: 14 }} />
-                        <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }}>
-                          Level: {exam.exam_type}
-                        </Text>
-                      </View>
-
-                      {/* 2. Date and time */}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Feather name="calendar" size={12} color="#64748b" style={{ width: 14 }} />
-                        <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }}>
-                          Date & Time: {exam.exam_date || t('date_not_specified')}
-                        </Text>
-                      </View>
-
-                      {/* 3. Location */}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Feather name="map-pin" size={12} color="#64748b" style={{ width: 14 }} />
-                        <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }} numberOfLines={1}>
-                          Location: {exam.exam_venue || t('venue_not_specified')}
-                        </Text>
-                      </View>
-
-                      {/* 4. Student profile */}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Feather name="user" size={12} color="#64748b" style={{ width: 14 }} />
-                        <Text style={{ fontFamily: 'Roboto', color: '#475569', fontSize: 12, fontWeight: '600' }}>
-                          {t('candidate_student')}: {exam.student_name} ({exam.education_grade})
-                        </Text>
-                      </View>
-
-                      {/* 5. Language */}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Feather name="globe" size={12} color={MUTED} style={{ width: 14 }} />
-                        <Text style={{ fontFamily: 'Roboto', color: '#475569', fontSize: 12, fontWeight: '600' }}>
-                          {t('exam_language')}: {exam.exam_language}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {/* Apply action button */}
-                    <TouchableOpacity 
-                      onPress={() => {
-                        if (isVerified) {
-                          if (!agreedGuidelines) {
-                            setPendingTargetAction({ exam, isInvite: !!exam.private_scribe_id });
-                            setShowGuidelinesModal(true);
-                          } else {
-                            if (exam.private_scribe_id) {
-                              handleAcceptInviteDirect(exam);
-                            } else {
-                              handleApplyDirect(exam);
-                            }
-                          }
-                        } else {
-                          alertBox(t('error'), t('verify_first_error'));
-                        }
-                      }}
-                      style={{ 
-                        width: '100%', 
-                        backgroundColor: exam.private_scribe_id ? '#db2777' : THEME.solid,
-                        ...(exam.private_scribe_id ? {} : gradient(THEME.buttonGradient)),
-                        paddingVertical: 12, 
-                        borderRadius: 12, 
-                        alignItems: 'center', 
-                        justifyContent: 'center', 
-                        flexDirection: 'row', 
-                        gap: 6,
-                        boxShadow: shadowCss(exam.private_scribe_id ? '#db2777' : THEME.shadow, 0.2, 0, 4, 8),
-                      }}
-                    >
-                      <Feather name={exam.private_scribe_id ? "check-circle" : "file-text"} size={13} color="#ffffff" />
-                      <Text style={{
-                        fontFamily: 'Roboto',
-                        color: '#ffffff', 
-                        fontWeight: '800', 
-                        fontSize: 12 
-                      }}>
-                        {exam.private_scribe_id ? 'Accept Invitation' : 'Apply as Scribe'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                  </Animated.View>
-                )}
+                
               </View>
             );
           })}</DesktopGrid>
