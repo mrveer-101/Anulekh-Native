@@ -154,7 +154,6 @@ export function InAppAlertBlock(props: InAppAlertBlockProps) {
           <View style={styles.buttonRow}>
             {effectiveButtons.map((btn, idx) => {
               const isCancel = btn.style === 'cancel' || btn.text?.toLowerCase() === 'cancel';
-              const isPrimary = !isCancel && (idx === effectiveButtons.length - 1 || effectiveButtons.length === 1);
 
               return (
                 <TouchableOpacity

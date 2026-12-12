@@ -41,10 +41,6 @@ export function openVoiceAssistant(initialPrompt?: string) {
   listeners.forEach((fn) => fn(true, initialPrompt));
 }
 
-export function closeVoiceAssistant() {
-  listeners.forEach((fn) => fn(false));
-}
-
 
 export function UniversalVoiceAssistant() {
   const [visible, setVisible] = useState(false);
@@ -56,7 +52,6 @@ export function UniversalVoiceAssistant() {
   // Pulsing animation for microphone orb
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const waveAnim1 = useRef(new Animated.Value(0.4)).current;
-  const waveAnim2 = useRef(new Animated.Value(0.7)).current;
 
   // Speech Recognition Hooks
   useSpeechRecognitionEvent('start', () => {
@@ -178,7 +173,7 @@ export function UniversalVoiceAssistant() {
         ExpoSpeechRecognitionModule.stop();
       }
       setIsListening(false);
-    } catch (e) {
+    } catch {
       // quiet
     }
   };
@@ -209,7 +204,7 @@ export function UniversalVoiceAssistant() {
       ) {
         setTimeout(() => setVisible(false), 900);
       }
-    } catch (e: any) {
+    } catch {
       setAssistantReply('Could not complete action. Please try again.');
     } finally {
       setIsProcessing(false);
@@ -230,7 +225,7 @@ export function UniversalVoiceAssistant() {
         // Close overlay so user is placed in target view
         setTimeout(() => setVisible(false), 900);
       }
-    } catch (e: any) {
+    } catch {
       setAssistantReply('Sorry, I could not understand that. Please try again.');
     } finally {
       setIsProcessing(false);

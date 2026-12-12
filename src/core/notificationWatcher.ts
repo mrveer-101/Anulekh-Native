@@ -20,7 +20,6 @@ import { parseExamDate } from '@/core/examDate';
 
 let activeChatRequestId: number | null = null;
 let watcherInterval: any = null;
-let currentSubscribedUserId: string | null = null;
 
 /**
  * Track which chat room the user is currently actively viewing, so we don't
@@ -28,10 +27,6 @@ let currentSubscribedUserId: string | null = null;
  */
 export function setActiveChatRequestId(reqId: number | null) {
   activeChatRequestId = reqId;
-}
-
-export function getActiveChatRequestId(): number | null {
-  return activeChatRequestId;
 }
 
 /**
@@ -197,13 +192,11 @@ export function startNotificationWatcher() {
     try {
       const { data: { session } } = await api.auth.getSession();
       if (!session?.user?.id) {
-        currentSubscribedUserId = null;
         return;
       }
 
-      currentSubscribedUserId = session.user.id;
       await checkNewNotifications(session.user.id);
-    } catch (e) {
+    } catch {
       // quiet loop
     }
   };
@@ -213,14 +206,4 @@ export function startNotificationWatcher() {
 
   // Poll every 3 seconds for fast real-time chat & update notifications
   watcherInterval = setInterval(runCheck, 3000);
-}
-
-/**
- * Stop the notification watcher loop.
- */
-export function stopNotificationWatcher() {
-  if (watcherInterval) {
-    clearInterval(watcherInterval);
-    watcherInterval = null;
-  }
 }

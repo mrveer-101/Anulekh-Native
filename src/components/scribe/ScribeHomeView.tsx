@@ -57,7 +57,6 @@ interface ScribeHomeSnapshot {
   scribeCommitments: any[];
   pendingApplicationsCount: number;
   completedExamsCount: number;
-  reviews: any[];
   incomingInvitations: any[];
 }
 
@@ -75,7 +74,6 @@ export default function ScribeHomeView() {
   const [incomingInvitations, setIncomingInvitations] = useState<any[]>([]);
   const [pendingApplicationsCount, setPendingApplicationsCount] = useState(0);
   const [completedExamsCount, setCompletedExamsCount] = useState(0);
-  const [reviews, setReviews] = useState<any[]>([]);
   const [expandedMatchIds, setExpandedMatchIds] = useState<Set<number>>(new Set());
   const [isSosRegistered, setIsSosRegistered] = useState(true);
   const [togglingSos, setTogglingSos] = useState(false);
@@ -119,7 +117,6 @@ export default function ScribeHomeView() {
   const [callExam, setCallExam] = useState<any>(null);
   const [isCallOpen, setIsCallOpen] = useState(false);
   const [callBannerVisible, setCallBannerVisible] = useState(false);
-  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
 
   // ── Motion polish ──
   // Honour the OS "Reduce Motion" setting: when on, content simply appears without animation.
@@ -179,7 +176,6 @@ export default function ScribeHomeView() {
     setScribeCommitments(snap.scribeCommitments);
     setPendingApplicationsCount(snap.pendingApplicationsCount);
     setCompletedExamsCount(snap.completedExamsCount);
-    setReviews(snap.reviews);
     setIncomingInvitations(snap.incomingInvitations);
   };
 
@@ -204,14 +200,10 @@ export default function ScribeHomeView() {
       }
 
       // 1. Profile (+ locally stored photo) — gates access to the dashboard
-      const [localPhoto, { data: profileData }, skippedFlag] = await Promise.all([
-        AsyncStorage.getItem(`profile_photo_${userId}`),
+      const [{ data: profileData }, skippedFlag] = await Promise.all([
         api.from('profiles').select('*').eq('id', userId).single(),
         AsyncStorage.getItem(`onboarding_skipped_${userId}`).catch(() => null),
       ]);
-      if (localPhoto) {
-        setProfilePhoto(localPhoto);
-      }
 
       const hasIdProof = !!(profileData?.aadhar_number || profileData?.aadhar_image_proof || profileData?.location);
       const isApproved = profileData?.verification_status === 'approved' || hasIdProof || skippedFlag === 'true';
@@ -234,7 +226,6 @@ export default function ScribeHomeView() {
         { data: myAppsData },      // this scribe's applications (all statuses)
         { data: committed },       // confirmed commitments ("My Plans")
         { data: completed },       // completed exams (count)
-        { data: reviewsData },     // reviews of this scribe
         { data: invitations },     // private invitations awaiting a reply
       ] = await Promise.all([
         api.from('exam_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
@@ -243,7 +234,6 @@ export default function ScribeHomeView() {
         api.from('scribe_applications').select('request_id, status').eq('scribe_id', userId),
         api.from('exam_requests').select('*').eq('status', 'matched').eq('scribe_id', userId).order('created_at', { ascending: false }),
         api.from('exam_requests').select('id').eq('status', 'completed').eq('scribe_id', userId),
-        api.from('scribe_reviews').select('*').eq('scribe_id', userId),
         api.from('scribe_applications').select('*').eq('scribe_id', userId).eq('status', 'invited'),
       ]);
 
@@ -323,7 +313,6 @@ export default function ScribeHomeView() {
         scribeCommitments: validCommitments,
         pendingApplicationsCount: pendingCount,
         completedExamsCount: completed ? completed.length : 0,
-        reviews: reviewsData || [],
         incomingInvitations: enrichedInvitations.filter(inv => inv.details !== null && !rejectedRequestIds.has(inv.request_id)),
       };
       applySnapshot(snapshot);

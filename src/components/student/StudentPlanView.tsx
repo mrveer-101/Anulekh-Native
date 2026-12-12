@@ -85,7 +85,6 @@ export default function StudentPlanView() {
   const [plans, setPlans] = useState<ExamRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [studentProfile, setStudentProfile] = useState<any>(null);
 
   // Custom Calendar & Filter States
   const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -106,7 +105,6 @@ export default function StudentPlanView() {
 
   /** Puts a snapshot (cached or freshly fetched) on screen. */
   const applySnapshot = (snap: StudentPlanSnapshot) => {
-    setStudentProfile(snap.profile);
     setPlans(snap.plans);
   };
 
@@ -185,16 +183,6 @@ export default function StudentPlanView() {
   const onRefresh = () => {
     setRefreshing(true);
     fetchPlans();
-  };
-
-  /** Formats a timestamp as e.g. "05 Oct 2026" (en-IN); used for the request's creation date. */
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
   };
 
   /**

@@ -78,7 +78,6 @@ export default function ConsoleStudentPC({
   const [internalActiveTab, setInternalActiveTab] = useState('home');
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
-  const [showLayoutMenu, setShowLayoutMenu] = useState(false);
 
   // The parent's tab wins when provided; otherwise use the internal one.
   const activeTab = externalActiveTab || internalActiveTab;
@@ -91,7 +90,6 @@ export default function ConsoleStudentPC({
     else setInternalActiveTab(tab);
     if (tab === 'notifications') onNotificationsOpened?.();
     setShowProfileDropdown(false);
-    setShowLayoutMenu(false);
   };
 
   /** Signs out (ignoring errors) and replaces the route with the login screen. */

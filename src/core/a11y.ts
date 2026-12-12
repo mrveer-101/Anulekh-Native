@@ -54,14 +54,3 @@ export function announceForAccessibility(message: string): void {
   }
 }
 
-/**
- * Checks if Android TalkBack or iOS VoiceOver is currently running.
- */
-export async function isScreenReaderActive(): Promise<boolean> {
-  // Resolves to false (instead of throwing) if the platform cannot report screen-reader state.
-  try {
-    return await AccessibilityInfo.isScreenReaderEnabled();
-  } catch {
-    return false;
-  }
-}

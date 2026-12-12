@@ -26,7 +26,7 @@ import {
 import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { api, friendlyAuthError } from '@/core/api';
 import { Feather } from '@expo/vector-icons';
 import { announceForAccessibility } from '@/core/a11y';
@@ -48,7 +48,6 @@ import { routeAfterSignIn } from '@/core/authRouting';
 const WEB_NO_OUTLINE = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as object;
 
 export default function LoginScreen() {
-  const params = useLocalSearchParams<{ role?: string }>();
   const [emailOrPhone, setEmailOrPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);

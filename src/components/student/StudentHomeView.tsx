@@ -91,7 +91,6 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
   const rise = (index: number) => (reduceMotion ? undefined : FadeInDown.delay(Math.min(index, 8) * 70).duration(420));
   const pop = reduceMotion ? undefined : FadeIn.delay(350).duration(300);
   // Session user, loaded profile, schedule and the counts shown in the stats strip.
-  const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [confirmedPlans, setConfirmedPlans] = useState<any[]>([]);
@@ -102,15 +101,12 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
   const [confirmedAssignmentsCount, setConfirmedAssignmentsCount] = useState(0);
 
   // Declaration Modal State
-  const [selectedExam, setSelectedExam] = useState<any>(null);
-  const [isDeclarationOpen, setIsDeclarationOpen] = useState(false);
 
   // Call Modal State
   const [callExam, setCallExam] = useState<any>(null);
   const [isCallOpen, setIsCallOpen] = useState(false);
   const [callBannerVisible, setCallBannerVisible] = useState(false);
   // Profile photo from AsyncStorage; loaded but not currently rendered (the avatar shows an icon).
-  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   // Pull-to-refresh handler
@@ -155,7 +151,6 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
       const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       const userId = session.user.id;
-      setUser(session.user);
 
       // Stale-while-revalidate: paint the last cached snapshot straight away (no spinner) while fresh
       // data loads below.
@@ -166,14 +161,10 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
       }
 
       // 1. Profile (+ locally stored photo) — gates access to the dashboard
-      const [localPhoto, { data: profileData }, skippedFlag] = await Promise.all([
-        AsyncStorage.getItem(`profile_photo_${userId}`),
+      const [{ data: profileData }, skippedFlag] = await Promise.all([
         api.from('profiles').select('*').eq('id', userId).single(),
         AsyncStorage.getItem(`onboarding_skipped_${userId}`).catch(() => null),
       ]);
-      if (localPhoto) {
-        setProfilePhoto(localPhoto);
-      }
 
       // A student counts as approved if an admin approved them, they skipped onboarding,
       // or they have uploaded any ID proof (Aadhaar number/image, disability certificate or location).

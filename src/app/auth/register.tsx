@@ -57,7 +57,6 @@ export default function RegisterScreen() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [showEmailField, setShowEmailField] = useState(false);
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);

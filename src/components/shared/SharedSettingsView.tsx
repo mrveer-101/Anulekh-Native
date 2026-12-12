@@ -435,7 +435,7 @@ export default function SharedSettingsView() {
         try {
           const updated = await api.auth.updateSessionUser({ email: cleanEmail, email_verified: false });
           if (updated) setUser(updated);
-        } catch (_) {}
+        } catch {}
       }
 
       // Lock back into view mode on successful save
@@ -618,7 +618,7 @@ export default function SharedSettingsView() {
       }
       setDeletionHold(null);
       alertBox(t('success'), t('account_recovered_success'));
-    } catch (err) {
+    } catch {
       alertBox(t('error'), 'Could not recover account. Please try again.');
     }
   };
@@ -677,7 +677,7 @@ export default function SharedSettingsView() {
       try {
         const updated = await api.auth.updateSessionUser({ email: cleanEmail, email_verified: true });
         if (updated) setUser(updated);
-      } catch (_) {}
+      } catch {}
       alertBox(t('success'), 'Your email address is now verified.');
     } catch (err: any) {
       setEmailOtpError(err?.message || 'Verification failed.');

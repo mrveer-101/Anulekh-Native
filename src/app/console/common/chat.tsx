@@ -92,7 +92,7 @@ export default function ChatRoomScreen() {
   const [otherPartyName, setOtherPartyName] = useState('User');
   const [otherPartyRole, setOtherPartyRole] = useState('');
   // Passive online/offline status (defaults to offline without active polling)
-  const [isOtherPartyOnline, setIsOtherPartyOnline] = useState<boolean>(false);
+  const [isOtherPartyOnline] = useState<boolean>(false);
   
   const targetRequestId = exam?.id ?? (activeRequestId ? parseInt(activeRequestId, 10) : null);
 
@@ -568,7 +568,6 @@ export default function ChatRoomScreen() {
   // Exact Brand Palette from Reference (Bright Blue & Orange Chat UI):
   // Bright White: #FFFFFF, Vibrant Blue: #1676D2, Bright Orange: #F07820, Cool White: #F3F8FC
   const themeColor = isStudent ? '#1676D2' : '#00a884'; // Vibrant Blue for student, WhatsApp Green for scribe
-  const accentOrange = '#F07820'; // Bright Orange
   const screenBg = isStudent ? '#F3F8FC' : '#efeae2'; // Cool White
   const headerBg = isStudent ? '#FFFFFF' : '#00a884';
   const bubbleBg = isStudent ? '#1676D2' : '#00a884';

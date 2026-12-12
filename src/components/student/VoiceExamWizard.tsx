@@ -31,7 +31,7 @@ type WizardStep = 'subject' | 'type' | 'date' | 'time' | 'venue' | 'confirm';
 const EXAM_TYPE_OPTIONS = ['University', 'School', 'Competitive', 'Government'];
 
 export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceExamWizardProps) {
-  const { t, lang } = useLanguage();
+  const { lang } = useLanguage();
 
   // Wizard conversational steps
   const [step, setStep] = useState<WizardStep>('subject');

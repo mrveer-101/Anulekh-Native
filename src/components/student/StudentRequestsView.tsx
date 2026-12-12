@@ -34,7 +34,7 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
-import { hoursUntilExam, isWithin24HoursOfExam, isExamPast, parseExamDate } from '@/core/examDate';
+import { hoursUntilExam, isWithin24HoursOfExam, isExamPast, isExamToday, parseExamDate } from '@/core/examDate';
 import { showInAppAlert } from '@/core/inAppAlert';
 import ScribesDirectoryModal from './ScribesDirectoryModal';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
@@ -174,7 +174,6 @@ export default function StudentRequestsView() {
   // Call Modal State
   const [callExam, setCallExam] = useState<any>(null);
   const [isCallOpen, setIsCallOpen] = useState(false);
-  const [showMaskedNumber, setShowMaskedNumber] = useState(false);
   const [callBannerVisible, setCallBannerVisible] = useState(false);
 
   // Expanded Cards State
@@ -353,7 +352,6 @@ export default function StudentRequestsView() {
     }
 
     setCallExam(exam);
-    setShowMaskedNumber(false);
     setIsCallOpen(true);
   };
 
@@ -767,38 +765,8 @@ export default function StudentRequestsView() {
           if (activeTab === 'assignments') {
             return renderAssignmentCard(item, index);
           }
-          // Derived flags: hasApps = still pending with at least one applicant; isEmergency = SOS raised.
-          const hasApps = item.status === 'pending' && (item.applicationCount || 0) > 0;
-          const isEmergency = item.is_emergency === 'yes';
-          const isMatched = item.status === 'matched';
-
-          // Badge text and colours per status (an SOS overrides the status label).
-          const statusLabel = (() => {
-            if (isEmergency) return 'EMERGENCY SOS';
-            switch (item.status.toLowerCase()) {
-              case 'pending': return 'NOT ASSIGNED';
-              case 'matched': return 'ASSIGNED';
-              case 'completed': return 'COMPLETED';
-              case 'cancelled': return 'CANCELLED';
-              default: return item.status.toUpperCase();
-            }
-          })();
-
-          const statusColor = (() => {
-            if (isEmergency) {
-              return { text: '#dc2626', border: '#fca5a5', bg: '#fef2f2' };
-            }
-            switch (item.status.toLowerCase()) {
-              case 'pending': return { text: '#2563eb', border: '#bfdbfe', bg: '#eff6ff' };
-              case 'matched': return { text: '#059669', border: '#a7f3d0', bg: '#f0fdf4' };
-              case 'completed': return { text: '#10b981', border: '#a7f3d0', bg: '#ecfdf5' };
-              case 'cancelled': return { text: '#ef4444', border: '#fca5a5', bg: '#fff7f7' };
-              default: return { text: '#2563eb', border: '#bfdbfe', bg: '#eff6ff' };
-            }
-          })();
-
-          // Exam-day check (date part of exam_date vs today's UTC date); gates the SOS button.
-          const isToday = item.exam_date && item.exam_date.split('|')[0].trim() === new Date().toISOString().split('T')[0];
+          // Exam day (any date format the app stores); gates the SOS button.
+          const isToday = isExamToday(item.exam_date);
           
           // Manual SOS: flag the request as an emergency and send a `notifications` row to every scribe
           // who opted into urgent calls (`profiles.urgent_calls = 'yes'`).

@@ -173,7 +173,6 @@ export default function ScribeCommitmentsView() {
   // Call Modal State
   const [callExam, setCallExam] = useState<any>(null);
   const [isCallOpen, setIsCallOpen] = useState(false);
-  const [showMaskedNumber, setShowMaskedNumber] = useState(false);
   const [callBannerVisible, setCallBannerVisible] = useState(false);
 
   // Preload commitments in background immediately on mount
@@ -341,7 +340,6 @@ export default function ScribeCommitmentsView() {
       return;
     }
     setCallExam(exam);
-    setShowMaskedNumber(true);
     setIsCallOpen(true);
   };
 

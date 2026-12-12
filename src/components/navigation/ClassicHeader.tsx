@@ -69,7 +69,6 @@ export function ClassicHeader({
   const subtitleColor = isScribe ? '#16A34A' : '#2563EB';
   const dotColor = isScribe ? '#16A34A' : '#2563EB';
 
-  const userInitial = (fullName?.trim()?.[0] || 'U').toUpperCase();
 
   return (
     <SafeAreaView
