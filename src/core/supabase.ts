@@ -337,9 +337,10 @@ const mockAuth = {
    * The backend verifies it with Google.
    *
    * - Existing account (matched by the Google email): signs in.
-   * - New account: the backend needs a role first. Without `role` it answers 428 `ROLE_REQUIRED`,
-   *   returned here as `needsRole: true` so the screen can ask "Student or Scribe?" and call again
-   *   with the same token and the chosen role.
+   * - New account: the backend needs a role and a mobile number first. Without both it answers
+   *   428 `ROLE_REQUIRED`, returned here as `needsRole: true` so the screen can ask "Student or
+   *   Scribe?" and the number, then call again with the same token, `role` and `phone` (+91…).
+   *   A number already used by another account comes back as an error (HTTP 409).
    *
    * On success stores `{ user }` under 'local_db_session', like `signInWithPassword`.
    * @returns `{ data: { user }, error: null }`, `{ data: { user: null }, error: null, needsRole: true }`
@@ -349,16 +350,18 @@ const mockAuth = {
     idToken,
     accessToken,
     role,
+    phone,
   }: {
     idToken?: string;
     accessToken?: string;
     role?: 'student' | 'scribe';
+    phone?: string;
   }): Promise<{ data: { user: any }; error: string | null; needsRole?: boolean }> => {
     try {
       const res = await fetch(`${API_URL}/api/auth/google-login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id_token: idToken, access_token: accessToken, role }),
+        body: JSON.stringify({ id_token: idToken, access_token: accessToken, role, phone }),
       });
       const resText = await res.text();
       if (res.status === 428 && resText.trim() === 'ROLE_REQUIRED') {

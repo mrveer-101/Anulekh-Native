@@ -5,8 +5,10 @@
  *   - "Sign in with Google": opens Google's account chooser (core/googleAuth: the phone's chooser
  *     on Android, Google's popup on web), sends the resulting token to the backend
  *     (supabase.auth.signInWithGoogle) and routes the user like an email
- *     sign-in (core/authRouting). A brand-new Google account is asked "Student or Scribe?" first,
- *     unless the screen already knows the role (register passes it in).
+ *     sign-in (core/authRouting). A brand-new Google account gets a "One last step" card:
+ *     "Student or Scribe?" (skipped when the screen already knows the role — register passes it in),
+ *     then a mobile number (+91, 10 digits), before the account is created and the normal
+ *     verification form follows.
  *   - "Sign in with Apple": built but hidden (SHOW_APPLE_SIGN_IN) until Sign in with Apple ships.
  *
  * Hidden on iOS for now: App Store guideline 4.8 requires Sign in with Apple next to Google.
@@ -22,6 +24,8 @@ import {
   Alert,
   Platform,
   StyleSheet,
+  TextInput,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { GoogleGLogo } from '@/components/auth/AuthDecorations';
@@ -49,12 +53,30 @@ export interface SocialSignInProps {
   beforeStart?: () => boolean;
 }
 
-/** "or" divider + Google / Apple pill buttons + the new-account role picker. */
+/** Steps of the new-account card: choose Student/Scribe, then add a mobile number. */
+type DetailsStep = 'role' | 'phone';
+
+/**
+ * Accepts a 10-digit Indian mobile number, optionally written with a leading 0, 91 or +91 and
+ * spaces/dashes. Returns the 10 digits, or null when it is not a valid mobile number.
+ */
+function normalizeIndianMobile(input: string): string | null {
+  let digits = input.replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  else if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+  return /^[6-9]\d{9}$/.test(digits) ? digits : null;
+}
+
+/** "or" divider + Google / Apple pill buttons + the new-account card (role, then mobile number). */
 export function SocialSignIn({ role, onError, disabled, beforeStart }: SocialSignInProps) {
   const [googleLoading, setGoogleLoading] = useState(false);
-  // New Google account waiting for a role: the credential is reused for the second request.
+  // New Google account: the credential is reused for the request that creates the account.
   const [pendingToken, setPendingToken] = useState<GoogleCredential | null>(null);
-  const [roleSaving, setRoleSaving] = useState<Role | null>(null);
+  const [step, setStep] = useState<DetailsStep>('role');
+  const [chosenRole, setChosenRole] = useState<Role | null>(null);
+  const [phone, setPhone] = useState('');
+  const [detailsError, setDetailsError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   // Web: load Google's script now so the button can open the popup without being blocked.
   useEffect(() => {
@@ -65,21 +87,20 @@ export function SocialSignIn({ role, onError, disabled, beforeStart }: SocialSig
   const showApple = SHOW_APPLE_SIGN_IN && Platform.OS !== 'web';
   if (!showGoogle && !showApple) return null;
 
-  /** Sends the credential (and role, once known) to the backend and routes on success. */
-  const finishGoogle = async (credential: GoogleCredential, chosenRole?: Role) => {
-    const res = await supabase.auth.signInWithGoogle({ ...credential, role: chosenRole });
-    if (res.needsRole) {
-      setPendingToken(credential);
-      announceForAccessibility('New account. Choose whether you are a student or a scribe.');
-      return;
-    }
-    if (res.error || !res.data.user) {
-      onError(res.error || 'Google sign-in failed. Please try again.');
-      return;
-    }
+  /** Closes the new-account card and forgets its state. */
+  const closeDetails = () => {
     setPendingToken(null);
+    setStep('role');
+    setChosenRole(null);
+    setPhone('');
+    setDetailsError('');
+  };
+
+  /** Signed in: close the card and go to the right screen. */
+  const completeSignIn = async (user: any) => {
+    closeDetails();
     announceForAccessibility('Signed in with Google');
-    await routeAfterSignIn(res.data.user);
+    await routeAfterSignIn(user);
   };
 
   const handleGoogle = async () => {
@@ -90,7 +111,24 @@ export function SocialSignIn({ role, onError, disabled, beforeStart }: SocialSig
     try {
       const result = await getGoogleCredential();
       if ('cancelled' in result) return;
-      await finishGoogle({ idToken: result.idToken, accessToken: result.accessToken }, role);
+      const credential = { idToken: result.idToken, accessToken: result.accessToken };
+      const res = await supabase.auth.signInWithGoogle({ ...credential, role });
+      if (res.needsRole) {
+        // New account: ask for the role (unless the screen already chose it), then the mobile number.
+        setPendingToken(credential);
+        setChosenRole(role ?? null);
+        setStep(role ? 'phone' : 'role');
+        setDetailsError('');
+        announceForAccessibility(
+          role ? 'New account. Add your mobile number.' : 'New account. Choose whether you are a student or a scribe.'
+        );
+        return;
+      }
+      if (res.error || !res.data.user) {
+        onError(res.error || 'Google sign-in failed. Please try again.');
+        return;
+      }
+      await completeSignIn(res.data.user);
     } catch (err: any) {
       onError(err?.message || 'Google sign-in failed. Please try again.');
     } finally {
@@ -98,18 +136,46 @@ export function SocialSignIn({ role, onError, disabled, beforeStart }: SocialSig
     }
   };
 
-  const handleRoleChoice = async (chosen: Role) => {
-    if (!pendingToken || roleSaving) return;
-    setRoleSaving(chosen);
+  const handleRoleChoice = (chosen: Role) => {
+    setChosenRole(chosen);
+    setStep('phone');
+    setDetailsError('');
+    announceForAccessibility('Add your mobile number.');
+  };
+
+  /** Creates the account with the chosen role and mobile number. Errors stay inside the card. */
+  const handleSubmitDetails = async () => {
+    if (!pendingToken || !chosenRole || saving) return;
+    const mobile = normalizeIndianMobile(phone);
+    if (!mobile) {
+      setDetailsError('Please enter a valid 10-digit mobile number.');
+      announceForAccessibility('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    setSaving(true);
+    setDetailsError('');
     try {
-      await finishGoogle(pendingToken, chosen);
+      const res = await supabase.auth.signInWithGoogle({ ...pendingToken, role: chosenRole, phone: `+91${mobile}` });
+      if (res.needsRole) {
+        setDetailsError('Please choose an account type and add your mobile number.');
+        return;
+      }
+      if (res.error || !res.data.user) {
+        const msg = res.error || 'Could not create your account. Please try again.';
+        setDetailsError(msg);
+        announceForAccessibility(msg);
+        return;
+      }
+      await completeSignIn(res.data.user);
     } catch (err: any) {
-      onError(err?.message || 'Could not create your account. Please try again.');
-      setPendingToken(null);
+      setDetailsError(err?.message || 'Could not create your account. Please try again.');
     } finally {
-      setRoleSaving(null);
+      setSaving(false);
     }
   };
+
+  // Accent follows the chosen role: blue for students, green for scribes.
+  const accent = chosenRole === 'scribe' ? '#16A34A' : '#2563EB';
 
   const handleApple = () => {
     Alert.alert('Sign in with Apple', 'Coming soon. Please use Google, email or phone for now.');
@@ -160,48 +226,122 @@ export function SocialSignIn({ role, onError, disabled, beforeStart }: SocialSig
         </TouchableOpacity>
       )}
 
-      {/* ── New Google account: Student or Scribe? ── */}
+      {/* ── New Google account: Student or Scribe? → mobile number ── */}
       <Modal
         visible={!!pendingToken}
         animationType="fade"
         transparent
-        onRequestClose={() => !roleSaving && setPendingToken(null)}
+        onRequestClose={() => !saving && closeDetails()}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalOverlay}
+        >
           <View style={styles.modalCard} accessibilityViewIsModal>
+            <Text style={styles.stepText}>{role ? 'New account' : `Step ${step === 'role' ? 1 : 2} of 2`}</Text>
             <Text style={styles.modalTitle} accessibilityRole="header">One last step</Text>
-            <Text style={styles.modalSubtitle}>
-              This Google account is new to Anulekh. How will you use the app?
-            </Text>
 
-            <RoleOption
-              icon="book-open"
-              title="I'm a Student"
-              description="I need a scribe for my exams or assignments"
-              color="#2563EB"
-              tint="#EFF6FF"
-              loading={roleSaving === 'student'}
-              disabled={!!roleSaving}
-              onPress={() => handleRoleChoice('student')}
-            />
-            <RoleOption
-              icon="edit-3"
-              title="I'm a Scribe"
-              description="I want to volunteer to write exams for students"
-              color="#16A34A"
-              tint="#F0FDF4"
-              loading={roleSaving === 'scribe'}
-              disabled={!!roleSaving}
-              onPress={() => handleRoleChoice('scribe')}
-            />
+            {step === 'role' ? (
+              <>
+                <Text style={styles.modalSubtitle}>
+                  This Google account is new to Anulekh. How will you use the app?
+                </Text>
+                <RoleOption
+                  icon="book-open"
+                  title="I'm a Student"
+                  description="I need a scribe for my exams or assignments"
+                  color="#2563EB"
+                  tint="#EFF6FF"
+                  onPress={() => handleRoleChoice('student')}
+                />
+                <RoleOption
+                  icon="edit-3"
+                  title="I'm a Scribe"
+                  description="I want to volunteer to write exams for students"
+                  color="#16A34A"
+                  tint="#F0FDF4"
+                  onPress={() => handleRoleChoice('scribe')}
+                />
+              </>
+            ) : (
+              <>
+                <Text style={styles.modalSubtitle}>
+                  Add your mobile number. {chosenRole === 'scribe' ? 'Students' : 'Your scribe'} can reach you
+                  on it, and you can also sign in with it.
+                </Text>
 
-            <Text style={styles.legalText}>
-              By continuing, you agree to Anulekh&apos;s Terms &amp; Conditions and Privacy Policy.
-            </Text>
+                <Text style={styles.fieldLabel}>MOBILE NUMBER</Text>
+                <View style={[styles.phoneBox, detailsError ? styles.phoneBoxError : { borderColor: accent }]}>
+                  <Text style={styles.phonePrefix}>+91</Text>
+                  <View style={styles.phoneDivider} />
+                  <TextInput
+                    value={phone}
+                    onChangeText={(v) => {
+                      setPhone(v);
+                      if (detailsError) setDetailsError('');
+                    }}
+                    placeholder="10-digit mobile number"
+                    placeholderTextColor="#64748B"
+                    keyboardType="phone-pad"
+                    textContentType="telephoneNumber"
+                    autoComplete="tel"
+                    maxLength={14}
+                    autoFocus
+                    returnKeyType="done"
+                    onSubmitEditing={handleSubmitDetails}
+                    editable={!saving}
+                    style={[styles.phoneInput, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null]}
+                    accessibilityLabel="Mobile number, 10 digits"
+                  />
+                </View>
+                {detailsError ? (
+                  <Text style={styles.detailsError} accessibilityLiveRegion="polite">{detailsError}</Text>
+                ) : null}
+
+                <TouchableOpacity
+                  onPress={handleSubmitDetails}
+                  disabled={saving}
+                  activeOpacity={0.85}
+                  style={[styles.pill, { backgroundColor: accent }, saving && styles.pillDisabled]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Continue and create my account"
+                  accessibilityState={{ busy: saving, disabled: saving }}
+                >
+                  {saving ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <>
+                      <Text style={styles.continueText}>Continue</Text>
+                      <Feather name="arrow-right" size={18} color="#FFFFFF" />
+                    </>
+                  )}
+                </TouchableOpacity>
+
+                {!role && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setStep('role');
+                      setDetailsError('');
+                    }}
+                    disabled={saving}
+                    style={styles.backLink}
+                    accessibilityRole="button"
+                    accessibilityLabel="Change account type"
+                  >
+                    <Feather name="arrow-left" size={14} color="#475569" />
+                    <Text style={styles.backLinkText}>Change account type</Text>
+                  </TouchableOpacity>
+                )}
+
+                <Text style={styles.legalText}>
+                  By continuing, you agree to Anulekh&apos;s Terms &amp; Conditions and Privacy Policy.
+                </Text>
+              </>
+            )}
 
             <TouchableOpacity
-              onPress={() => setPendingToken(null)}
-              disabled={!!roleSaving}
+              onPress={closeDetails}
+              disabled={saving}
               style={styles.cancelButton}
               accessibilityRole="button"
               accessibilityLabel="Cancel Google sign-in"
@@ -209,7 +349,7 @@ export function SocialSignIn({ role, onError, disabled, beforeStart }: SocialSig
               <Text style={styles.cancelText}>Cancel</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -222,8 +362,8 @@ function RoleOption({
   description,
   color,
   tint,
-  loading,
-  disabled,
+  loading = false,
+  disabled = false,
   onPress,
 }: {
   icon: React.ComponentProps<typeof Feather>['name'];
@@ -231,8 +371,8 @@ function RoleOption({
   description: string;
   color: string;
   tint: string;
-  loading: boolean;
-  disabled: boolean;
+  loading?: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -374,6 +514,81 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: '#64748B',
     marginTop: 2,
+  },
+  stepText: {
+    fontFamily: 'Roboto',
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginBottom: -6,
+  },
+  fieldLabel: {
+    fontFamily: 'Roboto',
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#475569',
+    letterSpacing: 0.6,
+    marginBottom: -6,
+  },
+  phoneBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 14,
+  },
+  phoneBoxError: {
+    borderColor: '#DC2626',
+  },
+  phonePrefix: {
+    fontFamily: 'Roboto',
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  phoneDivider: {
+    width: 1,
+    height: 22,
+    backgroundColor: '#CBD5E1',
+    marginHorizontal: 12,
+  },
+  phoneInput: {
+    flex: 1,
+    height: '100%',
+    fontFamily: 'Roboto',
+    fontSize: 15,
+    color: '#0F172A',
+    letterSpacing: 0.5,
+  },
+  detailsError: {
+    fontFamily: 'Roboto',
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#DC2626',
+    marginTop: -4,
+  },
+  continueText: {
+    fontFamily: 'Roboto',
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  backLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: 6,
+    paddingVertical: 6,
+  },
+  backLinkText: {
+    fontFamily: 'Roboto',
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#475569',
   },
   legalText: {
     fontFamily: 'Roboto',
