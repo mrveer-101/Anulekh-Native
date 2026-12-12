@@ -755,7 +755,7 @@ const S = StyleSheet.create({
 
   actionsRow: { flexDirection: 'row', gap: 12 },
   createButton: {
-    flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+    flex: 3, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
     backgroundColor: '#2563EB', borderRadius: 20, height: 58, paddingHorizontal: 14,
     boxShadow: '0px 6px 14px rgba(37,99,235,0.28)',
   },
@@ -765,7 +765,7 @@ const S = StyleSheet.create({
   },
   createText: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
   aiButton: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     backgroundColor: '#DDD6FE', borderRadius: 20, height: 58, paddingHorizontal: 8,
     borderWidth: 1.5, borderColor: '#A78BFA',
     boxShadow: '0px 6px 14px rgba(109,40,217,0.16)',
