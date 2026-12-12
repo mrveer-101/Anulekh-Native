@@ -180,19 +180,29 @@ export function ClassicHeader({
               color={isNotificationActive ? '#ffffff' : '#0f172a'}
             />
             {unreadCount > 0 && (
+              // Unread count badge on the bell ("9+" above nine).
               <View
                 style={{
                   position: 'absolute',
-                  top: 5,
-                  right: 5,
-                  width: 9,
-                  height: 9,
-                  borderRadius: 4.5,
+                  top: -5,
+                  right: -5,
+                  minWidth: 19,
+                  height: 19,
+                  paddingHorizontal: 4,
+                  borderRadius: 10,
                   backgroundColor: '#ef4444',
                   borderWidth: 1.5,
                   borderColor: '#ffffff',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
-              />
+                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden
+              >
+                <Text style={{ fontFamily: 'Roboto', fontSize: 10, fontWeight: '800', color: '#ffffff', lineHeight: 12 }}>
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </Text>
+              </View>
             )}
           </TouchableOpacity>
 

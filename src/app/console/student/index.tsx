@@ -281,7 +281,9 @@ export default function StudentDashboard() {
         <TabPane active={activeTab === 'plan'}><StudentPlanView /></TabPane>
         <TabPane active={activeTab === 'profile'}><StudentProfileView /></TabPane>
         <TabPane active={activeTab === 'settings'}><SharedSettingsView /></TabPane>
-        <TabPane active={activeTab === 'notifications'}><SharedNotificationsView /></TabPane>
+        <TabPane active={activeTab === 'notifications'}>
+          <SharedNotificationsView onOpenTab={(tab) => setActiveTab(resolveTab(tab))} onUnreadChange={setUnread} />
+        </TabPane>
       </View>
 
       {/* ── SMOOTH DOCKED BOTTOM NAVBAR ── */}

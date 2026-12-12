@@ -281,7 +281,9 @@ export default function ScribeDashboard() {
         <TabPane active={activeTab === 'explore'}><ScribeExploreView /></TabPane>
         <TabPane active={activeTab === 'commitments'}><ScribeCommitmentsView /></TabPane>
         <TabPane active={activeTab === 'settings'}><SharedSettingsView /></TabPane>
-        <TabPane active={activeTab === 'notifications'}><SharedNotificationsView /></TabPane>
+        <TabPane active={activeTab === 'notifications'}>
+          <SharedNotificationsView onOpenTab={(tab) => setActiveTab(resolveScribeTab(tab))} onUnreadChange={setUnread} />
+        </TabPane>
       </View>
 
       {/* ── SMOOTH DOCKED BOTTOM NAVBAR ── */}
