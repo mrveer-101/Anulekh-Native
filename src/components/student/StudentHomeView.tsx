@@ -505,7 +505,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
                   <Text style={S.heroSubtitle} numberOfLines={1}>{t('home_subtitle')}</Text>
                 </View>
                 <View style={S.capGlow}>
-                  <FontAwesome5 name="graduation-cap" size={30} color="#1E40AF" />
+                  <FontAwesome5 name="graduation-cap" size={38} color="#1E40AF" />
                   <View style={S.tassel} />
                 </View>
               </View>
@@ -716,11 +716,11 @@ const S = StyleSheet.create({
   heroTitle: { fontFamily: 'Roboto', fontSize: 26, fontWeight: '900', color: '#0F172A', letterSpacing: -0.6 },
   heroSubtitle: { fontFamily: 'Roboto', fontSize: 14, color: '#334155', marginTop: 4, lineHeight: 19 },
   capGlow: {
-    width: 62, height: 62, borderRadius: 31,
+    width: 76, height: 76, borderRadius: 38,
     backgroundColor: 'rgba(255,255,255,0.55)',
     alignItems: 'center', justifyContent: 'center',
   },
-  tassel: { position: 'absolute', right: 12, top: 31, width: 3, height: 14, borderRadius: 2, backgroundColor: '#F59E0B' },
+  tassel: { position: 'absolute', right: 15, top: 38, width: 3.5, height: 17, borderRadius: 2, backgroundColor: '#F59E0B' },
 
   noticeCard: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
