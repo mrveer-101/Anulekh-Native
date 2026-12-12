@@ -62,7 +62,7 @@
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/favicon.png",
+      "favicon": "./assets/images/Anulekh_Logo_Round.png",
       "bundler": "metro",
       "shortName": "Anulekh",
       "name": "Anulekh",
