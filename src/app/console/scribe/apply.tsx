@@ -30,6 +30,7 @@ import PolicyModal from '@/components/modals/PolicyModal';
 import { fileLabel, openVerificationDocument } from '@/services/storageService';
 import { useLanguage } from '@/core/translation';
 import { openGoogleMaps } from '@/core/maps';
+import { PortalTabBar } from '@/components/navigation/PortalTabBar';
 
 /**
  * Request details page where a scribe applies to (or responds to an invitation for) an exam or
@@ -346,7 +347,7 @@ export default function ScribeApplyDetailsPage() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-50">
+    <SafeAreaView className="flex-1 bg-slate-50" edges={['top', 'left', 'right']}>
       <StatusBar style="dark" />
       
       {/* Header */}
@@ -400,16 +401,33 @@ export default function ScribeApplyDetailsPage() {
                   <Feather name="map-pin" size={16} color="#059669" className="mr-3.5 mt-0.5" />
                   <View className="flex-1">
                     <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t('exam_venue_address')}</Text>
-                    <Text className="text-sm font-semibold text-slate-700 mt-0.5">{exam.exam_venue || 'Venue not specified'}</Text>
-                    {exam.exam_venue ? (
-                      <TouchableOpacity
-                        onPress={() => openGoogleMaps(exam.google_maps_url || exam.exam_venue)}
-                        className="mt-2 flex-row items-center self-start gap-1.5 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl active:bg-emerald-100"
-                      >
-                        <Feather name="navigation" size={12} color="#059669" />
-                        <Text className="text-xs font-bold text-emerald-700">Open in Google Maps ↗</Text>
-                      </TouchableOpacity>
-                    ) : null}
+                    {(() => {
+                      // "St. Xavier's College, Navrangpura, Ahmedabad" -> name on line 1 (with Maps), area on line 2
+                      const venue = (exam.exam_venue || '').trim();
+                      const cut = venue.indexOf(',');
+                      const name = cut > 0 ? venue.slice(0, cut).trim() : venue;
+                      const area = cut > 0 ? venue.slice(cut + 1).trim() : '';
+                      return (
+                        <>
+                          <View className="flex-row items-center mt-0.5" style={{ gap: 8 }}>
+                            <Text className="flex-1 text-sm font-semibold text-slate-700">{name || 'Venue not specified'}</Text>
+                            {venue ? (
+                              <TouchableOpacity
+                                onPress={() => openGoogleMaps(exam.google_maps_url || venue)}
+                                accessibilityRole="link"
+                                accessibilityLabel={`${t('open_in_maps')}: ${venue}`}
+                                className="flex-row items-center bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full active:bg-emerald-100"
+                                style={{ gap: 4 }}
+                              >
+                                <Feather name="navigation" size={12} color="#059669" />
+                                <Text className="text-xs font-bold text-emerald-700">{t('maps_short')}</Text>
+                              </TouchableOpacity>
+                            ) : null}
+                          </View>
+                          {area ? <Text className="text-xs text-slate-500 mt-0.5">{area}</Text> : null}
+                        </>
+                      );
+                    })()}
                   </View>
                 </View>
  
@@ -468,7 +486,7 @@ export default function ScribeApplyDetailsPage() {
               <View className="flex-1">
                 <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t('student_name')}</Text>
                 <Text className="text-sm font-semibold text-slate-700 mt-0.5">
-                  {exam.student_name} {type === 'exam' ? `(${exam.education_grade})` : ''}
+                  {exam.student_name}{type === 'exam' && exam.education_grade ? ` (${exam.education_grade})` : ''}
                 </Text>
               </View>
             </View>
@@ -656,6 +674,9 @@ export default function ScribeApplyDetailsPage() {
           </TouchableOpacity>
         )}
       </ScrollView>
+
+      {/* Same bottom bar as the portal; this page belongs to Search */}
+      <PortalTabBar role="scribe" activeTab="explore" onSelect={(id) => router.replace(`/console/scribe?tab=${id}` as any)} />
 
       {/* 100% APPLICATION SUCCESS OVERLAY */}
       {showSuccessOverlay && (
