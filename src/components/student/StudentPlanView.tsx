@@ -15,6 +15,7 @@
  */
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, ScrollView, useWindowDimensions } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -320,11 +321,7 @@ export default function StudentPlanView() {
       borderRadius: 20,
       borderWidth: 1,
       borderColor: '#f1f5f9',
-      shadowColor: '#0f172a',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.04,
-      shadowRadius: 10,
-      elevation: 2,
+      boxShadow: '0px 2px 10px rgba(15,23,42,0.04)',
       marginBottom: 12
     }}>
       {/* Header: Month Selector with Interactive Expand/Collapse Button (No Arrow) */}
@@ -539,11 +536,7 @@ export default function StudentPlanView() {
       borderRadius: 16,
       borderWidth: 1.5,
       borderColor: THEME.cardBorder,
-      shadowColor: THEME.shadow,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 8,
-      elevation: 2,
+      boxShadow: shadowCss(THEME.shadow, 0.08, 0, 2, 8),
       marginBottom: 12,
       gap: 4
     }}>
@@ -562,12 +555,7 @@ export default function StudentPlanView() {
               justifyContent: 'center',
               backgroundColor: isActive ? '#2563eb' : 'transparent',
               ...(isActive ? gradient(THEME.buttonGradient) : {}),
-              shadowColor: isActive ? '#2563eb' : 'transparent',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: isActive ? 0.35 : 0,
-              shadowRadius: 6,
-              elevation: isActive ? 3 : 0
-            }}
+              boxShadow: shadowCss(isActive ? '#2563eb' : 'transparent', isActive ? 0.35 : 0, 0, 2, 6)}}
           >
             <Text style={{
               fontFamily: 'Roboto',
@@ -585,7 +573,7 @@ export default function StudentPlanView() {
 
   /** Card shown when no plans match the current filters. */
   const renderEmptyState = () => (
-    <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
+    <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.06, 0, 6, 16), alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
       <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(37,99,235,0.08)', ...gradient(THEME.heroGradient), alignItems: 'center', justifyContent: 'center', marginBottom: 16, borderWidth: 1, borderColor: 'rgba(37,99,235,0.18)' }}>
         <Feather name="calendar" size={26} color="#2563eb" />
       </View>

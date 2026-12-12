@@ -12,6 +12,7 @@
  */
 import React from 'react';
 import { View, Text, Modal, TouchableOpacity, ScrollView } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 
@@ -58,11 +59,7 @@ export default function PolicyModal({ visible, onClose, type, onAgree, showAgree
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 8,
-          elevation: 2,
+          boxShadow: '0px 2px 8px rgba(0,0,0,0.04)',
         }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 10 }}>
             <View style={{
@@ -108,11 +105,7 @@ export default function PolicyModal({ visible, onClose, type, onAgree, showAgree
             borderWidth: 1,
             borderColor: '#e2e8f0',
             marginBottom: 16,
-            shadowColor: '#64748b',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.06,
-            shadowRadius: 12,
-            elevation: 2,
+            boxShadow: '0px 4px 12px rgba(100,116,139,0.06)',
           }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <View style={{ paddingVertical: 3, paddingHorizontal: 8, borderRadius: 10, backgroundColor: isStudent ? '#dbeafe' : isScribe ? '#d1fae5' : '#ede9fe' }}>
@@ -258,11 +251,7 @@ export default function PolicyModal({ visible, onClose, type, onAgree, showAgree
                 borderRadius: 16,
                 alignItems: 'center',
                 justifyContent: 'center',
-                shadowColor: accentColor,
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.25,
-                shadowRadius: 10,
-                elevation: 4,
+                boxShadow: shadowCss(accentColor, 0.25, 0, 4, 10),
                 marginTop: 8,
               }}
             >

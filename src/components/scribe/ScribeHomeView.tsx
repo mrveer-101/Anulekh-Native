@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Modal, Linking } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -573,11 +574,7 @@ export default function ScribeHomeView() {
         padding: 16,
         borderWidth: 1,
         borderColor: THEME.softBorder,
-        shadowColor: THEME.shadow,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.12,
-        shadowRadius: 18,
-        elevation: 4,
+        boxShadow: shadowCss(THEME.shadow, 0.12, 0, 8, 18),
       }}>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -605,11 +602,7 @@ export default function ScribeHomeView() {
             borderColor: '#ffffff',
             alignItems: 'center',
             justifyContent: 'center',
-            shadowColor: ACCENT.bright,
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.15,
-            shadowRadius: 8,
-            elevation: 3,
+            boxShadow: shadowCss(ACCENT.bright, 0.15, 0, 4, 8),
           }}>
             <FontAwesome5 name="pen-nib" size={20} color={ACCENT.main} />
           </View>
@@ -638,7 +631,7 @@ export default function ScribeHomeView() {
       {/* 1. Complete Profile Onboarding Card */}
       <Animated.View entering={rise(1)}>
       {isUnverified && (
-        <View style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#fef3c7', padding: 20, borderRadius: 24, shadowColor: '#d97706', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2, marginBottom: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#fef3c7', padding: 20, borderRadius: 24, boxShadow: '0px 4px 10px rgba(217,119,6,0.05)', marginBottom: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flex: 1, paddingRight: 16 }}>
             <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '800', color: '#92400e' }}>{t('complete_profile')}</Text>
             <Text style={{ fontFamily: 'Roboto', fontSize: 12, color: MUTED, marginTop: 4, lineHeight: 18 }}>
@@ -659,7 +652,7 @@ export default function ScribeHomeView() {
       {/* 2. Verification Pending Card with Simulation Tool */}
       <Animated.View entering={rise(1)}>
       {isPending && (
-        <View style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#dbeafe', padding: 20, borderRadius: 24, shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2, marginBottom: 20 }}>
+        <View style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#dbeafe', padding: 20, borderRadius: 24, boxShadow: '0px 4px 10px rgba(37,99,235,0.05)', marginBottom: 20 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 }}>
             <Feather name="clock" size={18} color="#2563eb" />
             <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '800', color: '#1e40af' }}>{t('verification_pending')}</Text>
@@ -718,11 +711,7 @@ export default function ScribeHomeView() {
                   borderRadius: 20, 
                   borderWidth: 1.5, 
                   borderColor: '#fbcfe8', 
-                  shadowColor: '#0f172a', 
-                  shadowOffset: { width: 0, height: 4 }, 
-                  shadowOpacity: 0.05, 
-                  shadowRadius: 12, 
-                  elevation: 2, 
+                  boxShadow: '0px 4px 12px rgba(15,23,42,0.05)', 
                   marginBottom: 12,
                   overflow: 'hidden'
                 }}
@@ -854,8 +843,7 @@ export default function ScribeHomeView() {
         alignItems: 'center',
         justifyContent: 'space-around',
         marginBottom: 20,
-        shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.08, shadowRadius: 16, elevation: 3,
+        boxShadow: shadowCss(THEME.shadow, 0.08, 0, 6, 16),
       }}>
         {/* Contributions Stats (Blue) */}
         <View style={{ flex: 1, alignItems: 'center' }}>
@@ -908,7 +896,7 @@ export default function ScribeHomeView() {
         </View>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           {/* Card 1: Hours Contributed */}
-          <View style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 16, elevation: 2 }}>
+          <View style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, boxShadow: shadowCss(THEME.shadow, 0.05, 0, 6, 16)}}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <Feather name="clock" size={16} color={ACCENT.main} />
               <View style={{ backgroundColor: ACCENT.tint08, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
@@ -919,7 +907,7 @@ export default function ScribeHomeView() {
           </View>
 
           {/* Card 2: Requests Completed */}
-          <View style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 16, elevation: 2 }}>
+          <View style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, boxShadow: shadowCss(THEME.shadow, 0.05, 0, 6, 16)}}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <Feather name="award" size={16} color="#d97706" />
               <View style={{ backgroundColor: 'rgba(217,119,6,0.08)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
@@ -946,12 +934,7 @@ export default function ScribeHomeView() {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        shadowColor: THEME.shadow,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.06,
-        shadowRadius: 10,
-        elevation: 2
-      }}>
+        boxShadow: shadowCss(THEME.shadow, 0.06, 0, 4, 10)}}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
           <View style={{
             width: 32,
@@ -984,7 +967,7 @@ export default function ScribeHomeView() {
             alignItems: 'flex-start',
             justifyContent: 'center',
           }, sosTrackStyle]}>
-            <Animated.View style={[{ width: 18, height: 18, borderRadius: 9, backgroundColor: '#ffffff', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.2, shadowRadius: 2, elevation: 2 }, sosKnobStyle]} />
+            <Animated.View style={[{ width: 18, height: 18, borderRadius: 9, backgroundColor: '#ffffff', boxShadow: '0px 1px 2px rgba(0,0,0,0.2)'}, sosKnobStyle]} />
           </Animated.View>
         </TouchableOpacity>
       </View>
@@ -1014,11 +997,7 @@ export default function ScribeHomeView() {
                   borderRadius: 20, 
                   borderWidth: 1.5, 
                   borderColor: isEmergency ? '#fca5a5' : '#e2e8f0',
-                  shadowColor: '#0f172a', 
-                  shadowOffset: { width: 0, height: 4 }, 
-                  shadowOpacity: isEmergency ? 0.06 : 0.05, 
-                  shadowRadius: 12, 
-                  elevation: 2, 
+                  boxShadow: shadowCss('#0f172a', isEmergency ? 0.06 : 0.05, 0, 4, 12), 
                   marginBottom: 12,
                   overflow: 'hidden'
                 }}
@@ -1154,11 +1133,7 @@ export default function ScribeHomeView() {
                           justifyContent: 'center',
                           flexDirection: 'row',
                           gap: 6,
-                          shadowColor: '#2563eb',
-                          shadowOffset: { width: 0, height: 4 },
-                          shadowOpacity: 0.18,
-                          shadowRadius: 6,
-                          elevation: 2,
+                          boxShadow: '0px 4px 6px rgba(37,99,235,0.18)',
                         }}
                         activeOpacity={0.85}
                       >
@@ -1228,7 +1203,7 @@ export default function ScribeHomeView() {
           <TouchableOpacity 
             onPress={() => setShowAchievementsModal(true)}
             activeOpacity={0.85}
-            style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 16, elevation: 2 }}
+            style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, boxShadow: shadowCss(THEME.shadow, 0.05, 0, 6, 16)}}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <Ionicons name="trophy-outline" size={16} color="#d97706" />
@@ -1245,7 +1220,7 @@ export default function ScribeHomeView() {
           <TouchableOpacity 
             onPress={() => setShowAchievementsModal(true)}
             activeOpacity={0.85}
-            style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 16, elevation: 2 }}
+            style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, boxShadow: shadowCss(THEME.shadow, 0.05, 0, 6, 16)}}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <Ionicons name="ribbon-outline" size={16} color="#2563eb" />
@@ -1277,8 +1252,7 @@ export default function ScribeHomeView() {
             backgroundColor: '#ffffff',
             padding: 24, borderRadius: 24,
             borderWidth: 1.5, borderColor: THEME.cardBorder,
-            shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.08, shadowRadius: 16, elevation: 3,
+            boxShadow: shadowCss(THEME.shadow, 0.08, 0, 6, 16),
             alignItems: 'center', justifyContent: 'center'
           }}>
             <Feather name="inbox" size={28} color="#94a3b8" />
@@ -1297,11 +1271,7 @@ export default function ScribeHomeView() {
                   borderRadius: 20, 
                   borderWidth: 1.5, 
                   borderColor: isEmergency ? '#fca5a5' : (exam.private_scribe_id ? '#fbcfe8' : '#e2e8f0'),
-                  shadowColor: '#0f172a', 
-                  shadowOffset: { width: 0, height: 4 }, 
-                  shadowOpacity: isEmergency ? 0.06 : 0.05, 
-                  shadowRadius: 12, 
-                  elevation: 2, 
+                  boxShadow: shadowCss('#0f172a', isEmergency ? 0.06 : 0.05, 0, 4, 12), 
                   marginBottom: 12,
                   overflow: 'hidden'
                 }}
@@ -1434,11 +1404,7 @@ export default function ScribeHomeView() {
                         justifyContent: 'center', 
                         flexDirection: 'row', 
                         gap: 6,
-                        shadowColor: exam.private_scribe_id ? '#db2777' : THEME.shadow,
-                        shadowOffset: { width: 0, height: 4 },
-                        shadowOpacity: 0.2,
-                        shadowRadius: 8,
-                        elevation: 2,
+                        boxShadow: shadowCss(exam.private_scribe_id ? '#db2777' : THEME.shadow, 0.2, 0, 4, 8),
                       }}
                     >
                       <Feather name={exam.private_scribe_id ? "check-circle" : "file-text"} size={13} color="#ffffff" />
@@ -1472,11 +1438,7 @@ export default function ScribeHomeView() {
           borderColor: THEME.cardBorder,
           padding: 20,
           borderRadius: 24,
-          shadowColor: THEME.shadow,
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.07,
-          shadowRadius: 10,
-          elevation: 1.5,
+          boxShadow: shadowCss(THEME.shadow, 0.07, 0, 6, 10),
           marginTop: 10,
           marginBottom: 20,
           flexDirection: 'row',
@@ -1553,7 +1515,7 @@ export default function ScribeHomeView() {
         onRequestClose={() => setShowAchievementsModal(false)}
       >
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, maxHeight: '85%', shadowColor: '#000', shadowOffset: { width: 0, height: -10 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 15 }}>
+          <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, maxHeight: '85%', boxShadow: '0px -10px 20px rgba(0,0,0,0.1)'}}>
             {/* Header */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', paddingBottom: 14 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

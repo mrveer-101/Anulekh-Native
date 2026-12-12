@@ -24,6 +24,7 @@
  */
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { api } from '@/core/api';
@@ -250,11 +251,7 @@ export default function ScribePlanView() {
           borderRadius: 20,
           borderWidth: 1,
           borderColor: '#f1f5f9',
-          shadowColor: '#0f172a',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 10,
-          elevation: 2,
+          boxShadow: '0px 2px 10px rgba(15,23,42,0.04)',
           marginBottom: 12
         }}>
           {/* Header: Month Selector with Interactive Expand/Collapse Button (No Arrow) */}
@@ -442,11 +439,7 @@ export default function ScribePlanView() {
           borderRadius: 16,
           borderWidth: 1.5,
           borderColor: '#cbd5e1',
-          shadowColor: '#475569',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.08,
-          shadowRadius: 8,
-          elevation: 2,
+          boxShadow: '0px 2px 8px rgba(71,85,105,0.08)',
           marginBottom: 12,
           gap: 4
         }}>
@@ -464,12 +457,7 @@ export default function ScribePlanView() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: isActive ? '#059669' : 'transparent',
-                  shadowColor: isActive ? '#059669' : 'transparent',
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: isActive ? 0.35 : 0,
-                  shadowRadius: 6,
-                  elevation: isActive ? 3 : 0
-                }}
+                  boxShadow: shadowCss(isActive ? '#059669' : 'transparent', isActive ? 0.35 : 0, 0, 2, 6)}}
               >
                 <Text style={{
                   fontFamily: 'Roboto',
@@ -488,7 +476,7 @@ export default function ScribePlanView() {
 
         {/* ── PLAN CARDS (or empty state when nothing matches the filters) ── */}
         {filteredPlans.length === 0 ? (
-          <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
+          <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 6px 16px rgba(100,116,139,0.06)', alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
             <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(5,150,105,0.08)', alignItems: 'center', justifyContent: 'center', marginBottom: 16, borderWidth: 1, borderColor: 'rgba(5,150,105,0.18)' }}>
               <Feather name="calendar" size={26} color="#059669" />
             </View>
@@ -499,7 +487,7 @@ export default function ScribePlanView() {
           </View>
         ) : (
           filteredPlans.map((exam) => (
-            <View key={exam.id} style={{ backgroundColor: '#ffffff', padding: 18, borderRadius: 24, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, marginBottom: 14 }}>
+            <View key={exam.id} style={{ backgroundColor: '#ffffff', padding: 18, borderRadius: 24, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 6px 16px rgba(100,116,139,0.06)', marginBottom: 14 }}>
               {/* Card title: subject, level and "matched" status pill */}
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <View style={{ flex: 1, marginRight: 8 }}>
@@ -579,11 +567,7 @@ export default function ScribePlanView() {
                       justifyContent: 'center',
                       flexDirection: 'row',
                       gap: 6,
-                      shadowColor: '#2563eb',
-                      shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.18,
-                      shadowRadius: 6,
-                      elevation: 2,
+                      boxShadow: '0px 4px 6px rgba(37,99,235,0.18)',
                     }}
                     activeOpacity={0.85}
                   >
@@ -626,7 +610,7 @@ export default function ScribePlanView() {
                       setSelectedExam(exam);
                       setIsDeclarationOpen(true);
                     }}
-                    style={{ width: '100%', backgroundColor: '#059669', paddingVertical: 10, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, shadowColor: '#059669', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 6, elevation: 2 }}
+                    style={{ width: '100%', backgroundColor: '#059669', paddingVertical: 10, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, boxShadow: '0px 4px 6px rgba(5,150,105,0.1)'}}
                   >
                     <Feather name="file-text" size={12} color="white" />
                     <Text style={{ fontFamily: 'Roboto', color: 'white', fontWeight: '800', fontSize: 12 }}>{t('view_declaration')}</Text>

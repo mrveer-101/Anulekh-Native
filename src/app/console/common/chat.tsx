@@ -25,6 +25,7 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, Modal, Image, LayoutAnimation, UIManager } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -598,11 +599,7 @@ export default function ChatRoomScreen() {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        shadowColor: '#0f172a',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-        elevation: 3,
+        boxShadow: '0px 4px 10px rgba(15,23,42,0.05)',
         borderWidth: 1,
         borderColor: isStudent ? '#E2E8F0' : 'transparent',
       }}>
@@ -702,11 +699,7 @@ export default function ChatRoomScreen() {
                 borderColor: isStudent ? '#DBEAFE' : 'rgba(255,255,255,0.3)',
                 alignItems: 'center',
                 justifyContent: 'center',
-                shadowColor: '#0F172A',
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: isStudent ? 0.05 : 0,
-                shadowRadius: 4,
-                elevation: isStudent ? 2 : 0,
+                boxShadow: shadowCss('#0F172A', isStudent ? 0.05 : 0, 0, 2, 4),
               }}
             >
               <Ionicons name="document-text" size={19} color={isStudent ? '#1D4ED8' : 'white'} />
@@ -750,11 +743,7 @@ export default function ChatRoomScreen() {
               borderRadius: 999,
               borderWidth: 1,
               borderColor: '#E2E8F0',
-              shadowColor: '#0f172a',
-              shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: 0.03,
-              shadowRadius: 3,
-              elevation: 1,
+              boxShadow: '0px 1px 3px rgba(15,23,42,0.03)',
             }}>
               <Text style={{ fontFamily: 'Roboto', fontSize: 10, fontWeight: '800', color: '#64748B', letterSpacing: 0.8 }}>
                 TODAY
@@ -764,7 +753,7 @@ export default function ChatRoomScreen() {
 
           {messages.length === 0 ? (
             <View style={{ justifyContent: 'center', paddingVertical: 10, marginTop: 40, alignItems: 'center' }}>
-              <View style={{ backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: 1, borderColor: '#E2E8F0', paddingHorizontal: 18, paddingVertical: 14, borderRadius: 20, maxWidth: 280, shadowColor: '#0f172a', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.03, shadowRadius: 4, elevation: 1 }}>
+              <View style={{ backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: 1, borderColor: '#E2E8F0', paddingHorizontal: 18, paddingVertical: 14, borderRadius: 20, maxWidth: 280, boxShadow: '0px 2px 4px rgba(15,23,42,0.03)'}}>
                 <Text style={{ fontFamily: 'Roboto', color: '#64748B', fontSize: 12.5, textAlign: 'center', lineHeight: 18, fontWeight: '600' }}>
                   {t('start_chat_desc')}
                 </Text>
@@ -807,11 +796,7 @@ export default function ChatRoomScreen() {
                     <View
                       style={{
                         maxWidth: '78%', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18,
-                        shadowColor: isMine ? (isStudent ? '#1D4ED8' : bubbleBg) : '#0f172a',
-                        shadowOffset: { width: 0, height: 1 },
-                        shadowOpacity: isMine ? 0.12 : 0.04,
-                        shadowRadius: 3,
-                        elevation: 1,
+                        boxShadow: shadowCss(isMine ? (isStudent ? '#1D4ED8' : bubbleBg) : '#0f172a', isMine ? 0.12 : 0.04, 0, 1, 3),
                         borderWidth: isMine ? 0 : 1,
                         backgroundColor: isMine ? (isStudent ? '#1D4ED8' : bubbleBg) : '#FFFFFF',
                         borderColor: isMine ? 'transparent' : '#E2E8F0',
@@ -958,11 +943,7 @@ export default function ChatRoomScreen() {
           borderRadius: 26,
           borderWidth: 1,
           borderColor: '#E2E8F0',
-          shadowColor: '#0f172a',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.06,
-          shadowRadius: 10,
-          elevation: 3,
+          boxShadow: '0px 4px 10px rgba(15,23,42,0.06)',
           paddingHorizontal: 8,
           paddingVertical: 6,
         }}>
@@ -1139,7 +1120,7 @@ export default function ChatRoomScreen() {
       {/* ── EXAMS DETAIL MODAL ── */}
       <Modal animationType="fade" transparent visible={isDetailsOpen} onRequestClose={() => setIsDetailsOpen(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.35)', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)', shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.15, shadowRadius: 30, elevation: 15 }}>
+          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)', boxShadow: '0px 20px 30px rgba(0,0,0,0.15)'}}>
             <View style={{ paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#0f172a', textTransform: 'uppercase' }}>{t('exam_details')}</Text>
               <TouchableOpacity onPress={() => setIsDetailsOpen(false)} style={{ padding: 4 }}>
@@ -1198,11 +1179,7 @@ export default function ChatRoomScreen() {
             overflow: 'hidden',
             borderWidth: 1,
             borderColor: '#E2E8F0',
-            shadowColor: '#0F172A',
-            shadowOffset: { width: 0, height: 12 },
-            shadowOpacity: 0.14,
-            shadowRadius: 24,
-            elevation: 10,
+            boxShadow: '0px 12px 24px rgba(15,23,42,0.14)',
           }}>
             {/* Header */}
             <View style={{
@@ -1442,11 +1419,7 @@ export default function ChatRoomScreen() {
                   flexDirection: 'row',
                   justifyContent: 'center',
                   gap: 6,
-                  shadowColor: '#0F172A',
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.1,
-                  shadowRadius: 6,
-                  elevation: 2,
+                  boxShadow: '0px 2px 6px rgba(15,23,42,0.1)',
                 }}
               >
                 <Feather name="download" size={14} color="#FFFFFF" />
@@ -1463,7 +1436,7 @@ export default function ChatRoomScreen() {
       {/* ── ATTACHMENT CHOICE MODAL ── */}
       <Modal animationType="slide" transparent visible={isAttachmentModalOpen} onRequestClose={() => setIsAttachmentModalOpen(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.3)', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, shadowColor: '#000', shadowOffset: { width: 0, height: -10 }, shadowOpacity: 0.1, shadowRadius: 10, elevation: 10 }}>
+          <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, boxShadow: '0px -10px 10px rgba(0,0,0,0.1)'}}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
               <Text style={{ fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#0f172a' }}>{t('send_attachment')}</Text>
               <TouchableOpacity onPress={() => setIsAttachmentModalOpen(false)} style={{ padding: 4 }}>

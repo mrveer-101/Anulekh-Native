@@ -236,7 +236,7 @@ export default function ConsoleScribePC({
               alignItems: 'center', justifyContent: 'center',
               cursor: 'pointer' as any,
               backdropFilter: 'blur(10px)',
-              shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 4,
+              boxShadow: '0px 2px 4px rgba(0,0,0,0.04)',
             })}
           >
             <Feather name="bell" size={19} color={"#475569"} />
@@ -296,8 +296,7 @@ export default function ConsoleScribePC({
               borderRadius: 16,
               padding: 8,
               backdropFilter: 'blur(20px)',
-              shadowColor: '#000000', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.15, shadowRadius: 24,
-              elevation: 12, zIndex: 200,
+              boxShadow: '0px 12px 24px rgba(0,0,0,0.15)', zIndex: 200,
             }}>
               {/* Dropdown items: My Profile, Account Settings, divider, Log Out. */}
               <Pressable
@@ -490,8 +489,7 @@ export default function ConsoleScribePC({
                       flexDirection: 'row', alignItems: 'center', gap: 8,
                       backgroundColor: hovered ? '#15803d' : '#16a34a',
                       paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12,
-                      shadowColor: '#16a34a', shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.2, shadowRadius: 8, elevation: 4,
+                      boxShadow: '0px 4px 8px rgba(22,163,74,0.2)',
                       cursor: 'pointer' as any,
                     })}
                   >

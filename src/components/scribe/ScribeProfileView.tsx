@@ -255,11 +255,7 @@ export default function ScribeProfileView() {
         justifyContent: 'space-between',
         borderWidth: 1.5,
         borderColor: '#e2e8f0',
-        shadowColor: '#64748b',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.12,
-        shadowRadius: 16,
-        elevation: 4,
+        boxShadow: '0px 6px 16px rgba(100,116,139,0.12)',
         marginTop: 12,
         marginBottom: 16,
       }}>
@@ -317,7 +313,7 @@ export default function ScribeProfileView() {
       </View>
 
       {/* Editable Account Information Card */}
-      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 24, elevation: 6, marginBottom: 16 }}>
+      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 12px 24px rgba(100,116,139,0.18)', marginBottom: 16 }}>
 
         {/* Card title with the "Details" / "Collapse" toggle for the extra fields. */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
@@ -508,7 +504,7 @@ export default function ScribeProfileView() {
       </View>
 
       {/* Scribe Preferences Card */}
-      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 24, elevation: 6, marginBottom: 16 }}>
+      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 12px 24px rgba(100,116,139,0.18)', marginBottom: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
           <Feather name="globe" size={13} color="#16a34a" style={{ marginRight: 6 }} />
           <Text style={{ fontSize: 12, fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5 }}>{t('preferred_scribe_languages')}</Text>
@@ -541,7 +537,7 @@ export default function ScribeProfileView() {
       </View>
 
       {/* 🏆 Coursera-Style Achievements & Badges Card */}
-      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 24, elevation: 6, marginBottom: 20 }}>
+      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 12px 24px rgba(100,116,139,0.18)', marginBottom: 20 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name="trophy" size={16} color="#eab308" />
@@ -608,7 +604,7 @@ export default function ScribeProfileView() {
       </View>
 
       {/* App Settings Card (Language Toggle Display) */}
-      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 24, elevation: 6, marginBottom: 20 }}>
+      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 12px 24px rgba(100,116,139,0.18)', marginBottom: 20 }}>
         <Text style={{ fontSize: 12, fontWeight: '800', color: '#64748b', textTransform: 'uppercase', marginBottom: 10, letterSpacing: 0.5 }}>{t('language_display')}</Text>
         <Text style={{ fontSize: 10, color: '#64748b', marginBottom: 12 }}>{t('select_language_desc')}</Text>
         
@@ -622,7 +618,7 @@ export default function ScribeProfileView() {
 
         {/* Language options */}
         {isLangDropdownOpen && (
-          <View style={{ marginTop: 6, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: '#f1f5f9', borderRadius: 14, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 5, elevation: 2, overflow: 'hidden' }}>
+          <View style={{ marginTop: 6, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: '#f1f5f9', borderRadius: 14, boxShadow: '0px 2px 5px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
             {(['English', 'Hindi', 'Gujarati'] as LanguageType[]).map((l) => (
               <TouchableOpacity
                 key={l}
@@ -648,7 +644,7 @@ export default function ScribeProfileView() {
       <TouchableOpacity
         onPress={handleUpdateProfile}
         disabled={updating}
-        style={{ backgroundColor: '#16a34a', paddingVertical: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', shadowColor: '#16a34a', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.18, shadowRadius: 12, elevation: 4, marginBottom: 12 }}
+        style={{ backgroundColor: '#16a34a', paddingVertical: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 12px rgba(22,163,74,0.18)', marginBottom: 12 }}
       >
         {updating ? (
           <ActivityIndicator size="small" color="#ffffff" />
@@ -668,11 +664,7 @@ export default function ScribeProfileView() {
           alignItems: 'center', 
           justifyContent: 'center', 
           flexDirection: 'row',
-          shadowColor: '#dc2626',
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.25,
-          shadowRadius: 12,
-          elevation: 4,
+          boxShadow: '0px 6px 12px rgba(220,38,38,0.25)',
           marginBottom: 10
         }}
         activeOpacity={0.85}

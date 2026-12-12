@@ -557,11 +557,7 @@ export default function ScribeApplyDetailsPage() {
             flexDirection: 'row',
             alignItems: 'center',
             gap: 12,
-            shadowColor: '#64748b',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.05,
-            shadowRadius: 10,
-            elevation: 2,
+            boxShadow: '0px 4px 10px rgba(100,116,139,0.05)',
           }}>
             <TouchableOpacity
               onPress={() => setAgreedGuidelines(!agreedGuidelines)}

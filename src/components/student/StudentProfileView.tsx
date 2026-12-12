@@ -181,11 +181,7 @@ export default function StudentProfileView() {
         justifyContent: 'space-between',
         borderWidth: 1.5,
         borderColor: '#e2e8f0',
-        shadowColor: '#64748b',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.12,
-        shadowRadius: 16,
-        elevation: 4,
+        boxShadow: '0px 6px 16px rgba(100,116,139,0.12)',
         marginTop: 12,
         marginBottom: 16,
       }}>
@@ -243,7 +239,7 @@ export default function StudentProfileView() {
       </View>
 
       {/* Editable Account Information Card */}
-      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 4, marginBottom: 16 }}>
+      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 6px 16px rgba(100,116,139,0.12)', marginBottom: 16 }}>
         <Text style={{ fontSize: 12, fontWeight: '800', color: '#64748b', textTransform: 'uppercase', marginBottom: 14, letterSpacing: 0.5 }}>{t('basic_information')}</Text>
         
         <View style={{ gap: 14 }}>
@@ -286,7 +282,7 @@ export default function StudentProfileView() {
         <TouchableOpacity
           onPress={handleUpdateProfile}
           disabled={updating}
-          style={{ backgroundColor: '#2563eb', paddingVertical: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', shadowColor: '#2563eb', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.18, shadowRadius: 12, elevation: 4, marginTop: 18 }}
+          style={{ backgroundColor: '#2563eb', paddingVertical: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 12px rgba(37,99,235,0.18)', marginTop: 18 }}
         >
           {updating ? (
             <ActivityIndicator size="small" color="#ffffff" />

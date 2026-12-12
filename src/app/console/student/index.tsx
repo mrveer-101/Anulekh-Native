@@ -284,11 +284,7 @@ export default function StudentDashboard() {
           backgroundColor: '#ffffff',
           borderTopWidth: 1,
           borderTopColor: '#f1f5f9',
-          shadowColor: '#0f172a',
-          shadowOffset: { width: 0, height: -3 },
-          shadowOpacity: 0.05,
-          shadowRadius: 14,
-          elevation: 8,
+          boxShadow: '0px -3px 14px rgba(15,23,42,0.05)',
           zIndex: 100,
         }}
       >

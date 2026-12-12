@@ -122,11 +122,7 @@ export function StudentRequestCard({
       borderRadius: 20,
       borderWidth: 1.5,
       borderColor: cardBorderColor,
-      shadowColor: '#0f172a',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.05,
-      shadowRadius: 12,
-      elevation: 2,
+      boxShadow: '0px 4px 12px rgba(15,23,42,0.05)',
       marginBottom: 12,
       overflow: 'hidden',
     }}>
@@ -388,8 +384,7 @@ export function StudentRequestCard({
                       backgroundColor: item.is_emergency === 'yes' ? '#fca5a5' : '#ef4444',
                       borderRadius: 14, paddingVertical: 14,
                       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-                      shadowColor: '#ef4444', shadowOffset: { width: 0, height: 6 },
-                      shadowOpacity: 0.25, shadowRadius: 12, elevation: 5,
+                      boxShadow: '0px 6px 12px rgba(239,68,68,0.25)',
                     }}
                     activeOpacity={0.85}
                   >
@@ -407,8 +402,7 @@ export function StudentRequestCard({
                       backgroundColor: '#2563eb',
                       borderRadius: 14, paddingVertical: 12,
                       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-                      shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.18, shadowRadius: 10, elevation: 4,
+                      boxShadow: '0px 4px 10px rgba(37,99,235,0.18)',
                     }}
                     activeOpacity={0.85}
                   >
@@ -506,11 +500,7 @@ export function StudentRequestCard({
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: 8,
-                      shadowColor: '#2563eb',
-                      shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.18,
-                      shadowRadius: 8,
-                      elevation: 3,
+                      boxShadow: '0px 4px 8px rgba(37,99,235,0.18)',
                     }}
                     activeOpacity={0.85}
                   >
@@ -554,8 +544,7 @@ export function StudentRequestCard({
                         flex: 1, backgroundColor: '#10b981',
                         borderRadius: 12, paddingVertical: 11,
                         flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-                        shadowColor: '#10b981', shadowOffset: { width: 0, height: 4 },
-                        shadowOpacity: 0.15, shadowRadius: 8, elevation: 3,
+                        boxShadow: '0px 4px 8px rgba(16,185,129,0.15)',
                       }}
                       activeOpacity={0.85}
                     >

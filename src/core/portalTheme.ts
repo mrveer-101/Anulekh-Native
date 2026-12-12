@@ -8,6 +8,7 @@
  * ScribeCommitmentsView) and the shared SharedSettingsView so both portals look consistent.
  */
 import { Platform } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 
 // Shared look for the student and scribe portal tabs (Account, Plan, Applied, …).
 // Student matches the blue student portal; scribe matches the green scribe portal (header + tab bar).
@@ -88,10 +89,6 @@ export const portalCardStyle = (theme: PortalTheme) => ({
   padding: 18,
   borderWidth: 1,
   borderColor: theme.cardBorder,
-  shadowColor: theme.shadow,
-  shadowOffset: { width: 0, height: 6 },
-  shadowOpacity: 0.08,
-  shadowRadius: 16,
-  elevation: 3,
+  boxShadow: shadowCss(theme.shadow, 0.08, 0, 6, 16),
   marginBottom: 16,
 });

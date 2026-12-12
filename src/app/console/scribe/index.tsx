@@ -30,6 +30,7 @@ import {
   UIManager,
   useWindowDimensions,
 } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -292,11 +293,7 @@ export default function ScribeDashboard() {
           backgroundColor: '#ffffff',
           borderTopWidth: 1,
           borderTopColor: '#f1f5f9',
-          shadowColor: '#0f172a',
-          shadowOffset: { width: 0, height: -3 },
-          shadowOpacity: 0.05,
-          shadowRadius: 14,
-          elevation: 8,
+          boxShadow: '0px -3px 14px rgba(15,23,42,0.05)',
           zIndex: 100,
         }}
       >
@@ -410,8 +407,7 @@ export default function ScribeDashboard() {
           <View style={{
             backgroundColor: SURFACE, borderWidth: 1, borderColor: ACCENT_BD,
             borderRadius: 18, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12,
-            shadowColor: ACCENT, shadowOffset: { width: 0, height: 8 },
-            shadowOpacity: 0.18, shadowRadius: 18, elevation: 8,
+            boxShadow: shadowCss(ACCENT, 0.18, 0, 8, 18),
           }}>
             <View style={{
               width: 40, height: 40, borderRadius: 12,

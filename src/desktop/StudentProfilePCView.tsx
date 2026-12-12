@@ -236,11 +236,6 @@ export default function StudentProfilePCView({
     borderColor: 'rgba(255, 255, 255, 0.85)',
     borderTopColor: 'rgba(255, 255, 255, 0.98)',
     borderLeftColor: 'rgba(255, 255, 255, 0.9)',
-    shadowColor: '#2563eb',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.06,
-    shadowRadius: 28,
-    elevation: 6,
     boxShadow: '0 12px 36px 0 rgba(37, 99, 235, 0.08), inset 0 1px 2px 0 rgba(255, 255, 255, 0.95)',
   };
 
@@ -279,8 +274,8 @@ export default function StudentProfilePCView({
               width: 28, height: 28, borderRadius: 10,
               backgroundColor: '#2563eb', borderWidth: 2, borderColor: '#ffffff',
               alignItems: 'center', justifyContent: 'center',
-              shadowColor: '#2563eb', shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.3, shadowRadius: 4, elevation: 4,
+              boxShadow: '0px 2px 4px rgba(37,99,235,0.3)',
+              zIndex: 4,
             }}>
               <Feather name="camera" size={13} color="#ffffff" />
             </View>
@@ -327,7 +322,7 @@ export default function StudentProfilePCView({
               backgroundColor: hovered ? '#1d4ed8' : '#2563eb',
               paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14,
               cursor: 'pointer' as any,
-              shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8,
+              boxShadow: '0px 4px 8px rgba(37,99,235,0.2)',
             })}
           >
             <Feather name="upload" size={15} color="#ffffff" />
@@ -450,8 +445,7 @@ export default function StudentProfilePCView({
               backgroundColor: hovered ? '#1d4ed8' : '#2563eb',
               paddingVertical: 14, borderRadius: 14,
               alignItems: 'center', justifyContent: 'center',
-              shadowColor: '#2563eb', shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: 0.2, shadowRadius: 10, elevation: 4,
+              boxShadow: '0px 6px 10px rgba(37,99,235,0.2)',
               marginTop: 10,
               cursor: 'pointer' as any,
             })}

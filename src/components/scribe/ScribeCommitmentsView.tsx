@@ -19,6 +19,7 @@
  */
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, TextInput } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -522,11 +523,7 @@ export default function ScribeCommitmentsView() {
           borderRadius: 20,
           borderWidth: 1.5,
           borderColor: isEmergency ? '#fca5a5' : '#e2e8f0',
-          shadowColor: '#0f172a', 
-          shadowOffset: { width: 0, height: 4 }, 
-          shadowOpacity: 0.05, 
-          shadowRadius: 12, 
-          elevation: 2, 
+          boxShadow: '0px 4px 12px rgba(15,23,42,0.05)', 
           marginBottom: 12,
           overflow: 'hidden'
         }}
@@ -671,11 +668,7 @@ export default function ScribeCommitmentsView() {
                       justifyContent: 'center',
                       flexDirection: 'row',
                       gap: 6,
-                      shadowColor: '#2563eb',
-                      shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.18,
-                      shadowRadius: 6,
-                      elevation: 2,
+                      boxShadow: '0px 4px 6px rgba(37,99,235,0.18)',
                     }}
                     activeOpacity={0.85}
                   >
@@ -714,7 +707,7 @@ export default function ScribeCommitmentsView() {
                       setSelectedExam(exam);
                       setIsDeclarationOpen(true);
                     }}
-                    style={{ width: '100%', backgroundColor: THEME.solid, ...gradient(THEME.buttonGradient), paddingVertical: 11, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8, elevation: 2 }}
+                    style={{ width: '100%', backgroundColor: THEME.solid, ...gradient(THEME.buttonGradient), paddingVertical: 11, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, boxShadow: shadowCss(THEME.shadow, 0.15, 0, 4, 8)}}
                   >
                     <Feather name="file-text" size={12} color="white" />
                     <Text style={{ fontFamily: 'Roboto', color: 'white', fontWeight: '800', fontSize: 12 }}>{t('view_declaration')}</Text>
@@ -882,11 +875,7 @@ export default function ScribeCommitmentsView() {
           borderRadius: 20,
           borderWidth: 1,
           borderColor: '#f1f5f9',
-          shadowColor: '#0f172a',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 10,
-          elevation: 2,
+          boxShadow: '0px 2px 10px rgba(15,23,42,0.04)',
           marginBottom: 12,
         }}>
           {/* Header: Month Selector with Interactive Collapse/Expand */}
@@ -1094,11 +1083,7 @@ export default function ScribeCommitmentsView() {
           borderRadius: 18,
           borderWidth: 1.5,
           borderColor: THEME.cardBorder,
-          shadowColor: THEME.shadow,
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.08,
-          shadowRadius: 10,
-          elevation: 3,
+          boxShadow: shadowCss(THEME.shadow, 0.08, 0, 4, 10),
           marginBottom: 16,
           gap: 4
         }}>
@@ -1116,12 +1101,7 @@ export default function ScribeCommitmentsView() {
                   justifyContent: 'center',
                   backgroundColor: isActive ? THEME.solid : 'transparent',
                   ...(isActive ? gradient(THEME.buttonGradient) : {}),
-                  shadowColor: isActive ? THEME.shadow : 'transparent',
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: isActive ? 0.35 : 0,
-                  shadowRadius: 10,
-                  elevation: isActive ? 4 : 0
-                }}
+                  boxShadow: shadowCss(isActive ? THEME.shadow : 'transparent', isActive ? 0.35 : 0, 0, 4, 10)}}
               >
                 <Text style={{
                   fontFamily: 'Roboto',
@@ -1137,7 +1117,7 @@ export default function ScribeCommitmentsView() {
         </Animated.View>
         {/* Application cards, or an empty state for the current filter */}
         {visibleApps.length === 0 ? (
-          <Animated.View entering={rise(2)} style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, justifyContent: 'center', alignItems: 'center', marginTop: 10 }}>
+          <Animated.View entering={rise(2)} style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.06, 0, 6, 16), justifyContent: 'center', alignItems: 'center', marginTop: 10 }}>
             <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: THEME.soft, ...gradient(THEME.heroGradient), borderWidth: 1, borderColor: THEME.softBorder, alignItems: 'center', justifyContent: 'center' }}>
               <Feather name="inbox" size={26} color={THEME.accentText} />
             </View>
@@ -1190,7 +1170,7 @@ export default function ScribeCommitmentsView() {
         onRequestClose={() => setRatingModalVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 }}>
-          <View style={{ backgroundColor: '#f8fafc', width: '100%', maxWidth: 340, borderRadius: 28, padding: 24, shadowColor: '#64748b', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 3, borderWidth: 1, borderColor: '#e2e8f0' }}>
+          <View style={{ backgroundColor: '#f8fafc', width: '100%', maxWidth: 340, borderRadius: 28, padding: 24, boxShadow: '0px 20px 12px rgba(100,116,139,0.08)', borderWidth: 1, borderColor: '#e2e8f0' }}>
             <View style={{ alignItems: 'center', marginBottom: 16 }}>
               <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: 'rgba(37,99,235,0.09)', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
                 <Feather name="star" size={24} color="#2563eb" />

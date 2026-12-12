@@ -10,6 +10,7 @@ import {
   Animated,
   Easing,
 } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import * as Speech from 'expo-speech';
@@ -736,11 +737,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
             borderWidth: 1,
             borderColor: isSpeaking ? '#3b82f6' : 'rgba(255,255,255,0.1)',
             marginBottom: 26,
-            shadowColor: '#3b82f6',
-            shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: isSpeaking ? 0.3 : 0.05,
-            shadowRadius: 16,
-            elevation: 4,
+            boxShadow: shadowCss('#3b82f6', isSpeaking ? 0.3 : 0.05, 0, 6, 16),
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
@@ -846,11 +843,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
               borderColor: isListening ? '#60a5fa' : '#334155',
               alignItems: 'center',
               justifyContent: 'center',
-              shadowColor: '#2563eb',
-              shadowOffset: { width: 0, height: 8 },
-              shadowOpacity: 0.5,
-              shadowRadius: 20,
-              elevation: 8,
+              boxShadow: '0px 8px 20px rgba(37,99,235,0.5)',
             }}
           >
             <Ionicons name={isListening ? 'mic' : 'mic-outline'} size={44} color="#ffffff" />
@@ -1162,11 +1155,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
               justifyContent: 'center',
               flexDirection: 'row',
               gap: 8,
-              shadowColor: '#10b981',
-              shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: 0.35,
-              shadowRadius: 14,
-              elevation: 5,
+              boxShadow: '0px 6px 14px rgba(16,185,129,0.35)',
             }}
           >
             {submitting ? (

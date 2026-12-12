@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, Modal, TouchableOpacity, Linking } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
 import { useLanguage } from '@/core/translation';
@@ -70,11 +71,8 @@ export function CallSheetModal({
           paddingBottom: 30,
           paddingHorizontal: 24,
           paddingTop: 14,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: -8 },
-          shadowOpacity: 0.12,
-          shadowRadius: 24,
-          elevation: 20,
+          boxShadow: '0px -8px 24px rgba(0,0,0,0.12)',
+          zIndex: 20,
         }}
       >
         {/* Handle bar */}
@@ -263,11 +261,7 @@ export function CallSheetModal({
             alignItems: 'center',
             justifyContent: 'center',
             gap: 10,
-            shadowColor: accentColor,
-            shadowOffset: { width: 0, height: 10 },
-            shadowOpacity: 0.25,
-            shadowRadius: 20,
-            elevation: 10,
+            boxShadow: shadowCss(accentColor, 0.25, 0, 10, 20),
           }}
           activeOpacity={0.85}
         >

@@ -18,6 +18,7 @@
  */
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Linking } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -124,7 +125,7 @@ export default function ScribeAchievementsPage() {
 
       <ScrollView contentContainerStyle={{ padding: 20 }}>
         {/* Overview Stats Header Card */}
-        <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, marginBottom: 24 }}>
+        <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 6px 16px rgba(100,116,139,0.06)', marginBottom: 24 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
             <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(234,179,8,0.12)', alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="trophy" size={22} color="#eab308" />
@@ -172,11 +173,7 @@ export default function ScribeAchievementsPage() {
                   borderWidth: 1.5,
                   borderColor: badge.unlocked ? badge.color : '#e2e8f0',
                   padding: 16,
-                  shadowColor: '#64748b',
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: badge.unlocked ? 0.06 : 0,
-                  shadowRadius: 12,
-                  elevation: badge.unlocked ? 2 : 0,
+                  boxShadow: shadowCss('#64748b', badge.unlocked ? 0.06 : 0, 0, 4, 12),
                   opacity: badge.unlocked ? 1 : 0.65,
                 }}
               >
@@ -225,7 +222,7 @@ export default function ScribeAchievementsPage() {
             <Text style={{ fontFamily: 'Roboto', fontSize: 11, fontWeight: '700', color: '#2563eb' }}>QR Verified</Text>
           </View>
 
-          <View style={{ backgroundColor: '#ffffff', borderRadius: 24, borderWidth: 2, borderColor: '#eab308', padding: 20, shadowColor: '#eab308', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 4 }}>
+          <View style={{ backgroundColor: '#ffffff', borderRadius: 24, borderWidth: 2, borderColor: '#eab308', padding: 20, boxShadow: '0px 6px 16px rgba(234,179,8,0.12)'}}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(37,99,235,0.1)', alignItems: 'center', justifyContent: 'center' }}>
@@ -264,7 +261,7 @@ export default function ScribeAchievementsPage() {
                   alertBox("Certificate Link", certUrl);
                 });
               }}
-              style={{ backgroundColor: '#2563eb', paddingVertical: 12, borderRadius: 14, alignItems: 'center', justifyContent: 'center', shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 10, elevation: 3 }}
+              style={{ backgroundColor: '#2563eb', paddingVertical: 12, borderRadius: 14, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 4px 10px rgba(37,99,235,0.2)'}}
             >
               <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '900', color: '#ffffff' }}>View Verified Certificate PDF 📜</Text>
             </TouchableOpacity>

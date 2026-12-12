@@ -578,7 +578,7 @@ export default function AssignmentRequestForm() {
                 <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#475569' }}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={handleConfirmDateTime}
-                style={{ flex: 1, backgroundColor: '#2563eb', borderRadius: 14, paddingVertical: 12, alignItems: 'center', shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 3 }}>
+                style={{ flex: 1, backgroundColor: '#2563eb', borderRadius: 14, paddingVertical: 12, alignItems: 'center', boxShadow: '0px 4px 8px rgba(37,99,235,0.2)'}}>
                 <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#fff' }}>Confirm</Text>
               </TouchableOpacity>
             </View>
@@ -607,6 +607,6 @@ const s = StyleSheet.create({
   attachIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   removeBtn: { width: 26, height: 26, borderRadius: 8, backgroundColor: 'rgba(100,116,139,0.1)', alignItems: 'center', justifyContent: 'center' },
   pickerBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1.5, borderColor: '#e2e8f0', borderRadius: 14, paddingVertical: 13, backgroundColor: '#f8fafc' },
-  pickerModal: { backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, padding: 22, borderWidth: 1, borderColor: '#f1f5f9', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 20, elevation: 6 },
+  pickerModal: { backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, padding: 22, borderWidth: 1, borderColor: '#f1f5f9', boxShadow: '0px 0px 20px rgba(0,0,0,0.12)'},
   navBtn: { padding: 8, backgroundColor: '#f8fafc', borderRadius: 10, borderWidth: 1, borderColor: '#e2e8f0' },
 });

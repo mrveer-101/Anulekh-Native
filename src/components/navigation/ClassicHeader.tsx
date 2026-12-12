@@ -19,6 +19,7 @@ import {
   StyleProp,
   ViewStyle,
 } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '@/core/translation';
@@ -76,11 +77,7 @@ export function ClassicHeader({
           backgroundColor: '#ffffff',
           borderBottomWidth: 1,
           borderBottomColor: 'rgba(0,0,0,0.06)',
-          shadowColor: '#0f172a',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.05,
-          shadowRadius: 12,
-          elevation: 4,
+          boxShadow: '0px 4px 12px rgba(15,23,42,0.05)',
           zIndex: 10,
         },
         style,
@@ -166,11 +163,7 @@ export function ClassicHeader({
               borderColor: isNotificationActive ? '#0f172a' : '#cbd5e1',
               alignItems: 'center',
               justifyContent: 'center',
-              shadowColor: '#0f172a',
-              shadowOffset: { width: 0, height: isNotificationActive ? 4 : 2 },
-              shadowOpacity: isNotificationActive ? 0.25 : 0.08,
-              shadowRadius: isNotificationActive ? 8 : 6,
-              elevation: isNotificationActive ? 4 : 2,
+              boxShadow: shadowCss('#0f172a', isNotificationActive ? 0.25 : 0.08, 0, isNotificationActive ? 4 : 2, isNotificationActive ? 8 : 6),
               position: 'relative',
             }}
           >
@@ -223,11 +216,7 @@ export function ClassicHeader({
               alignItems: 'center',
               justifyContent: 'center',
               overflow: 'hidden',
-              shadowColor: '#0f172a',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.08,
-              shadowRadius: 8,
-              elevation: 3,
+              boxShadow: '0px 2px 8px rgba(15,23,42,0.08)',
               position: 'relative',
             }}
           >

@@ -141,7 +141,7 @@ const TRANSLATIONS: Record<string, {
 };
 
 // Header buttons: ~44px touch targets with light brand tints (blue = language/back, orange = skip).
-// Solid tints rather than translucent ones, so Android elevation shadows render cleanly.
+// Solid tints; each colour variant has its own soft boxShadow (no Android elevation).
 const HEADER_BUTTON = {
   flexDirection: 'row',
   alignItems: 'center',
@@ -150,14 +150,10 @@ const HEADER_BUTTON = {
   paddingHorizontal: 14,
   borderRadius: 14,
   borderWidth: 1.5,
-  shadowOffset: { width: 0, height: 3 },
-  shadowOpacity: 0.14,
-  shadowRadius: 8,
-  elevation: 3,
 } as const;
 /** Colour variants of HEADER_BUTTON plus the matching text style / colours. */
-const HEADER_BUTTON_BLUE = { ...HEADER_BUTTON, backgroundColor: '#EAF1FF', borderColor: '#BFD3FB', shadowColor: '#2563eb' };
-const HEADER_BUTTON_ORANGE = { ...HEADER_BUTTON, backgroundColor: '#FFF1E5', borderColor: '#FDC9A3', shadowColor: '#ea580c' };
+const HEADER_BUTTON_BLUE = { ...HEADER_BUTTON, backgroundColor: '#EAF1FF', borderColor: '#BFD3FB', boxShadow: '0px 3px 8px rgba(37,99,235,0.14)' };
+const HEADER_BUTTON_ORANGE = { ...HEADER_BUTTON, backgroundColor: '#FFF1E5', borderColor: '#FDC9A3', boxShadow: '0px 3px 8px rgba(234,88,12,0.14)' };
 const HEADER_BUTTON_TEXT = { fontWeight: '800', fontSize: 15 } as const;
 const HEADER_BLUE_TEXT = '#1d4ed8';
 const HEADER_ORANGE_TEXT = '#c2410c';
@@ -378,8 +374,7 @@ export default function OnboardingCarousel() {
             backgroundColor: '#ffffff',
             borderWidth: 1.5, borderColor: '#e2e8f0',
             borderRadius: 28, padding: 32, alignItems: 'center',
-            shadowColor: '#64748b', shadowOffset: { width: 0, height: 12 },
-            shadowOpacity: 0.08, shadowRadius: 24, elevation: 5,
+            boxShadow: '0px 12px 24px rgba(100,116,139,0.08)',
             width: '100%', maxWidth: 340, alignSelf: 'center',
             minHeight: 400, justifyContent: 'center',
           }}>
@@ -411,8 +406,7 @@ export default function OnboardingCarousel() {
             backgroundColor: '#ffffff',
             borderWidth: 1.5, borderColor: '#e2e8f0',
             borderRadius: 28, padding: 32, alignItems: 'center',
-            shadowColor: '#2563eb', shadowOffset: { width: 0, height: 12 },
-            shadowOpacity: 0.08, shadowRadius: 24, elevation: 5,
+            boxShadow: '0px 12px 24px rgba(37,99,235,0.08)',
             width: '100%', maxWidth: 340, alignSelf: 'center',
             minHeight: 400, justifyContent: 'center',
           }}>
@@ -459,8 +453,7 @@ export default function OnboardingCarousel() {
             backgroundColor: '#ffffff',
             borderWidth: 1.5, borderColor: '#e2e8f0',
             borderRadius: 28, padding: 32, alignItems: 'center',
-            shadowColor: '#10b981', shadowOffset: { width: 0, height: 12 },
-            shadowOpacity: 0.08, shadowRadius: 24, elevation: 5,
+            boxShadow: '0px 12px 24px rgba(16,185,129,0.08)',
             width: '100%', maxWidth: 340, alignSelf: 'center',
             minHeight: 400, justifyContent: 'center',
           }}>
@@ -505,8 +498,7 @@ export default function OnboardingCarousel() {
             backgroundColor: '#ffffff',
             borderWidth: 1.5, borderColor: '#e2e8f0',
             borderRadius: 28, padding: 32, alignItems: 'center',
-            shadowColor: '#64748b', shadowOffset: { width: 0, height: 12 },
-            shadowOpacity: 0.08, shadowRadius: 24, elevation: 5,
+            boxShadow: '0px 12px 24px rgba(100,116,139,0.08)',
             width: '100%', maxWidth: 340, alignSelf: 'center',
             minHeight: 450, justifyContent: 'center',
           }}>
@@ -589,11 +581,7 @@ export default function OnboardingCarousel() {
               borderRadius: 18,
               alignItems: 'center',
               justifyContent: 'center',
-              shadowColor: '#2563eb',
-              shadowOffset: { width: 0, height: 8 },
-              shadowOpacity: 0.3,
-              shadowRadius: 16,
-              elevation: 6,
+              boxShadow: '0px 8px 16px rgba(37,99,235,0.3)',
             }}
             accessible={true}
             accessibilityRole="button"

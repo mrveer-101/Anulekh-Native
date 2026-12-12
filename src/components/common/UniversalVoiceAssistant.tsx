@@ -312,11 +312,7 @@ export function UniversalVoiceAssistant() {
                   backgroundColor: isListening ? '#2563eb' : '#4f46e5',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  shadowColor: '#2563eb',
-                  shadowOffset: { width: 0, height: 8 },
-                  shadowOpacity: 0.5,
-                  shadowRadius: 20,
-                  elevation: 12,
+                  boxShadow: '0px 8px 20px rgba(37,99,235,0.5)',
                 }}
               >
                 {isProcessing ? (

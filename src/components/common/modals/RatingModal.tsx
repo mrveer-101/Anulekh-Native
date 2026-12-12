@@ -88,11 +88,7 @@ export function RatingModal({ visible, onClose, exam, onSuccess }: RatingModalPr
           borderRadius: 28,
           paddingHorizontal: 20,
           paddingVertical: 20,
-          shadowColor: '#0F172A',
-          shadowOffset: { width: 0, height: 20 },
-          shadowOpacity: 0.12,
-          shadowRadius: 28,
-          elevation: 16,
+          boxShadow: '0px 20px 28px rgba(15,23,42,0.12)',
           borderWidth: 1,
           borderColor: '#EDF2F7',
         }}>
@@ -110,10 +106,7 @@ export function RatingModal({ visible, onClose, exam, onSuccess }: RatingModalPr
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginRight: 12,
-                shadowColor: '#1676D2',
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.08,
-                shadowRadius: 6,
+                boxShadow: '0px 2px 6px rgba(22,118,210,0.08)',
               }}>
                 <Ionicons name="clipboard" size={26} color="#1676D2" />
                 <Ionicons name="star" size={13} color="#F59E0B" style={{ position: 'absolute', top: 18 }} />
@@ -440,11 +433,7 @@ export function RatingModal({ visible, onClose, exam, onSuccess }: RatingModalPr
               alignItems: 'center',
               justifyContent: 'center',
               gap: 8,
-              shadowColor: '#F07820',
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.25,
-              shadowRadius: 10,
-              elevation: 4,
+              boxShadow: '0px 4px 10px rgba(240,120,32,0.25)',
             }}
           >
             {submittingRating ? (

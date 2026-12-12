@@ -12,6 +12,7 @@
  */
 import React, { useState, useRef } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import HeaderPC from './HeaderPC';
@@ -182,11 +183,7 @@ export default function LandingPC() {
                     backgroundColor: hovered ? '#1d4ed8' : '#2563eb',
                     paddingHorizontal: 32, paddingVertical: 18, borderRadius: 16,
                     flexDirection: 'row', alignItems: 'center', gap: 10,
-                    shadowColor: '#2563eb',
-                    shadowOffset: { width: 0, height: hovered ? 14 : 10 },
-                    shadowOpacity: hovered ? 0.4 : 0.3,
-                    shadowRadius: hovered ? 24 : 20,
-                    elevation: hovered ? 12 : 8,
+                    boxShadow: shadowCss('#2563eb', hovered ? 0.4 : 0.3, 0, hovered ? 14 : 10, hovered ? 24 : 20),
                     cursor: 'pointer' as any,
                     transform: [{ scale: hovered ? 1.03 : 1 }],
                   })}
@@ -243,11 +240,7 @@ export default function LandingPC() {
                   borderWidth: 1.5,
                   borderColor: hovered ? '#2563eb' : 'rgba(226, 232, 240, 0.9)',
                   borderRadius: 28, padding: 28,
-                  shadowColor: '#0f172a',
-                  shadowOffset: { width: 0, height: hovered ? 20 : 16 },
-                  shadowOpacity: hovered ? 0.12 : 0.08,
-                  shadowRadius: hovered ? 44 : 36,
-                  elevation: hovered ? 16 : 12,
+                  boxShadow: shadowCss('#0f172a', hovered ? 0.12 : 0.08, 0, hovered ? 20 : 16, hovered ? 44 : 36),
                   cursor: 'pointer' as any,
                   transform: [{ translateY: hovered ? -4 : 0 }],
                 })}
@@ -336,11 +329,7 @@ export default function LandingPC() {
                   borderColor: hovered ? s.color : 'rgba(226, 232, 240, 0.8)',
                   borderRadius: 20, padding: 24,
                   flexDirection: 'row', alignItems: 'center', gap: 16,
-                  shadowColor: '#0f172a',
-                  shadowOffset: { width: 0, height: hovered ? 8 : 4 },
-                  shadowOpacity: hovered ? 0.08 : 0.03,
-                  shadowRadius: hovered ? 16 : 12,
-                  elevation: hovered ? 4 : 2,
+                  boxShadow: shadowCss('#0f172a', hovered ? 0.08 : 0.03, 0, hovered ? 8 : 4, hovered ? 16 : 12),
                   cursor: 'pointer' as any,
                   transform: [{ translateY: hovered ? -3 : 0 }],
                 })}
@@ -390,11 +379,7 @@ export default function LandingPC() {
                     borderWidth: 1.5,
                     borderColor: hovered ? st.color : 'rgba(226, 232, 240, 0.9)',
                     borderRadius: 24, padding: 32, position: 'relative',
-                    shadowColor: st.color,
-                    shadowOffset: { width: 0, height: hovered ? 12 : 4 },
-                    shadowOpacity: hovered ? 0.15 : 0.03,
-                    shadowRadius: hovered ? 24 : 12,
-                    elevation: hovered ? 8 : 2,
+                    boxShadow: shadowCss(st.color, hovered ? 0.15 : 0.03, 0, hovered ? 12 : 4, hovered ? 24 : 12),
                     cursor: 'pointer' as any,
                     transform: [{ translateY: hovered ? -6 : 0 }],
                   })}

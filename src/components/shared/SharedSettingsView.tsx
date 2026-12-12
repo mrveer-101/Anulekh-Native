@@ -17,6 +17,7 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Image, Pressable, Switch, Modal } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather, FontAwesome5, Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
@@ -66,11 +67,7 @@ const inputStyle = (isFieldEditable = true, inEditMode = false) => {
     color: isCurrentlyEditing ? '#0f172a' : '#475569',
     fontWeight: '600' as const,
     ...(isCurrentlyEditing ? {
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.05,
-      shadowRadius: 3,
-      elevation: 1,
+      boxShadow: '0px 1px 3px rgba(0,0,0,0.05)',
     } : {}),
   };
 };
@@ -813,11 +810,7 @@ export default function SharedSettingsView() {
         justifyContent: 'space-between',
         borderWidth: 1,
         borderColor: theme.softBorder,
-        shadowColor: theme.shadow,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.12,
-        shadowRadius: 18,
-        elevation: 4,
+        boxShadow: shadowCss(theme.shadow, 0.12, 0, 8, 18),
         marginTop: 12,
         marginBottom: 16,
       }, gradient(theme.heroGradient)]}>
@@ -833,11 +826,7 @@ export default function SharedSettingsView() {
             alignItems: 'center',
             justifyContent: 'center',
             overflow: 'hidden',
-            shadowColor: theme.shadow,
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.15,
-            shadowRadius: 10,
-            elevation: 3,
+            boxShadow: shadowCss(theme.shadow, 0.15, 0, 4, 10),
           }}>
             {profilePhoto ? (
               <Image source={{ uri: profilePhoto }} style={{ width: '100%', height: '100%' }} />
@@ -1269,7 +1258,7 @@ export default function SharedSettingsView() {
 
         {/* Language options; choosing one calls changeLanguage (core/translation) and closes the list */}
         {isLangDropdownOpen && (
-          <View style={{ marginTop: 8, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: theme.softBorder, borderRadius: 14, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 3, overflow: 'hidden' }}>
+          <View style={{ marginTop: 8, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: theme.softBorder, borderRadius: 14, boxShadow: shadowCss(theme.shadow, 0.08, 0, 4, 10), overflow: 'hidden' }}>
             {(['English', 'Hindi', 'Gujarati'] as LanguageType[]).map((l) => (
               <TouchableOpacity
                 key={l}
@@ -1327,11 +1316,7 @@ export default function SharedSettingsView() {
               borderRadius: 9,
               alignItems: 'center',
               backgroundColor: notifSubTab === 'settings' ? '#ffffff' : 'transparent',
-              shadowColor: notifSubTab === 'settings' ? '#000' : 'transparent',
-              shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: notifSubTab === 'settings' ? 0.08 : 0,
-              shadowRadius: 2,
-              elevation: notifSubTab === 'settings' ? 1 : 0,
+              boxShadow: shadowCss(notifSubTab === 'settings' ? '#000' : 'transparent', notifSubTab === 'settings' ? 0.08 : 0, 0, 1, 2),
             }}
           >
             <Text style={{
@@ -1351,11 +1336,7 @@ export default function SharedSettingsView() {
               borderRadius: 9,
               alignItems: 'center',
               backgroundColor: notifSubTab === 'test' ? '#ffffff' : 'transparent',
-              shadowColor: notifSubTab === 'test' ? '#000' : 'transparent',
-              shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: notifSubTab === 'test' ? 0.08 : 0,
-              shadowRadius: 2,
-              elevation: notifSubTab === 'test' ? 1 : 0,
+              boxShadow: shadowCss(notifSubTab === 'test' ? '#000' : 'transparent', notifSubTab === 'test' ? 0.08 : 0, 0, 1, 2),
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -1671,7 +1652,7 @@ export default function SharedSettingsView() {
           accessibilityLabel={updating ? "Saving settings, please wait" : t('save_settings')}
           accessibilityState={{ busy: updating, disabled: updating }}
           activeOpacity={0.85}
-          style={[{ backgroundColor: theme.solid, paddingVertical: 15, borderRadius: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.25, shadowRadius: 14, elevation: 5 }, gradient(theme.buttonGradient)]}
+          style={[{ backgroundColor: theme.solid, paddingVertical: 15, borderRadius: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, boxShadow: shadowCss(theme.shadow, 0.25, 0, 8, 14)}, gradient(theme.buttonGradient)]}
         >
           {updating ? (
             <ActivityIndicator size="small" color="#ffffff" />
@@ -1731,11 +1712,7 @@ export default function SharedSettingsView() {
           width: '100%',
           maxWidth: 420,
           padding: 22,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 10 },
-          shadowOpacity: 0.25,
-          shadowRadius: 20,
-          elevation: 10,
+          boxShadow: '0px 10px 20px rgba(0,0,0,0.25)',
         }}>
           {deleteStep === 1 ? (
             /* ── STEP 1: IMPACT EXPLANATION & 7-DAY HOLD NOTICE ── */
@@ -1925,11 +1902,7 @@ export default function SharedSettingsView() {
           width: '100%',
           maxWidth: 420,
           padding: 22,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 10 },
-          shadowOpacity: 0.25,
-          shadowRadius: 20,
-          elevation: 10,
+          boxShadow: '0px 10px 20px rgba(0,0,0,0.25)',
         }}>
           {forgotStep === 1 ? (
             /* ── STEP 1: SEND VERIFICATION CODE ── */

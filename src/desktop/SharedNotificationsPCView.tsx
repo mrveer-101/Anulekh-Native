@@ -16,6 +16,7 @@
  */
 import React, { useState, useEffect } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
 import { api } from '@/core/api';
@@ -313,11 +314,7 @@ export default function SharedNotificationsPCView({
                       alignItems: 'flex-start',
                       justifyContent: 'space-between',
                       gap: 16,
-                      shadowColor: '#0f172a',
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: isUnread ? 0.04 : 0,
-                      shadowRadius: 8,
-                      elevation: isUnread ? 2 : 0,
+                      boxShadow: shadowCss('#0f172a', isUnread ? 0.04 : 0, 0, 2, 8),
                     }}
                   >
                     {/* Icon Indicator */}

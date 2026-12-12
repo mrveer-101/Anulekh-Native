@@ -15,6 +15,7 @@
  */
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { AnulekhLogo } from '@/components/ui/AnulekhLogo';
@@ -55,11 +56,7 @@ export default function HeaderPC({ activeTab = 'home', onNavigateSection }: Head
       position: 'sticky' as any,
       top: 0,
       zIndex: 100,
-      shadowColor: '#0f172a',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.04,
-      shadowRadius: 16,
-      elevation: 4,
+      boxShadow: '0px 4px 16px rgba(15,23,42,0.04)',
     }}>
       {/* ── Brand Logo + Title (with Hover Animation) ── */}
       <Pressable
@@ -158,11 +155,7 @@ export default function HeaderPC({ activeTab = 'home', onNavigateSection }: Head
             flexDirection: 'row',
             alignItems: 'center',
             gap: 8,
-            shadowColor: '#2563eb',
-            shadowOffset: { width: 0, height: hovered ? 8 : 6 },
-            shadowOpacity: hovered ? 0.35 : 0.25,
-            shadowRadius: hovered ? 16 : 12,
-            elevation: hovered ? 6 : 4,
+            boxShadow: shadowCss('#2563eb', hovered ? 0.35 : 0.25, 0, hovered ? 8 : 6, hovered ? 16 : 12),
             cursor: 'pointer' as any,
             transform: [{ scale: hovered ? 1.04 : 1 }],
           })}

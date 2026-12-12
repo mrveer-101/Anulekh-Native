@@ -28,6 +28,7 @@
  */
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, ScrollView, Linking } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -465,11 +466,7 @@ export default function StudentRequestsView() {
         borderRadius: 20,
         borderWidth: 1.5,
         borderColor: isMatched ? '#a7f3d0' : '#e2e8f0',
-        shadowColor: '#0f172a',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 12,
-        elevation: 2,
+        boxShadow: '0px 4px 12px rgba(15,23,42,0.05)',
         marginBottom: 12,
         padding: 16,
       }}>
@@ -520,12 +517,7 @@ export default function StudentRequestsView() {
               paddingVertical: 5,
               borderRadius: 12,
               gap: 5,
-              shadowColor: '#2563eb',
-              shadowOffset: { width: 0, height: 3 },
-              shadowOpacity: 0.2,
-              shadowRadius: 6,
-              elevation: 3
-            }}
+              boxShadow: '0px 3px 6px rgba(37,99,235,0.2)'}}
           >
             <Text style={{ fontFamily: 'Roboto', fontSize: 11.5, fontWeight: '900', color: '#ffffff' }}>
               {isExpanded ? 'Collapse' : 'Details'}
@@ -591,8 +583,7 @@ export default function StudentRequestsView() {
                       flex: 1, backgroundColor: '#10b981',
                       borderRadius: 12, paddingVertical: 11,
                       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-                      shadowColor: '#10b981', shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.15, shadowRadius: 8, elevation: 3,
+                      boxShadow: '0px 4px 8px rgba(16,185,129,0.15)',
                     }}
                     activeOpacity={0.85}
                   >
@@ -614,8 +605,7 @@ export default function StudentRequestsView() {
                       flex: 1, backgroundColor: '#2563eb',
                       borderRadius: 12, paddingVertical: 11,
                       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-                      shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.15, shadowRadius: 8, elevation: 3,
+                      boxShadow: '0px 4px 8px rgba(37,99,235,0.15)',
                     }}
                     activeOpacity={0.85}
                   >
@@ -655,8 +645,7 @@ export default function StudentRequestsView() {
                     backgroundColor: '#4f46e5',
                     alignItems: 'center', justifyContent: 'center',
                     flexDirection: 'row', gap: 6,
-                    shadowColor: '#4f46e5', shadowOffset: { width: 0, height: 4 },
-                    shadowOpacity: 0.15, shadowRadius: 8, elevation: 3,
+                    boxShadow: '0px 4px 8px rgba(79,70,229,0.15)',
                   }}
                   activeOpacity={0.85}
                 >
@@ -747,11 +736,7 @@ export default function StudentRequestsView() {
         borderWidth: 1.5,
         borderColor: THEME.cardBorder,
         padding: 16,
-        shadowColor: THEME.shadow,
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.1,
-        shadowRadius: 14,
-        elevation: 4,
+        boxShadow: shadowCss(THEME.shadow, 0.1, 0, 6, 14),
       }}>
         {/* Row 1: 2 equal-width 50/50 action buttons */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
@@ -798,12 +783,7 @@ export default function StudentRequestsView() {
               ...gradient(THEME.buttonGradient),
               paddingVertical: 10, 
               borderRadius: 14,
-              shadowColor: '#2563eb', 
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.25,
-              shadowRadius: 8,
-              elevation: 3 
-            }}
+              boxShadow: '0px 4px 8px rgba(37,99,235,0.25)'}}
           >
             <Feather name="plus" size={14} color="#fff" />
             <Text style={{ fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#fff' }}>{t('new_request')}</Text>
@@ -825,11 +805,7 @@ export default function StudentRequestsView() {
             paddingVertical: 9,
             borderRadius: 14,
             marginBottom: 12,
-            shadowColor: '#4f46e5',
-            shadowOffset: { width: 0, height: 3 },
-            shadowOpacity: 0.2,
-            shadowRadius: 6,
-            elevation: 3,
+            boxShadow: '0px 3px 6px rgba(79,70,229,0.2)',
           }}
           activeOpacity={0.85}
         >
@@ -887,12 +863,7 @@ export default function StudentRequestsView() {
                   backgroundColor: isActive ? tab.activeBg : tab.inactiveBg,
                   borderWidth: 1.5,
                   borderColor: isActive ? tab.activeBorder : tab.inactiveBorder,
-                  shadowColor: isActive ? tab.activeBg : 'transparent',
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: isActive ? 0.35 : 0,
-                  shadowRadius: 8,
-                  elevation: isActive ? 4 : 0
-                }}
+                  boxShadow: shadowCss(isActive ? tab.activeBg : 'transparent', isActive ? 0.35 : 0, 0, 4, 8)}}
               >
                 <Text style={{
                   fontFamily: 'Roboto',
@@ -924,7 +895,7 @@ export default function StudentRequestsView() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />
         }
         ListEmptyComponent={
-          <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
+          <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.06, 0, 6, 16), alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
             <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: THEME.soft, ...gradient(THEME.heroGradient), borderWidth: 1, borderColor: THEME.softBorder, alignItems: 'center', justifyContent: 'center' }}>
               <Feather name="inbox" size={28} color={THEME.accentText} />
             </View>
@@ -942,7 +913,7 @@ export default function StudentRequestsView() {
                   router.push('/console/student/assignment_form' as any);
                 }
               }}
-              style={{ marginTop: 16, backgroundColor: '#2563eb', ...gradient(THEME.buttonGradient), flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 20, borderRadius: 12, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 3 }}
+              style={{ marginTop: 16, backgroundColor: '#2563eb', ...gradient(THEME.buttonGradient), flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 20, borderRadius: 12, boxShadow: shadowCss(THEME.shadow, 0.2, 0, 4, 8)}}
             >
               <Feather name="plus" size={14} color="#ffffff" />
               <Text style={{ fontFamily: 'Roboto', color: '#fff', fontWeight: '800', fontSize: 12.5 }}>
@@ -1165,7 +1136,7 @@ export default function StudentRequestsView() {
         onRequestClose={() => setInviteModalVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 }}>
-          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 350, borderRadius: 28, padding: 24, shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.15, shadowRadius: 30, elevation: 15, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' }}>
+          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 350, borderRadius: 28, padding: 24, boxShadow: '0px 20px 30px rgba(0,0,0,0.15)', borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' }}>
             
             {/* Icon, title and the target scribe's name */}
             <View style={{ alignItems: 'center', marginBottom: 16 }}>
@@ -1221,7 +1192,7 @@ export default function StudentRequestsView() {
         onRequestClose={() => setProfileModalVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 }}>
-          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.15, shadowRadius: 30, elevation: 15, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' }}>
+          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, overflow: 'hidden', boxShadow: '0px 20px 30px rgba(0,0,0,0.15)', borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' }}>
             
             {/* Modal Header */}
             <View style={{ paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

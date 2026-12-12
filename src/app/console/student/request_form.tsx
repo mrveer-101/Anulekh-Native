@@ -1606,11 +1606,7 @@ export default function ScribeRequestForm() {
               backgroundColor: '#ffffff',
               borderRadius: 22,
               padding: 18,
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 10 },
-              shadowOpacity: 0.15,
-              shadowRadius: 24,
-              elevation: 8,
+              boxShadow: '0px 10px 24px rgba(0,0,0,0.15)',
             }}
           >
             {/* Header */}
@@ -2136,7 +2132,7 @@ function HallTicketScanningAnimation() {
       <Animated.View
         style={{
           position: 'absolute', left: 0, right: 0, height: 2,
-          backgroundColor: '#93c5fd', shadowColor: '#60a5fa', shadowOpacity: 0.8, shadowRadius: 6,
+          backgroundColor: '#93c5fd', boxShadow: '0px 0px 6px rgba(96,165,250,0.8)',
           transform: [{ translateY: scanTranslateY }],
         }}
       />

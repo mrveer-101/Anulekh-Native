@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, TextInput, Platform, Modal } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -635,11 +636,7 @@ export default function ScribeExploreView() {
           borderRadius: 20,
           borderWidth: 1.5,
           borderColor: isEmergency ? '#fca5a5' : (exam.private_scribe_id ? '#fbcfe8' : '#e2e8f0'),
-          shadowColor: '#0f172a', 
-          shadowOffset: { width: 0, height: 4 }, 
-          shadowOpacity: 0.05, 
-          shadowRadius: 12, 
-          elevation: 2, 
+          boxShadow: '0px 4px 12px rgba(15,23,42,0.05)', 
           marginBottom: 12,
           overflow: 'hidden'
         }}
@@ -820,11 +817,7 @@ export default function ScribeExploreView() {
                 justifyContent: 'center',
                 flexDirection: 'row',
                 gap: 6,
-                shadowColor: THEME.shadow,
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.2,
-                shadowRadius: 8,
-                elevation: 2,
+                boxShadow: shadowCss(THEME.shadow, 0.2, 0, 4, 8),
               }}
             >
               <Feather name="file-text" size={13} color="#ffffff" />
@@ -850,11 +843,7 @@ export default function ScribeExploreView() {
           borderRadius: 20,
           borderWidth: 1.5,
           borderColor: '#e2e8f0',
-          shadowColor: '#0f172a', 
-          shadowOffset: { width: 0, height: 4 }, 
-          shadowOpacity: 0.05, 
-          shadowRadius: 12, 
-          elevation: 2, 
+          boxShadow: '0px 4px 12px rgba(15,23,42,0.05)', 
           marginBottom: 12,
           overflow: 'hidden'
         }}
@@ -971,11 +960,7 @@ export default function ScribeExploreView() {
                 justifyContent: 'center',
                 flexDirection: 'row',
                 gap: 6,
-                shadowColor: THEME.shadow,
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.2,
-                shadowRadius: 8,
-                elevation: 2,
+                boxShadow: shadowCss(THEME.shadow, 0.2, 0, 4, 8),
               }}
             >
               <Feather name="file-text" size={13} color="#ffffff" />
@@ -1033,15 +1018,14 @@ export default function ScribeExploreView() {
       {!inShell && <View pointerEvents="none" style={{ position: 'absolute', top: -70, right: -80, width: 240, height: 240, borderRadius: 120, backgroundColor: THEME.orb }} />}
 
       {/* Segment Switcher: Available Exams vs Available Assignments */}
-      <Animated.View entering={rise(0)} style={{ flexDirection: 'row', backgroundColor: '#ffffff', marginHorizontal: inShell ? 0 : 24, marginTop: 16, padding: 4, borderRadius: 16, borderWidth: 1.5, borderColor: THEME.cardBorder, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 3 }}>
+      <Animated.View entering={rise(0)} style={{ flexDirection: 'row', backgroundColor: '#ffffff', marginHorizontal: inShell ? 0 : 24, marginTop: 16, padding: 4, borderRadius: 16, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.08, 0, 4, 10)}}>
         <TouchableOpacity
           onPress={() => setActiveSegment('exams')}
           style={{
             flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6,
             backgroundColor: activeSegment === 'exams' ? THEME.solid : 'transparent',
             ...(activeSegment === 'exams' ? gradient(THEME.buttonGradient) : {}),
-            shadowColor: activeSegment === 'exams' ? THEME.shadow : undefined, shadowOpacity: activeSegment === 'exams' ? 0.2 : 0, shadowRadius: 8, elevation: activeSegment === 'exams' ? 3 : 0
-          }}
+            boxShadow: shadowCss(activeSegment === 'exams' ? THEME.shadow : undefined, activeSegment === 'exams' ? 0.2 : 0, 0, 0, 8)}}
           activeOpacity={0.85}
         >
           <Feather name="book-open" size={14} color={activeSegment === 'exams' ? '#ffffff' : '#64748b'} />
@@ -1056,8 +1040,7 @@ export default function ScribeExploreView() {
             flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6,
             backgroundColor: activeSegment === 'assignments' ? THEME.solid : 'transparent',
             ...(activeSegment === 'assignments' ? gradient(THEME.buttonGradient) : {}),
-            shadowColor: activeSegment === 'assignments' ? THEME.shadow : undefined, shadowOpacity: activeSegment === 'assignments' ? 0.2 : 0, shadowRadius: 8, elevation: activeSegment === 'assignments' ? 3 : 0
-          }}
+            boxShadow: shadowCss(activeSegment === 'assignments' ? THEME.shadow : undefined, activeSegment === 'assignments' ? 0.2 : 0, 0, 0, 8)}}
           activeOpacity={0.85}
         >
           <Feather name="file-text" size={14} color={activeSegment === 'assignments' ? '#ffffff' : '#64748b'} />
@@ -1082,11 +1065,7 @@ export default function ScribeExploreView() {
           paddingLeft: 14,
           paddingRight: 8,
           height: 48,
-          shadowColor: THEME.shadow,
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.06,
-          shadowRadius: 10,
-          elevation: 2,
+          boxShadow: shadowCss(THEME.shadow, 0.06, 0, 4, 10),
         }}>
           {/* 1. Left: Search Box Input */}
           <TextInput
@@ -1294,11 +1273,7 @@ export default function ScribeExploreView() {
                     height: 18,
                     borderRadius: 9,
                     backgroundColor: '#ffffff',
-                    shadowColor: '#000',
-                    shadowOffset: { width: 0, height: 1 },
-                    shadowOpacity: 0.2,
-                    shadowRadius: 2,
-                    elevation: 2,
+                    boxShadow: '0px 1px 2px rgba(0,0,0,0.2)',
                   }} />
                 </TouchableOpacity>
               </View>
@@ -1498,7 +1473,7 @@ export default function ScribeExploreView() {
               </Text>
               
               {filteredExams.length === 0 ? (
-                <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.06, 0, 6, 16), alignItems: 'center', justifyContent: 'center' }}>
                   <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: THEME.soft, ...gradient(THEME.heroGradient), borderWidth: 1, borderColor: THEME.softBorder, alignItems: 'center', justifyContent: 'center' }}>
                     <Feather name="search" size={24} color={THEME.accentText} />
                   </View>
@@ -1519,7 +1494,7 @@ export default function ScribeExploreView() {
             </Text>
             
             {filteredAssignments.length === 0 ? (
-              <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.06, 0, 6, 16), alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: THEME.soft, ...gradient(THEME.heroGradient), borderWidth: 1, borderColor: THEME.softBorder, alignItems: 'center', justifyContent: 'center' }}>
                   <Feather name="search" size={24} color={THEME.accentText} />
                 </View>
@@ -1580,11 +1555,7 @@ export default function ScribeExploreView() {
               backgroundColor: '#ffffff',
               borderRadius: 22,
               padding: 18,
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 10 },
-              shadowOpacity: 0.15,
-              shadowRadius: 24,
-              elevation: 8,
+              boxShadow: '0px 10px 24px rgba(0,0,0,0.15)',
             }}
           >
             {/* Modal Header */}
@@ -1835,11 +1806,7 @@ export default function ScribeExploreView() {
               backgroundColor: '#ffffff',
               borderRadius: 22,
               padding: 20,
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 10 },
-              shadowOpacity: 0.15,
-              shadowRadius: 24,
-              elevation: 8,
+              boxShadow: '0px 10px 24px rgba(0,0,0,0.15)',
             }}
           >
             {/* Modal Header */}

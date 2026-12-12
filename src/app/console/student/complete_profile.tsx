@@ -355,11 +355,7 @@ export default function StudentCompleteProfileForm() {
                       borderWidth: 1.5,
                       borderColor: '#f1f5f9',
                       borderRadius: 14,
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: 0.05,
-                      shadowRadius: 5,
-                      elevation: 2,
+                      boxShadow: '0px 2px 5px rgba(0,0,0,0.05)',
                       overflow: 'hidden'
                     }}>
                       {DOCUMENT_TYPES.map((item) => (
@@ -484,11 +480,7 @@ export default function StudentCompleteProfileForm() {
                     borderWidth: 1.5,
                     borderColor: '#f1f5f9',
                     borderRadius: 14,
-                    shadowColor: '#000',
-                    shadowOffset: { width: 0, height: 2 },
-                    shadowOpacity: 0.05,
-                    shadowRadius: 5,
-                    elevation: 2,
+                    boxShadow: '0px 2px 5px rgba(0,0,0,0.05)',
                     maxHeight: 180,
                     overflow: 'hidden'
                   }}>

@@ -462,8 +462,7 @@ export default function ViewApplicationsPage() {
               backgroundColor: '#F8FAFC',
               borderWidth: 2, borderColor: '#F8FAFC',
               alignItems: 'center', justifyContent: 'center',
-              shadowColor: '#0F172A', shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.08, shadowRadius: 10, elevation: 4,
+              boxShadow: '0px 4px 10px rgba(15,23,42,0.08)',
               overflow: 'hidden',
             }}
           >
@@ -737,7 +736,7 @@ export default function ViewApplicationsPage() {
         onRequestClose={() => setProfileModalVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 }}>
-          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.15, shadowRadius: 30, elevation: 15, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' }}>
+          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, overflow: 'hidden', boxShadow: '0px 20px 30px rgba(0,0,0,0.15)', borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' }}>
             
             {/* Modal Header */}
             <View style={{ paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -875,11 +874,7 @@ export default function ViewApplicationsPage() {
             backgroundColor: '#ffffff',
             borderTopWidth: 1,
             borderTopColor: 'rgba(0,0,0,0.05)',
-            shadowColor: '#0f172a',
-            shadowOffset: { width: 0, height: -3 },
-            shadowOpacity: 0.04,
-            shadowRadius: 12,
-            elevation: 6,
+            boxShadow: '0px -3px 12px rgba(15,23,42,0.04)',
             zIndex: 100,
           }}
         >

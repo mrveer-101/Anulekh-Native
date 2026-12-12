@@ -15,6 +15,7 @@
  */
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -496,11 +497,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
             padding: 16,
             borderWidth: 1,
             borderColor: THEME.softBorder,
-            shadowColor: THEME.shadow,
-            shadowOffset: { width: 0, height: 8 },
-            shadowOpacity: 0.12,
-            shadowRadius: 18,
-            elevation: 4,
+            boxShadow: shadowCss(THEME.shadow, 0.12, 0, 8, 18),
           }}
         >
           {/* "Student Portal" label and "Hello <first name>" greeting */}
@@ -530,11 +527,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
               borderColor: '#ffffff',
               alignItems: 'center',
               justifyContent: 'center',
-              shadowColor: BLUE,
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.15,
-              shadowRadius: 8,
-              elevation: 3,
+              boxShadow: shadowCss(BLUE, 0.15, 0, 4, 8),
             }}>
               <FontAwesome5 name="user-graduate" size={18} color={BLUE} importantForAccessibility="no" accessibilityElementsHidden={true} />
             </View>
@@ -567,7 +560,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
         <View
           accessible={true}
           accessibilityLabel={`${t('complete_profile')}. ${t('profile_onboarding_desc')}`}
-          style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#fef3c7', padding: 20, borderRadius: 24, shadowColor: '#d97706', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.1, shadowRadius: 16, elevation: 3, marginBottom: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+          style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#fef3c7', padding: 20, borderRadius: 24, boxShadow: '0px 6px 16px rgba(217,119,6,0.1)', marginBottom: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
         >
           <View style={{ flex: 1, paddingRight: 16 }}>
             <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '800', color: '#92400e' }}>{t('complete_profile')}</Text>
@@ -597,7 +590,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
         <View
           accessible={true}
           accessibilityLabel={`${t('verification_pending')}. ${t('verification_pending_desc')}`}
-          style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#dbeafe', padding: 20, borderRadius: 24, shadowColor: '#2563eb', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.1, shadowRadius: 16, elevation: 3, marginBottom: 20 }}
+          style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#dbeafe', padding: 20, borderRadius: 24, boxShadow: '0px 6px 16px rgba(37,99,235,0.1)', marginBottom: 20 }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 }}>
             <Feather name="clock" size={18} color={BLUE} importantForAccessibility="no" accessibilityElementsHidden={true} />
@@ -664,8 +657,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
             alignItems: 'center',
             justifyContent: 'space-around',
             marginBottom: 20,
-            shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.08, shadowRadius: 16, elevation: 3,
+            boxShadow: shadowCss(THEME.shadow, 0.08, 0, 6, 16),
           }}
         >
           {/* Exams Stats (Blue) */}
@@ -741,11 +733,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
               justifyContent: 'center', 
               flexDirection: 'row', 
               gap: 8, 
-              shadowColor: BLUE,
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.22,
-              shadowRadius: 10,
-              elevation: 4,
+              boxShadow: shadowCss(BLUE, 0.22, 0, 4, 10),
             }}
             activeOpacity={0.85}
           >
@@ -787,11 +775,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
               justifyContent: 'center', 
               flexDirection: 'row', 
               gap: 7, 
-              shadowColor: '#4f46e5',
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.22,
-              shadowRadius: 10,
-              elevation: 4,
+              boxShadow: '0px 4px 10px rgba(79,70,229,0.22)',
             }}
             activeOpacity={0.85}
           >
@@ -848,8 +832,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
                 padding: 24, borderRadius: 24,
                 borderWidth: 1.5, borderColor: THEME.cardBorder,
                 alignItems: 'center', justifyContent: 'center',
-                shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 },
-                shadowOpacity: 0.08, shadowRadius: 16, elevation: 2,
+                boxShadow: shadowCss(THEME.shadow, 0.08, 0, 6, 16),
               }}>
                 <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: THEME.soft, ...gradient(THEME.heroGradient), borderWidth: 1, borderColor: THEME.softBorder, alignItems: 'center', justifyContent: 'center' }}>
                   <Feather name="calendar" size={24} color={THEME.accentText} importantForAccessibility="no" accessibilityElementsHidden={true} />
@@ -929,11 +912,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
           borderColor: THEME.cardBorder,
           padding: 20,
           borderRadius: 24,
-          shadowColor: THEME.shadow,
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.07,
-          shadowRadius: 10,
-          elevation: 1.5,
+          boxShadow: shadowCss(THEME.shadow, 0.07, 0, 6, 10),
           marginTop: 10,
           marginBottom: 20,
           flexDirection: 'row',

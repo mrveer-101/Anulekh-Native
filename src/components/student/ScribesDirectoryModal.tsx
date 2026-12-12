@@ -20,6 +20,7 @@
  */
 import React, { useState, useEffect } from 'react';
 import { View, Text, Modal, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, FlatList, Platform } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
@@ -375,11 +376,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
             borderColor: '#cbd5e1',
             paddingHorizontal: 14,
             paddingVertical: Platform.OS === 'ios' ? 10 : 6,
-            shadowColor: '#475569',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.08,
-            shadowRadius: 10,
-            elevation: 2,
+            boxShadow: '0px 4px 10px rgba(71,85,105,0.08)',
           }}>
             <Feather name="search" size={18} color="#2563eb" style={{ marginRight: 10 }} />
             <TextInput
@@ -431,11 +428,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
                   borderRadius: 24,
                   borderWidth: 1.5,
                   borderColor: '#cbd5e1',
-                  shadowColor: '#475569',
-                  shadowOffset: { width: 0, height: 6 },
-                  shadowOpacity: 0.1,
-                  shadowRadius: 14,
-                  elevation: 4,
+                  boxShadow: '0px 6px 14px rgba(71,85,105,0.1)',
                   marginBottom: 16,
                   padding: 18,
                 }}>
@@ -500,12 +493,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
                         paddingVertical: 6,
                         borderRadius: 14,
                         gap: 5,
-                        shadowColor: '#2563eb',
-                        shadowOffset: { width: 0, height: 3 },
-                        shadowOpacity: 0.25,
-                        shadowRadius: 6,
-                        elevation: 3
-                      }}
+                        boxShadow: '0px 3px 6px rgba(37,99,235,0.25)'}}
                     >
                       <Text style={{ fontFamily: 'Roboto', fontSize: 11.5, fontWeight: '900', color: '#ffffff' }}>
                         {isExpanded ? 'Collapse' : 'Details'}
@@ -634,8 +622,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
                         borderRadius: 14,
                         alignItems: 'center',
                         justifyContent: 'center',
-                        shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 },
-                        shadowOpacity: 0.25, shadowRadius: 8, elevation: 3,
+                        boxShadow: '0px 4px 8px rgba(37,99,235,0.25)',
                       }}
                       activeOpacity={0.85}
                     >
@@ -653,7 +640,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
         {/* Invitation Picker Sub-Modal */}
         <Modal animationType="fade" transparent={true} visible={showInvitePicker} onRequestClose={() => setShowInvitePicker(false)}>
           <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-            <View style={{ backgroundColor: '#ffffff', width: '100%', maxWidth: 380, borderRadius: 28, padding: 22, borderWidth: 1, borderColor: '#f1f5f9', shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 15, elevation: 5 }}>
+            <View style={{ backgroundColor: '#ffffff', width: '100%', maxWidth: 380, borderRadius: 28, padding: 22, borderWidth: 1, borderColor: '#f1f5f9', boxShadow: '0px 0px 15px rgba(0,0,0,0.1)'}}>
               
               {/* Picker title + close button */}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
@@ -669,13 +656,13 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
               <View style={{ flexDirection: 'row', backgroundColor: '#f1f5f9', padding: 3, borderRadius: 12, marginBottom: 16 }}>
                 <TouchableOpacity
                   onPress={() => setInvitationType('exam')}
-                  style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center', backgroundColor: invitationType === 'exam' ? '#fff' : 'transparent', shadowColor: invitationType === 'exam' ? '#000' : undefined, shadowOpacity: invitationType === 'exam' ? 0.05 : 0, elevation: invitationType === 'exam' ? 2 : 0 }}
+                  style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center', backgroundColor: invitationType === 'exam' ? '#fff' : 'transparent', boxShadow: shadowCss(invitationType === 'exam' ? '#000' : undefined, invitationType === 'exam' ? 0.05 : 0, 0, 0, 0)}}
                 >
                   <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '800', color: invitationType === 'exam' ? '#2563eb' : '#64748b' }}>Exams</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setInvitationType('assignment')}
-                  style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center', backgroundColor: invitationType === 'assignment' ? '#fff' : 'transparent', shadowColor: invitationType === 'assignment' ? '#000' : undefined, shadowOpacity: invitationType === 'assignment' ? 0.05 : 0, elevation: invitationType === 'assignment' ? 2 : 0 }}
+                  style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center', backgroundColor: invitationType === 'assignment' ? '#fff' : 'transparent', boxShadow: shadowCss(invitationType === 'assignment' ? '#000' : undefined, invitationType === 'assignment' ? 0.05 : 0, 0, 0, 0)}}
                 >
                   <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '800', color: invitationType === 'assignment' ? '#2563eb' : '#64748b' }}>Assignments</Text>
                 </TouchableOpacity>
