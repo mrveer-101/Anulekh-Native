@@ -4,7 +4,6 @@
  * Eliminates browser-native window.alert() prompts ("domain says...") across web & mobile,
  * replacing them with a polished, accessible in-app alert dialog block.
  */
-import { Platform } from 'react-native';
 
 export interface AlertButton {
   text?: string;

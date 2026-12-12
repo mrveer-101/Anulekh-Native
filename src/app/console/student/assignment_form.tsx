@@ -143,7 +143,7 @@ export default function AssignmentRequestForm() {
         }
       }
     } catch (err: any) {
-      console.log('Error loading form:', err.message);
+      console.warn('Error loading form:', err.message);
     } finally {
       setLoading(false);
     }

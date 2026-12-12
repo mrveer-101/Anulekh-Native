@@ -58,7 +58,7 @@ const TRANSLATIONS: Record<string, {
   step4Sub: string;
   studentBtn: string;
   scribeBtn: string;
-  slides: Array<{ title: string; desc: string }>;
+  slides: { title: string; desc: string }[];
 }> = {
   English: {
     back: 'Back',

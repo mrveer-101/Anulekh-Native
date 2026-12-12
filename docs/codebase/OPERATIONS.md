@@ -46,7 +46,7 @@ Bump `app.json` `version` / `versionCode` (and backend `LATEST_VERSION*`) for st
 * Plan "today" uses UTC dates; some Plan / chat text is hard-coded Gujarati.
 * Account: gender not saved, Delete Account ignores the server reply.
 * Apply page shows "(null)" when the student's date of birth is missing.
-* Unused code: `services/api/*` (except `client.ts`), kept for a planned refactor.
+* Unused code: the old `services/api/*` domain layer was removed in Dec 2026 (only `client.ts` remains, used by the update checker).
 
 **Infrastructure**
 

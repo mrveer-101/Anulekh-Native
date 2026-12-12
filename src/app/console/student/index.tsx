@@ -30,10 +30,8 @@ import {
   Text,
   TouchableOpacity,
   ActivityIndicator,
-  Animated,
   useWindowDimensions,
   Platform,
-  Image,
   LayoutAnimation,
   UIManager,
 } from 'react-native';
@@ -41,7 +39,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '@/core/translation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { announceForAccessibility } from '@/core/a11y';

@@ -61,7 +61,7 @@ export async function initializeNotificationChannels(): Promise<void> {
         showBadge: true,
       });
 
-      console.log('✅ Android notification channels configured');
+      if (__DEV__) console.log('✅ Android notification channels configured');
     } catch (e) {
       console.warn('Could not set Android notification channel:', e);
     }

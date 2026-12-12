@@ -1318,11 +1318,11 @@ export function useLanguage() {
         try {
           cb(newLang);
         } catch (e) {
-          console.log('Error notifying listener:', e);
+          console.warn('Error notifying listener:', e);
         }
       });
     } catch (e) {
-      console.log('Error writing language to storage:', e);
+      console.warn('Error writing language to storage:', e);
     }
   };
 

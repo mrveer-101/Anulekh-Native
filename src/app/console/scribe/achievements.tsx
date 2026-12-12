@@ -69,7 +69,7 @@ export default function ScribeAchievementsPage() {
 
       setCompletedExamsCount(completed ? completed.length : 0);
     } catch (e) {
-      console.log('Error fetching achievements:', e);
+      console.warn('Error fetching achievements:', e);
     } finally {
       setLoading(false);
     }

@@ -18,7 +18,7 @@
  * Styling is inline (no StyleSheet) using SCRIBE_THEME tokens and gradient() from core/portalTheme.
  */
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, Linking, TextInput } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, TextInput } from 'react-native';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';

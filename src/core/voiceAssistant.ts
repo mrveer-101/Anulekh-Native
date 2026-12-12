@@ -464,7 +464,7 @@ export async function voiceDeleteRequest(): Promise<VoiceActionResult> {
  */
 export async function parseAndExecuteVoiceCommand(rawTranscript: string): Promise<VoiceActionResult> {
   const t = rawTranscript.toLowerCase().trim();
-  console.log(`🎙️ Voice Command Received: "${t}"`);
+  if (__DEV__) console.log(`🎙️ Voice Command Received: "${t}"`);
 
   // 1. Create Exam Request / Find Scribe
   if (

@@ -175,7 +175,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
           }
         }
       } catch (err) {
-        console.log('Rust recommendation engine fallback:', err);
+        console.warn('Rust recommendation engine fallback:', err);
       }
     } catch (e: any) {
       alertBox('Error', e.message || 'Failed to load scribes database.');
@@ -204,7 +204,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
       setStudentRequests(exams || []);
       setStudentAssignments(assignments || []);
     } catch (e: any) {
-      console.log('Error fetching student requests:', e.message);
+      console.warn('Error fetching student requests:', e.message);
     }
   };
 
@@ -225,7 +225,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
         setSentInvites(new Set(data.map((row: any) => row.scribe_id)));
       }
     } catch (e: any) {
-      console.log('Error fetching sent invites:', e.message);
+      console.warn('Error fetching sent invites:', e.message);
     }
   };
 

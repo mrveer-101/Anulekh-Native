@@ -5,8 +5,7 @@
  * Shapes of rows from the `scribe_applications` table (a scribe volunteering
  * for a student's exam request) and the `assignment_requests` table (a
  * student's request for help with an assignment rather than an exam).
- * Re-exported through `@/types` (types/index.ts) and consumed mainly by
- * services/api/applicationService.ts.
+ * Re-exported through `@/types` (types/index.ts).
  */
 
 /**

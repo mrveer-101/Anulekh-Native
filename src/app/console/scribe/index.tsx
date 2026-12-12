@@ -26,9 +26,9 @@ import {
   ActivityIndicator,
   Animated,
   Platform,
-  Image,
   LayoutAnimation,
   UIManager,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -44,7 +44,6 @@ import ScribeExploreView from '@/components/scribe/ScribeExploreView';
 import ScribeCommitmentsView from '@/components/scribe/ScribeCommitmentsView';
 import SharedSettingsView from '@/components/shared/SharedSettingsView';
 import SharedNotificationsView from '@/components/shared/SharedNotificationsView';
-import { useWindowDimensions } from 'react-native';
 import { ConsoleScribePC } from '@/desktop';
 import { DESKTOP_MIN_WIDTH } from '@/desktop/layout';
 import { TabPane } from '@/components/ui/TabPane';

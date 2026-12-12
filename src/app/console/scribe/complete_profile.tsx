@@ -103,7 +103,7 @@ export default function CompleteProfileForm() {
           state = place.region || '';
         }
       } catch (err) {
-        console.log('Native reverseGeocode fallback to Nominatim OSM:', err);
+        console.warn('Native reverseGeocode fallback to Nominatim OSM:', err);
       }
 
       // 2. Fallback to OpenStreetMap Nominatim API (strict City priority, ignoring suburb/area)
@@ -118,7 +118,7 @@ export default function CompleteProfileForm() {
             state = addr.state || '';
           }
         } catch (osmErr) {
-          console.log('OSM Nominatim fetch error:', osmErr);
+          console.warn('OSM Nominatim fetch error:', osmErr);
         }
       }
 

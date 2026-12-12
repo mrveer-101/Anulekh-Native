@@ -14,8 +14,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '@/core/api';
 import {
   triggerLocalNotification,
-  requestNotificationPermissions,
-  initializeNotificationChannels,
 } from '@/core/notifications';
 import * as Notifications from 'expo-notifications';
 import { parseExamDate } from '@/core/examDate';
@@ -114,7 +112,7 @@ export async function schedule24HourExamReminder(exam: {
       });
 
       await AsyncStorage.setItem(reminderKey, reminderTime.toISOString());
-      console.log(`✅ Scheduled 24h exam reminder for exam ${exam.id} at ${reminderTime.toISOString()}`);
+      if (__DEV__) console.log(`✅ Scheduled 24h exam reminder for exam ${exam.id} at ${reminderTime.toISOString()}`);
     }
   } catch (err) {
     console.warn('Could not schedule 24h exam reminder:', err);

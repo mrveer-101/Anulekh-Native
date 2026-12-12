@@ -26,8 +26,7 @@
  * `{ user }` saved under the AsyncStorage key 'local_db_session', and `getSession()` reads it back.
  * Google sign-in is wrapped as `api.auth.signInWithGoogle` (token from core/googleAuth).
  * Other auth flows (OTP signup, password reset, account deletion) are not wrapped here;
- * screens such as app/auth/register.tsx and app/auth/login.tsx call /api/auth/... with fetch directly
- * (or via services/api/*).
+ * screens such as app/auth/register.tsx and app/auth/login.tsx call /api/auth/... with fetch directly.
  *
  * BEHAVIOUR NOTES (worth knowing before relying on it)
  *   - Nothing ever throws: network/HTTP failures resolve to `{ data: null, error: <string> }`.

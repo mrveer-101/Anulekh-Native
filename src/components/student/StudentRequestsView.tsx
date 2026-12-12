@@ -27,7 +27,7 @@
  * come from STUDENT_THEME and `gradient()` in core/portalTheme.ts; cards use fixed status colours.
  */
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, ScrollView, Linking, TextInput, Platform } from 'react-native';
+import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, ScrollView, Linking } from 'react-native';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -48,7 +48,6 @@ import { CallRestrictionBanner } from '@/components/common/CallRestrictionBanner
 import { RatingModal } from '@/components/common/modals/RatingModal';
 import { StudentRequestCard } from '@/components/student/StudentRequestCard';
 import { openVoiceAssistant } from '@/components/common/UniversalVoiceAssistant';
-import { openGoogleMaps } from '@/core/maps';
 
 /**
  * One `exam_requests` row as this screen uses it, plus two fields added client-side in fetchRequests:

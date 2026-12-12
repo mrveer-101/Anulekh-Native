@@ -14,25 +14,23 @@
  * Navigates to complete_profile, request_form, view_applications, common/chat and common/support.
  */
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Modal, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
-import { hoursUntilExam } from '@/core/examDate';
+import { isWithin24HoursOfExam, isExamPast, parseExamDate } from '@/core/examDate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { announceForAccessibility } from '@/core/a11y';
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { gradient, STUDENT_THEME as THEME } from '@/core/portalTheme';
-import { DesktopGrid, useInDesktopShell } from '@/desktop/layout';
+import { useInDesktopShell } from '@/desktop/layout';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
 import { getProfilesByIds } from '@/core/profileLookup';
 import { CallSheetModal } from '@/components/common/modals/CallSheetModal';
 import { RatingModal } from '@/components/common/modals/RatingModal';
 import { StudentRequestCard } from '@/components/student/StudentRequestCard';
-import { isWithin24HoursOfExam, isExamPast, parseExamDate } from '@/core/examDate';
 import { openVoiceAssistant } from '@/components/common/UniversalVoiceAssistant';
 import { showInAppAlert } from '@/core/inAppAlert';
 import { CallRestrictionBanner } from '@/components/common/CallRestrictionBanner';
@@ -204,7 +202,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
       writeScreenCache('student_home', userId, snapshot);
     // Errors are only logged; whatever is on screen (e.g. the cached snapshot) stays.
     } catch (err: any) {
-      console.log('Error fetching student session:', err.message);
+      console.warn('Error fetching student session:', err.message);
     // Always clear the spinner, whether or not there was a cache or the fetch succeeded.
     } finally {
       setLoading(false);

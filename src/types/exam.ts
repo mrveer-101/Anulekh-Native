@@ -5,7 +5,7 @@
 /**
  * Shapes for rows of the backend `exam_requests` table (one row per exam a
  * visually-impaired student needs a scribe for) and the payload used to create one.
- * Re-exported through `types/index.ts`; consumed by `services/api/examService.ts`.
+ * Re-exported through `types/index.ts`.
  * Many screens declare their own local copy of these interfaces instead of importing them.
  */
 

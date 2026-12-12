@@ -14,7 +14,7 @@
  * Navigates to view_applications and common/chat.
  */
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, Linking, ScrollView, useWindowDimensions } from 'react-native';
+import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, ScrollView, useWindowDimensions } from 'react-native';
 import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';

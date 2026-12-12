@@ -4,7 +4,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Platform,
   StyleSheet,
   Pressable,
 } from 'react-native';

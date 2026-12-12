@@ -11,7 +11,7 @@
  * - Reset/Clear and Apply buttons.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, Modal, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, Modal, TouchableOpacity } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 
 export interface DateRangeCalendarModalProps {

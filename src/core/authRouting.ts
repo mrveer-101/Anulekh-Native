@@ -42,7 +42,7 @@ export async function routeAfterSignIn(user: any): Promise<void> {
       }
     }
   } catch (e) {
-    console.log('Non-critical profile lookup catch:', e);
+    console.warn('Non-critical profile lookup catch:', e);
   }
 
   const isScribe = userRole === 'scribe';

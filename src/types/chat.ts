@@ -3,8 +3,7 @@
  */
 /**
  * Row shapes for the `chat_messages` table, the per-exam-request chat between
- * a student and their scribe. Re-exported through `@/types` (types/index.ts)
- * and used by services/api/chatService.ts.
+ * a student and their scribe. Re-exported through `@/types` (types/index.ts).
  */
 
 /**

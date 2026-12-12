@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { alertBox } from '@/core/alertBox';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { openGoogleMaps } from '@/core/maps';
 

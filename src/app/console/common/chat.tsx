@@ -32,7 +32,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
-import { isExamToday, isExamPast, isWithin24HoursOfExam } from '@/core/examDate';
+import { isExamPast, isWithin24HoursOfExam } from '@/core/examDate';
 import { showInAppAlert } from '@/core/inAppAlert';
 import { CallSheetModal } from '@/components/common/modals/CallSheetModal';
 
@@ -43,6 +43,8 @@ import { shareDeclaration } from '@/core/declaration';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import { ChatDoodlePattern } from '@/components/ui/ChatDoodlePattern';
 import { sendActionNotification, setActiveChatRequestId } from '@/core/notificationWatcher';
+
+import { VoiceMessageBubble } from '../../../components/voice_msg/VoiceMessageBubble';
 
 /**
  * A row of the `chat_messages` table.
@@ -64,8 +66,6 @@ interface Message {
   voice_url?: string;
   voice_duration?: number;
 }
-
-import { VoiceMessageBubble } from '../../../components/voice_msg/VoiceMessageBubble';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);

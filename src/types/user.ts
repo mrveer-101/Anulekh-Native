@@ -4,8 +4,7 @@
 
 /**
  * Shared TypeScript shapes for accounts and profiles (re-exported from
- * `types/index.ts`). Used by `services/api/authService.ts` and
- * `services/api/profileService.ts`, which talk to the Rust/Axum backend.
+ * `types/index.ts`).
  * A `User` is the login account; a `UserProfile` holds the personal,
  * accessibility and verification details for that account.
  */

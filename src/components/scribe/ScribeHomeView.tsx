@@ -91,7 +91,7 @@ export default function ScribeHomeView() {
         .update({ is_sos_registered: nextVal ? 1 : 0 })
         .eq('id', user.id);
     } catch (e) {
-      console.log('Error toggling SOS status:', e);
+      console.warn('Error toggling SOS status:', e);
     } finally {
       setTogglingSos(false);
     }
@@ -341,7 +341,7 @@ export default function ScribeHomeView() {
       writeScreenCache('scribe_home', userId, snapshot);
 
     } catch (err: any) {
-      console.log('Error fetching volunteer session:', err.message);
+      console.warn('Error fetching volunteer session:', err.message);
     } finally {
       setLoading(false);
       setRefreshing(false);
