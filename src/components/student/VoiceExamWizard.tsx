@@ -18,7 +18,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { api } from '@/core/api';
 import { announceForAccessibility } from '@/core/a11y';
 import { useLanguage } from '@/core/translation';
-import { playPrompt, speak, stopVoice, normalizeAnswer, isYes, SPEECH_HINTS, type PromptKey } from '@/core/voice';
+import { playPrompt, speak, stopVoice, normalizeAnswer, isYes, SPEECH_HINTS, PROMPTS, type PromptKey } from '@/core/voice';
 
 interface VoiceExamWizardProps {
   profile: any;
@@ -727,12 +727,7 @@ export default function VoiceExamWizard({ profile, onCancel, onSuccess }: VoiceE
               lineHeight: 24,
             }}
           >
-            {step === 'subject' && 'What is the name of your exam or subject?'}
-            {step === 'type' && `What type of exam is ${subject || 'this'}?`}
-            {step === 'date' && 'Which date is the exam scheduled for?'}
-            {step === 'time' && 'What time does the exam start?'}
-            {step === 'venue' && 'Where is your exam center or college?'}
-            {step === 'confirm' && 'Ready to submit! Review your details below:'}
+            {PROMPTS[lang][step]}
           </Text>
 
           {/* Subtext guidelines */}

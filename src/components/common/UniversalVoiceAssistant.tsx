@@ -22,7 +22,7 @@ import {
   ExpoSpeechRecognitionModule,
   useSpeechRecognitionEvent,
 } from 'expo-speech-recognition';
-import { SPEECH_HINTS } from '@/core/voice';
+import { SPEECH_HINTS, phrase } from '@/core/voice';
 import {
   speakAloud,
   stopSpeech,
@@ -45,15 +45,13 @@ export function closeVoiceAssistant() {
   listeners.forEach((fn) => fn(false));
 }
 
-const DEFAULT_GREETING =
-  'Hi! What would you like to do? You can Create Request, Edit Request, Delete Request, or Check Scribe Applications.';
 
 export function UniversalVoiceAssistant() {
   const [visible, setVisible] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [assistantReply, setAssistantReply] = useState(DEFAULT_GREETING);
+  const [assistantReply, setAssistantReply] = useState(() => phrase('ai_greeting'));
 
   // Pulsing animation for microphone orb
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -90,7 +88,7 @@ export function UniversalVoiceAssistant() {
       setVisible(open);
       if (open) {
         setTranscript('');
-        const promptToUse = initialPrompt || DEFAULT_GREETING;
+        const promptToUse = initialPrompt || phrase('ai_greeting');
         setAssistantReply(promptToUse);
         speakAloud(promptToUse);
         startListeningSession();

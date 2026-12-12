@@ -78,6 +78,7 @@ for (const lang of langs) {
   const dir = path.join(ROOT, 'assets/voice', FOLDERS[lang]);
   fs.mkdirSync(dir, { recursive: true });
   for (const [name, text] of Object.entries(prompts[lang])) {
+    if (text.includes('{')) continue; // has names/numbers filled in at runtime: device voice
     const wav = await record(text, lang, key);
     fs.writeFileSync(path.join(dir, `${name}.wav`), wav);
     console.log(`${FOLDERS[lang]}/${name}.wav  ${(wav.length / 1024).toFixed(0)} KB`);

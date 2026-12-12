@@ -14,11 +14,11 @@
 import * as Speech from 'expo-speech';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { apiClient } from '@/services/api/client';
-import type { LanguageType } from '@/core/translation';
+import { getCurrentLanguage, type LanguageType } from '@/core/translation';
 import { VOICE_CLIPS } from '@/core/voiceClips';
 import PROMPT_TEXTS from '@/core/voicePrompts.json';
 
-export type PromptKey = 'subject' | 'type' | 'date' | 'time' | 'venue' | 'confirm' | 'done' | 'retry';
+export type PromptKey = keyof typeof PROMPT_TEXTS.English;
 
 /** Device-TTS locale per app language. */
 export const VOICE_LOCALE: Record<LanguageType, string> = {
@@ -29,6 +29,25 @@ export const VOICE_LOCALE: Record<LanguageType, string> = {
 
 /** Prompt texts (voicePrompts.json). scripts/generate-voice-clips.mjs records exactly these. */
 export const PROMPTS: Record<LanguageType, Record<PromptKey, string>> = PROMPT_TEXTS;
+
+/** Device-TTS locale of the language chosen in the Account tab. */
+export const currentLocale = () => VOICE_LOCALE[getCurrentLanguage()];
+
+/** A prompt in the app language with {placeholders} filled in (names etc. stay as given). */
+export function phrase(key: PromptKey, vars: Record<string, string | number> = {}, lang = getCurrentLanguage()) {
+  let text = PROMPTS[lang]?.[key] || PROMPTS.English[key];
+  for (const [k, v] of Object.entries(vars)) text = text.split(`{${k}}`).join(String(v));
+  return text.replace(/\s{2,}/g, ' ').replace(/\s+([.,?!।])/g, '$1').trim();
+}
+
+/** Recorded clip for an exact fixed prompt text, if one was bundled. */
+function clipFor(text: string): number | undefined {
+  for (const lang of Object.keys(VOICE_CLIPS) as LanguageType[]) {
+    const key = (Object.keys(PROMPTS[lang]) as PromptKey[]).find((k) => PROMPTS[lang][k] === text);
+    if (key && VOICE_CLIPS[lang]?.[key]) return VOICE_CLIPS[lang]![key];
+  }
+  return undefined;
+}
 
 /** Words that mean "yes" in any of the three languages (checked on lower-cased speech). */
 export const YES_WORDS = ['yes', 'yeah', 'confirm', 'submit', 'correct', 'ok', 'okay', 'haan', 'han', 'ha', 'ji', 'हाँ', 'हां', 'जी', 'હા', 'હાં'];
@@ -107,10 +126,27 @@ const onceForCurrent = (onEnd?: () => void) => {
   return () => { if (mine === generation) { generation++; onEnd?.(); } };
 };
 
-/** Speaks free text with the device's best female voice. Calls `onEnd` once when finished. */
-export async function speak(text: string, locale = 'en-IN', onEnd?: () => void) {
+/**
+ * Speaks text: the recorded natural clip when the text is a fixed prompt, otherwise the device's
+ * best female voice for `locale` (default: the app language). Calls `onEnd` once when finished.
+ */
+export async function speak(text: string, locale = currentLocale(), onEnd?: () => void) {
   stopVoice();
   const finish = onceForCurrent(onEnd);
+  const clip = clipFor(text);
+  if (clip) {
+    try {
+      const p = createAudioPlayer(clip);
+      player = p;
+      playerSub = p.addListener('playbackStatusUpdate', (st) => {
+        if (st.didJustFinish) finish();
+      });
+      p.play();
+      return;
+    } catch {
+      // fall through to device TTS
+    }
+  }
   const voice = await pickVoice(locale);
   try {
     Speech.speak(text, { language: locale, voice, pitch: 1.0, rate: 0.95, onDone: finish, onError: finish });
@@ -119,23 +155,9 @@ export async function speak(text: string, locale = 'en-IN', onEnd?: () => void) 
   }
 }
 
-/** Plays a fixed prompt in the app language: bundled clip if present, else device TTS. */
-export function playPrompt(key: PromptKey, lang: LanguageType = 'English', onEnd?: () => void) {
-  const clip = VOICE_CLIPS[lang]?.[key];
-  if (!clip) return speak(PROMPTS[lang][key], VOICE_LOCALE[lang], onEnd);
-
-  stopVoice();
-  const finish = onceForCurrent(onEnd);
-  try {
-    const p = createAudioPlayer(clip);
-    player = p;
-    playerSub = p.addListener('playbackStatusUpdate', (s) => {
-      if (s.didJustFinish) finish();
-    });
-    p.play();
-  } catch {
-    speak(PROMPTS[lang][key], VOICE_LOCALE[lang], onEnd);
-  }
+/** Speaks a fixed prompt in the given app language (recorded clip when bundled). */
+export function playPrompt(key: PromptKey, lang: LanguageType = getCurrentLanguage(), onEnd?: () => void) {
+  return speak(PROMPTS[lang][key], VOICE_LOCALE[lang], onEnd);
 }
 
 // ---------------------------------------------------------------------------

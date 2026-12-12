@@ -10,7 +10,7 @@
  * 6. Intent parser: interprets spoken sentences into concrete actions.
  */
 
-import { speak, stopVoice } from '@/core/voice';
+import { speak, stopVoice, phrase, currentLocale } from '@/core/voice';
 import { api } from '@/core/api';
 import { sendActionNotification } from '@/core/notificationWatcher';
 import { router } from 'expo-router';
@@ -23,8 +23,8 @@ export type VoiceActionResult = {
   data?: any;
 };
 
-/** Speak text aloud with the device's most natural female voice (see core/voice). */
-export async function speakAloud(text: string, language: string = 'en-IN'): Promise<void> {
+/** Speak text aloud in the app language (recorded clip or the device's female voice; see core/voice). */
+export async function speakAloud(text: string, language: string = currentLocale()): Promise<void> {
   await speak(text, language);
 }
 
@@ -40,7 +40,7 @@ export async function voiceCheckScribeApplications(): Promise<VoiceActionResult>
   try {
     const { data: { session } } = await api.auth.getSession();
     if (!session?.user?.id) {
-      const msg = 'Please log in to check your scribe applications.';
+      const msg = phrase('ai_login');
       speakAloud(msg);
       return { success: false, message: msg, spokenResponse: msg, actionType: 'check_scribes' };
     }
@@ -54,7 +54,7 @@ export async function voiceCheckScribeApplications(): Promise<VoiceActionResult>
       .limit(1);
 
     if (examErr || !exams || exams.length === 0) {
-      const msg = "You don't have any active exam requests right now. Would you like to create one?";
+      const msg = phrase('ai_no_requests');
       speakAloud(msg);
       return { success: true, message: msg, spokenResponse: msg, actionType: 'check_scribes' };
     }
@@ -70,7 +70,7 @@ export async function voiceCheckScribeApplications(): Promise<VoiceActionResult>
         .single();
 
       const scribeName = scribeProfile?.official_name || scribeProfile?.full_name || 'Your confirmed scribe';
-      const msg = `You are already matched with ${scribeName} for your ${currentExam.subject || 'exam'}. Calling unlocks 24 hours prior to exam time.`;
+      const msg = phrase('ai_already_matched', { scribe: scribeName, subject: currentExam.subject || '' });
       speakAloud(msg);
       return { success: true, message: msg, spokenResponse: msg, actionType: 'check_scribes', data: currentExam };
     }
@@ -83,7 +83,7 @@ export async function voiceCheckScribeApplications(): Promise<VoiceActionResult>
       .eq('status', 'pending');
 
     if (appErr || !apps || apps.length === 0) {
-      const msg = `No scribes have applied yet for your ${currentExam.subject || 'exam'}. Your request is visible to all nearby volunteers.`;
+      const msg = phrase('ai_no_applicants', { subject: currentExam.subject || '' });
       speakAloud(msg);
       return { success: true, message: msg, spokenResponse: msg, actionType: 'check_scribes', data: [] };
     }
@@ -91,9 +91,10 @@ export async function voiceCheckScribeApplications(): Promise<VoiceActionResult>
     // 3. Format spoken summary
     const count = apps.length;
     const names = apps.map((a: any) => a.scribe_name || 'Volunteer').join(' and ');
+    const subject = currentExam.subject || '';
     const spoken = count === 1
-      ? `You have 1 application for ${currentExam.subject || 'your exam'} from ${names}. You can say "Accept ${apps[0].scribe_name}" to confirm.`
-      : `You have ${count} applications for ${currentExam.subject || 'your exam'} from ${names}. Which scribe would you like to accept?`;
+      ? phrase('ai_apps_one', { subject, names })
+      : phrase('ai_apps_many', { count, subject, names });
 
     speakAloud(spoken);
     return {
@@ -104,7 +105,7 @@ export async function voiceCheckScribeApplications(): Promise<VoiceActionResult>
       data: apps,
     };
   } catch (err: any) {
-    const errorMsg = 'Could not load scribe applications. Please check your network connection.';
+    const errorMsg = phrase('ai_network_error');
     speakAloud(errorMsg);
     return { success: false, message: err?.message || errorMsg, spokenResponse: errorMsg, actionType: 'check_scribes' };
   }
@@ -117,7 +118,7 @@ export async function voiceAcceptScribe(scribeNameQuery: string): Promise<VoiceA
   try {
     const { data: { session } } = await api.auth.getSession();
     if (!session?.user?.id) {
-      const msg = 'Please log in to accept a scribe.';
+      const msg = phrase('ai_login');
       speakAloud(msg);
       return { success: false, message: msg, spokenResponse: msg, actionType: 'accept_scribe' };
     }
@@ -132,7 +133,7 @@ export async function voiceAcceptScribe(scribeNameQuery: string): Promise<VoiceA
       .limit(1);
 
     if (!exams || exams.length === 0) {
-      const msg = 'No pending exam request found to assign a scribe to.';
+      const msg = phrase('ai_no_request');
       speakAloud(msg);
       return { success: false, message: msg, spokenResponse: msg, actionType: 'accept_scribe' };
     }
@@ -147,7 +148,7 @@ export async function voiceAcceptScribe(scribeNameQuery: string): Promise<VoiceA
       .eq('status', 'pending');
 
     if (!apps || apps.length === 0) {
-      const msg = `There are no pending applications for your ${exam.subject} exam.`;
+      const msg = phrase('ai_no_pending_apps', { subject: exam.subject || '' });
       speakAloud(msg);
       return { success: false, message: msg, spokenResponse: msg, actionType: 'accept_scribe' };
     }
@@ -166,7 +167,7 @@ export async function voiceAcceptScribe(scribeNameQuery: string): Promise<VoiceA
 
     if (!targetApp) {
       const available = apps.map((a: any) => a.scribe_name).join(', ');
-      const msg = `I could not find a scribe named "${scribeNameQuery}". Available applicants are: ${available}.`;
+      const msg = phrase('ai_scribe_not_found', { query: scribeNameQuery, available });
       speakAloud(msg);
       return { success: false, message: msg, spokenResponse: msg, actionType: 'accept_scribe' };
     }
@@ -192,7 +193,7 @@ export async function voiceAcceptScribe(scribeNameQuery: string): Promise<VoiceA
     });
 
     const confirmedName = targetApp.scribe_name || 'Your scribe';
-    const msg = `Success! ${confirmedName} is confirmed as your scribe for ${exam.subject || 'your exam'}. You can now chat in the app, and phone calling unlocks 24 hours before your exam.`;
+    const msg = phrase('ai_scribe_confirmed', { scribe: confirmedName, subject: exam.subject || '' });
     speakAloud(msg);
 
     return {
@@ -203,7 +204,7 @@ export async function voiceAcceptScribe(scribeNameQuery: string): Promise<VoiceA
       data: targetApp,
     };
   } catch (err: any) {
-    const errorMsg = 'Failed to accept scribe. Please try again.';
+    const errorMsg = phrase('ai_try_again');
     speakAloud(errorMsg);
     return { success: false, message: err?.message || errorMsg, spokenResponse: errorMsg, actionType: 'accept_scribe' };
   }
@@ -216,7 +217,7 @@ export async function voiceSendMessageToScribe(messageText: string): Promise<Voi
   try {
     const { data: { session } } = await api.auth.getSession();
     if (!session?.user?.id) {
-      const msg = 'Please log in to send a message.';
+      const msg = phrase('ai_login');
       speakAloud(msg);
       return { success: false, message: msg, spokenResponse: msg, actionType: 'send_message' };
     }
@@ -231,7 +232,7 @@ export async function voiceSendMessageToScribe(messageText: string): Promise<Voi
       .limit(1);
 
     if (!exams || exams.length === 0 || !exams[0].scribe_id) {
-      const msg = 'You do not have a confirmed scribe yet to message.';
+      const msg = phrase('ai_no_scribe_yet');
       speakAloud(msg);
       return { success: false, message: msg, spokenResponse: msg, actionType: 'send_message' };
     }
@@ -268,7 +269,7 @@ export async function voiceSendMessageToScribe(messageText: string): Promise<Voi
       requestId: exam.id,
     });
 
-    const msg = `Message sent to your scribe: "${messageText.trim()}".`;
+    const msg = phrase('ai_message_sent', { text: messageText.trim() });
     speakAloud(msg);
 
     return {
@@ -278,7 +279,7 @@ export async function voiceSendMessageToScribe(messageText: string): Promise<Voi
       actionType: 'send_message',
     };
   } catch (err: any) {
-    const errorMsg = 'Could not send chat message. Please try again.';
+    const errorMsg = phrase('ai_try_again');
     speakAloud(errorMsg);
     return { success: false, message: err?.message || errorMsg, spokenResponse: errorMsg, actionType: 'send_message' };
   }
@@ -291,7 +292,7 @@ export async function voiceTriggerEmergencySOS(): Promise<VoiceActionResult> {
   try {
     const { data: { session } } = await api.auth.getSession();
     if (!session?.user?.id) {
-      const msg = 'Please log in to trigger an SOS alert.';
+      const msg = phrase('ai_login');
       speakAloud(msg);
       return { success: false, message: msg, spokenResponse: msg, actionType: 'sos' };
     }
@@ -305,7 +306,7 @@ export async function voiceTriggerEmergencySOS(): Promise<VoiceActionResult> {
       .limit(1);
 
     if (!exams || exams.length === 0) {
-      const msg = 'No exam request found to trigger an SOS for.';
+      const msg = phrase('ai_no_request');
       speakAloud(msg);
       return { success: false, message: msg, spokenResponse: msg, actionType: 'sos' };
     }
@@ -336,7 +337,7 @@ export async function voiceTriggerEmergencySOS(): Promise<VoiceActionResult> {
       await api.from('notifications').insert(notifs);
     }
 
-    const msg = `Emergency SOS alert triggered! All nearby standby scribes have been notified for your ${exam.subject || 'exam'}.`;
+    const msg = phrase('ai_sos_sent', { subject: exam.subject || '' });
     speakAloud(msg);
 
     return {
@@ -346,7 +347,7 @@ export async function voiceTriggerEmergencySOS(): Promise<VoiceActionResult> {
       actionType: 'sos',
     };
   } catch (err: any) {
-    const errorMsg = 'Failed to trigger SOS alert.';
+    const errorMsg = phrase('ai_try_again');
     speakAloud(errorMsg);
     return { success: false, message: err?.message || errorMsg, spokenResponse: errorMsg, actionType: 'sos' };
   }
@@ -356,7 +357,7 @@ export async function voiceTriggerEmergencySOS(): Promise<VoiceActionResult> {
  * 5. Create Request via voice
  */
 export async function voiceCreateRequest(): Promise<VoiceActionResult> {
-  const msg = 'Opening exam scribe request form.';
+  const msg = phrase('ai_open_form');
   speakAloud(msg);
   router.push('/console/student/request_form?mode=voice' as any);
   return {
@@ -374,7 +375,7 @@ export async function voiceEditRequest(): Promise<VoiceActionResult> {
   try {
     const { data: { session } } = await api.auth.getSession();
     if (!session?.user?.id) {
-      const msg = 'Please log in to edit your requests.';
+      const msg = phrase('ai_login');
       speakAloud(msg);
       return { success: false, message: msg, spokenResponse: msg, actionType: 'edit_request' };
     }
@@ -388,26 +389,26 @@ export async function voiceEditRequest(): Promise<VoiceActionResult> {
       .order('id', { ascending: false });
 
     if (error || !exams || exams.length === 0) {
-      const msg = "You don't have any active exam requests to edit right now. Would you like to create a new one?";
+      const msg = phrase('ai_no_requests');
       speakAloud(msg);
       return { success: false, message: msg, spokenResponse: msg, actionType: 'edit_request' };
     }
 
     if (exams.length === 1) {
       const exam = exams[0];
-      const msg = `Opening your exam request for ${exam.subject || 'your exam'} to edit.`;
+      const msg = phrase('ai_open_edit', { subject: exam.subject || '' });
       speakAloud(msg);
       router.push(`/console/student/request_form?id=${exam.id}` as any);
       return { success: true, message: msg, spokenResponse: msg, actionType: 'edit_request', data: exam };
     }
 
     // Multiple requests: navigate to requests tab and prompt
-    const msg = `You have ${exams.length} active requests. Opening your requests tab so you can pick which one to edit.`;
+    const msg = phrase('ai_open_requests_edit', { count: exams.length });
     speakAloud(msg);
     router.push('/console/student?tab=requests' as any);
     return { success: true, message: msg, spokenResponse: msg, actionType: 'edit_request', data: exams };
   } catch (err: any) {
-    const errorMsg = 'Could not load your requests to edit.';
+    const errorMsg = phrase('ai_network_error');
     speakAloud(errorMsg);
     return { success: false, message: err?.message || errorMsg, spokenResponse: errorMsg, actionType: 'edit_request' };
   }
@@ -420,12 +421,12 @@ export async function voiceDeleteRequest(): Promise<VoiceActionResult> {
   try {
     const { data: { session } } = await api.auth.getSession();
     if (!session?.user?.id) {
-      const msg = 'Please log in to manage your requests.';
+      const msg = phrase('ai_login');
       speakAloud(msg);
       return { success: false, message: msg, spokenResponse: msg, actionType: 'delete_request' };
     }
 
-    const msg = 'Opening your requests list. You can tap the Delete button on any request card to remove it.';
+    const msg = phrase('ai_open_requests_delete');
     speakAloud(msg);
     router.push('/console/student?tab=requests' as any);
     return {
@@ -435,7 +436,7 @@ export async function voiceDeleteRequest(): Promise<VoiceActionResult> {
       actionType: 'delete_request',
     };
   } catch (err: any) {
-    const errorMsg = 'Could not open requests to delete.';
+    const errorMsg = phrase('ai_try_again');
     speakAloud(errorMsg);
     return { success: false, message: err?.message || errorMsg, spokenResponse: errorMsg, actionType: 'delete_request' };
   }
@@ -530,7 +531,7 @@ export async function parseAndExecuteVoiceCommand(rawTranscript: string): Promis
     if (!messageBody) {
       // Just open chat screen
       router.push('/console/common/chat' as any);
-      const spoken = 'Opening chat with your scribe.';
+      const spoken = phrase('ai_open_chat');
       speakAloud(spoken);
       return { success: true, message: spoken, spokenResponse: spoken, actionType: 'send_message' };
     }
@@ -544,7 +545,7 @@ export async function parseAndExecuteVoiceCommand(rawTranscript: string): Promis
   }
 
   // 8. Fallback Help
-  const help = 'Hi! What would you like to do? You can Create Request, Edit Request, Delete Request, or Check Scribe Applications.';
+  const help = phrase('ai_greeting');
   speakAloud(help);
   return {
     success: false,
