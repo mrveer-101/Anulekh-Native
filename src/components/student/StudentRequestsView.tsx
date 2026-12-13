@@ -33,6 +33,7 @@ import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
+import { loadIfStale } from '@/core/freshness';
 import { useLanguage } from '@/core/translation';
 import { hoursUntilExam, isWithin24HoursOfExam, isExamPast, isExamToday, parseExamDate } from '@/core/examDate';
 import { showInAppAlert } from '@/core/inAppAlert';
@@ -288,14 +289,14 @@ export default function StudentRequestsView() {
 
   // Preload requests data in background immediately on mount so switching to Requests is instant
   useEffect(() => {
-    fetchRequests();
+    loadIfStale('student_requests', fetchRequests);
   }, []);
 
   // Refresh whenever this tab is focused
   useFocusEffect(
     useCallback(() => {
       if (!isActive) return;
-      fetchRequests();
+      loadIfStale('student_requests', fetchRequests);
     }, [isActive])
   );
   /** Pull-to-refresh handler for the Exams / Assignments lists. */

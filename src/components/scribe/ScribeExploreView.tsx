@@ -6,6 +6,7 @@ import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { subjectIcon } from '@/core/subjectIcon';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
+import { loadIfStale } from '@/core/freshness';
 import { useLanguage } from '@/core/translation';
 import { parseExamDate, isExamDayOver } from '@/core/examDate';
 import DateRangeCalendarModal from '@/components/modals/DateRangeCalendarModal';
@@ -206,14 +207,14 @@ export default function ScribeExploreView() {
 
   // Preload explore opportunities in background immediately on mount
   useEffect(() => {
-    fetchSession();
+    loadIfStale('scribe_explore', fetchSession);
   }, []);
 
   // Refresh whenever the console is focused and this tab is visible
   useFocusEffect(
     useCallback(() => {
       if (!isActive) return;
-      fetchSession();
+      loadIfStale('scribe_explore', fetchSession);
     }, [isActive])
   );
 

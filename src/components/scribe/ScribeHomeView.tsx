@@ -6,6 +6,7 @@ import { Feather, Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/v
 import { subjectIcon } from '@/core/subjectIcon';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
+import { loadIfStale } from '@/core/freshness';
 import { useLanguage } from '@/core/translation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { gradient, SCRIBE_THEME as THEME } from '@/core/portalTheme';
@@ -161,7 +162,7 @@ export default function ScribeHomeView() {
   useFocusEffect(
     useCallback(() => {
       if (!isActive) return;
-      fetchSession();
+      loadIfStale('scribe_home', fetchSession);
     }, [isActive])
   );
 

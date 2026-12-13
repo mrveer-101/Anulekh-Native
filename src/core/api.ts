@@ -41,6 +41,7 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearScreenCache } from '@/core/screenCache';
+import { markAllStale } from '@/core/freshness';
 import { signOutGoogle } from '@/core/googleAuth';
 
 /**
@@ -248,7 +249,10 @@ class QueryBuilder {
       limit: this.limitVal,
       single: this.isSingle
     });
-    if (this.action !== 'select') return sendQuery(body);
+    if (this.action !== 'select') {
+      markAllStale(); // something changed: tabs reload on their next visit
+      return sendQuery(body);
+    }
     // Identical reads made at the same moment (e.g. several tabs loading the profile) share one
     // request. Nothing is cached afterwards, so data is never stale. Each caller gets its own copy.
     let pending = inflightSelects.get(body);
@@ -346,6 +350,7 @@ let memSession: any | null | undefined = undefined;
 /** Saves the session to memory and to AsyncStorage (the only place that writes it). */
 async function saveSession(session: any | null): Promise<void> {
   memSession = session;
+  markAllStale(); // signed in/out: every tab must load again
   if (session) await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(session));
   else await AsyncStorage.removeItem(SESSION_KEY);
 }

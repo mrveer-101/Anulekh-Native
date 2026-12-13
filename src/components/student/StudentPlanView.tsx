@@ -20,6 +20,7 @@ import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
+import { loadIfStale } from '@/core/freshness';
 import { useLanguage } from '@/core/translation';
 import { parseExamDate, isExamPast, isWithin24HoursOfExam } from '@/core/examDate';
 import { schedule24HourExamReminder } from '@/core/notificationWatcher';
@@ -176,7 +177,7 @@ export default function StudentPlanView() {
   useFocusEffect(
     useCallback(() => {
       if (!isActive) return;
-      fetchPlans();
+      loadIfStale('student_plan', fetchPlans);
     }, [isActive])
   );
   /** Pull-to-refresh handler (phone layout): shows the refresh spinner and reloads. */

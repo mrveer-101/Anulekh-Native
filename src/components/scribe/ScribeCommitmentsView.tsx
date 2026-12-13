@@ -25,6 +25,7 @@ import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { subjectIcon } from '@/core/subjectIcon';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
+import { loadIfStale } from '@/core/freshness';
 import { useLanguage } from '@/core/translation';
 import { canScribeWithdraw, isWithin24HoursOfExam } from '@/core/examDate';
 import { openGoogleMaps } from '@/core/maps';
@@ -184,7 +185,7 @@ export default function ScribeCommitmentsView() {
   useFocusEffect(
     useCallback(() => {
       if (!isActive) return;
-      fetchApplications();
+      loadIfStale('scribe_commitments', fetchApplications);
     }, [isActive])
   );
 

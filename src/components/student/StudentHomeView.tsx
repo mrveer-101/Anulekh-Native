@@ -19,6 +19,7 @@ import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
+import { loadIfStale } from '@/core/freshness';
 import { useLanguage } from '@/core/translation';
 import { isWithin24HoursOfExam, isExamPast, parseExamDate } from '@/core/examDate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -124,7 +125,7 @@ export default function StudentHomeView({ hideInlineHero = false }: { hideInline
   useFocusEffect(
     useCallback(() => {
       if (!isActive) return;
-      fetchSession();
+      loadIfStale('student_home', fetchSession);
     }, [isActive])
   );
 
