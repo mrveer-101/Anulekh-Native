@@ -2,10 +2,13 @@
   "expo": {
     "name": "Anulekh",
     "slug": "anulekh",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": ["nativemobile", "anulekh"],
+    "scheme": [
+      "nativemobile",
+      "anulekh"
+    ],
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/images/icon.png",

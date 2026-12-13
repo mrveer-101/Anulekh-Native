@@ -35,7 +35,12 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://anulekh-axum.onrender.com",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "230556106549-32qd7fsj7u93hda8l3oiitah5amhcn5i.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "230556106549-32qd7fsj7u93hda8l3oiitah5amhcn5i.apps.googleusercontent.com",
+        "GRADLE_OPTS": "-Dorg.gradle.jvmargs=\"-Xmx4096m -XX:MaxMetaspaceSize=1024m\" -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true"
+      },
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
       }
     }
   },
