@@ -12,7 +12,9 @@
  *   It is never uploaded to the backend.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Image } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+// Network photos use expo-image: cached on disk and in memory, so they load once.
+import { Image } from 'expo-image';
 import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
 import { api } from '@/core/api';

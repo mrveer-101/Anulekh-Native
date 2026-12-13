@@ -24,7 +24,9 @@
  *   - Bottom tab bar is hidden to provide a focused, full-screen conversation view with a floating input bar.
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, Modal, Image, LayoutAnimation, UIManager } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, Modal, LayoutAnimation, UIManager } from 'react-native';
+// Network photos use expo-image: cached on disk and in memory, so they load once.
+import { Image } from 'expo-image';
 import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';

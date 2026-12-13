@@ -16,7 +16,9 @@
  * in AsyncStorage; the photo URL is cached there too (`profile_photo_<userId>`).
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Image, Pressable, Switch, Modal } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Pressable, Switch, Modal } from 'react-native';
+// Network photos use expo-image: cached on disk and in memory, so they load once.
+import { Image } from 'expo-image';
 import { shadowCss } from '@/core/shadow';
 import { alertBox } from '@/core/alertBox';
 import { Feather, FontAwesome5, Ionicons } from '@expo/vector-icons';

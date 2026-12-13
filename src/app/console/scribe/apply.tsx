@@ -19,7 +19,9 @@
  * Assignment attachments can be previewed in a modal. Not signed in -> redirect to `/auth/login`.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Modal, Image, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Modal, Linking } from 'react-native';
+// Network photos use expo-image: cached on disk and in memory, so they load once.
+import { Image } from 'expo-image';
 import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -749,7 +751,7 @@ export default function ScribeApplyDetailsPage() {
                 <Image 
                   source={{ uri: selectedAttachment.uri }} 
                   style={{ width: '100%', height: '85%' }}
-                  resizeMode="contain" 
+                  contentFit="contain" 
                 />
               ) : (
                 <Text className="text-slate-400 text-sm">Unable to load preview</Text>

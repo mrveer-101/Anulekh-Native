@@ -15,10 +15,11 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Image,
   StyleProp,
   ViewStyle,
 } from 'react-native';
+// Network photos use expo-image: cached on disk and in memory, so they load once.
+import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '@/core/translation';
