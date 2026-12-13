@@ -6,6 +6,7 @@ import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { subjectIcon } from '@/core/subjectIcon';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/core/api';
+import { getStudentReviews } from '@/core/profileLookup';
 import { loadIfStale } from '@/core/freshness';
 import { useLanguage } from '@/core/translation';
 import { parseExamDate, isExamDayOver } from '@/core/examDate';
@@ -255,7 +256,7 @@ export default function ScribeExploreView() {
         api.from('scribe_applications').select('*').eq('scribe_id', userId),
         api.from('exam_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
         api.from('assignment_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
-        api.from('student_reviews').select('student_id, rating_overall'),
+        getStudentReviews(), // remembered for 5 min (core/profileLookup)
         api.from('exam_requests').select('student_id').eq('scribe_id', userId),
       ]);
       if (examsErr) throw examsErr;

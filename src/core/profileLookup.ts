@@ -46,3 +46,20 @@ export async function getProfilesByIds(ids: (string | null | undefined)[]): Prom
   unique.forEach((id) => result.set(id, cache.get(id)?.profile ?? null));
   return result;
 }
+
+/** Student ratings (all `student_reviews`, id + overall score), used to rank open requests for scribes. */
+let studentReviews: { at: number; result: Promise<{ data: any[] | null; error: any }> } | null = null;
+const REVIEWS_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * Same shape as `api.from('student_reviews').select(...)`, but remembered for 5 minutes and shared by
+ * scribe Home and Search, so the whole table is not downloaded on every visit. Failures aren't kept.
+ */
+export function getStudentReviews(): Promise<{ data: any[] | null; error: any }> {
+  if (!studentReviews || Date.now() - studentReviews.at > REVIEWS_TTL_MS) {
+    const result = Promise.resolve(api.from('student_reviews').select('student_id, rating_overall'));
+    studentReviews = { at: Date.now(), result };
+    result.then((r) => { if (r?.error) studentReviews = null; }, () => { studentReviews = null; });
+  }
+  return studentReviews.result;
+}
