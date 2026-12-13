@@ -6,7 +6,7 @@
  * exam or assignment request, and from the invitations list on the scribe Home tab
  * (components/scribe/ScribeHomeView.tsx).
  *
- * Data (via the `supabase` shim, which calls the Rust/Axum backend rather than real Supabase):
+ * Data (via the `api` client, which calls the Rust/Axum backend):
  *   - reads  `profiles` (the signed-in scribe), `exam_requests` or `assignment_requests` (the request),
  *            `scribe_applications` (this scribe's existing application for the request, if any)
  *   - writes `scribe_applications` (new 'pending' application, or invite -> 'accepted' / 'rejected'),
@@ -19,15 +19,21 @@
  * Assignment attachments can be previewed in a modal. Not signed in -> redirect to `/auth/login`.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Modal, Image, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Modal, Linking } from 'react-native';
+// Network photos use expo-image: cached on disk and in memory, so they load once.
+import { Image } from 'expo-image';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { subjectIcon } from '@/core/subjectIcon';
+import { api } from '@/core/api';
 import PolicyModal from '@/components/modals/PolicyModal';
+import { fileLabel, openVerificationDocument } from '@/services/storageService';
 import { useLanguage } from '@/core/translation';
 import { openGoogleMaps } from '@/core/maps';
+import { PortalTabBar } from '@/components/navigation/PortalTabBar';
 
 /**
  * Request details page where a scribe applies to (or responds to an invitation for) an exam or
@@ -89,14 +95,14 @@ export default function ScribeApplyDetailsPage() {
   const fetchExamAndProfile = async () => {
     try {
       // Must be signed in; otherwise go to login.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         router.replace('/auth/login');
         return;
       }
 
       // 1. Fetch Scribe Profile
-      const { data: profileData } = await supabase
+      const { data: profileData } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -107,14 +113,14 @@ export default function ScribeApplyDetailsPage() {
       // 2. Fetch Details based on type
       let examData = null;
       if (type === 'assignment') {
-        const { data } = await supabase
+        const { data } = await api
           .from('assignment_requests')
           .select('*')
           .eq('id', params.id)
           .single();
         examData = data;
       } else {
-        const { data } = await supabase
+        const { data } = await api
           .from('exam_requests')
           .select('*')
           .eq('id', params.id)
@@ -126,7 +132,7 @@ export default function ScribeApplyDetailsPage() {
 
       // 3. Check if Scribe has an active application on this request.
       if (examData) {
-        const { data: existingApps } = await supabase
+        const { data: existingApps } = await api
           .from('scribe_applications')
           .select('*')
           .eq('request_id', examData.id)
@@ -162,7 +168,7 @@ export default function ScribeApplyDetailsPage() {
 
     // Gate 1: only admin-approved (verified) scribes may apply.
     if (profile.verification_status !== 'approved') {
-      Alert.alert(
+      alertBox(
         'Verification Required',
         'Your profile must be approved before you can apply. Please complete your profile.'
       );
@@ -171,7 +177,7 @@ export default function ScribeApplyDetailsPage() {
 
     // Gate 2: the guidelines checkbox must be ticked.
     if (!agreedGuidelines) {
-      Alert.alert(
+      alertBox(
         'Policy Agreement Required',
         'Please agree to the Anulekh Scribe Guidelines & Code of Conduct before applying.'
       );
@@ -182,7 +188,7 @@ export default function ScribeApplyDetailsPage() {
 
     try {
       // Insert application as 'pending' for manual student approval
-      const { error: insertError } = await supabase
+      const { error: insertError } = await api
         .from('scribe_applications')
         .insert({
           request_id: exam.id,
@@ -195,7 +201,7 @@ export default function ScribeApplyDetailsPage() {
       if (insertError) throw insertError;
 
       // Create notification for the Student to manually review
-      await supabase
+      await api
         .from('notifications')
         .insert({
           user_id: exam.student_id,
@@ -215,7 +221,7 @@ export default function ScribeApplyDetailsPage() {
       }, 3000);
 
     } catch (err: any) {
-      Alert.alert('Application Failed', err.message || 'Failed to submit application.');
+      alertBox('Application Failed', err.message || 'Failed to submit application.');
     } finally {
       setSubmitting(false);
     }
@@ -234,7 +240,7 @@ export default function ScribeApplyDetailsPage() {
       if (typeof window !== 'undefined' && typeof window.alert === 'function') {
         window.alert(msg);
       } else {
-        Alert.alert('Policy Agreement Required', msg);
+        alertBox('Policy Agreement Required', msg);
       }
       return;
     }
@@ -242,7 +248,7 @@ export default function ScribeApplyDetailsPage() {
     setSubmitting(true);
     try {
       // 1. Mark this scribe's application as accepted.
-      const { error: appErr } = await supabase
+      const { error: appErr } = await api
         .from('scribe_applications')
         .update({ status: 'accepted' })
         .eq('id', appId);
@@ -251,7 +257,7 @@ export default function ScribeApplyDetailsPage() {
 
       // 2. Lock the request to this scribe.
       const table = type === 'assignment' ? 'assignment_requests' : 'exam_requests';
-      const { error: reqErr } = await supabase
+      const { error: reqErr } = await api
         .from(table)
         .update({ status: 'matched', scribe_id: profile.id })
         .eq('id', exam.id);
@@ -259,7 +265,7 @@ export default function ScribeApplyDetailsPage() {
       if (reqErr) throw reqErr;
 
       // 3. Tell the student (best effort; the result isn't checked).
-      await supabase
+      await api
         .from('notifications')
         .insert({
           user_id: exam.student_id,
@@ -269,10 +275,10 @@ export default function ScribeApplyDetailsPage() {
           created_at: new Date().toISOString()
         });
 
-      Alert.alert('Success', 'You have accepted this invitation.');
+      alertBox('Success', 'You have accepted this invitation.');
       await fetchExamAndProfile();
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to accept invitation.');
+      alertBox('Error', e.message || 'Failed to accept invitation.');
     } finally {
       setSubmitting(false);
     }
@@ -287,7 +293,7 @@ export default function ScribeApplyDetailsPage() {
     if (!appId || !exam) return;
     setSubmitting(true);
     try {
-      const { error: appErr } = await supabase
+      const { error: appErr } = await api
         .from('scribe_applications')
         .update({ status: 'rejected' })
         .eq('id', appId);
@@ -296,12 +302,12 @@ export default function ScribeApplyDetailsPage() {
 
       // Also revert request back to pending and clear scribe assignment & private invite
       const table = type === 'assignment' ? 'assignment_requests' : 'exam_requests';
-      await supabase
+      await api
         .from(table)
         .update({ status: 'pending', scribe_id: null, private_scribe_id: null })
         .eq('id', exam.id);
 
-      await supabase
+      await api
         .from('notifications')
         .insert({
           user_id: exam.student_id,
@@ -311,10 +317,10 @@ export default function ScribeApplyDetailsPage() {
           created_at: new Date().toISOString()
         });
 
-      Alert.alert('Declined', 'You have declined this invitation.');
+      alertBox('Declined', 'You have declined this invitation.');
       router.back();
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to decline invitation.');
+      alertBox('Error', e.message || 'Failed to decline invitation.');
       setSubmitting(false);
     }
   };
@@ -344,7 +350,7 @@ export default function ScribeApplyDetailsPage() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-50">
+    <SafeAreaView className="flex-1 bg-slate-50" edges={['top', 'left', 'right']}>
       <StatusBar style="dark" />
       
       {/* Header */}
@@ -366,6 +372,9 @@ export default function ScribeApplyDetailsPage() {
           
           {/* Header & Status */}
           <View className="flex-row items-center justify-between border-b border-slate-50 pb-3">
+            <View style={{ width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginRight: 12, backgroundColor: subjectIcon(exam.subject || exam.assignment_title, exam.exam_type || exam.academic_level).bg }}>
+              <MaterialCommunityIcons name={subjectIcon(exam.subject || exam.assignment_title, exam.exam_type || exam.academic_level).icon} size={23} color={subjectIcon(exam.subject || exam.assignment_title, exam.exam_type || exam.academic_level).color} />
+            </View>
             <View className="flex-1 pr-2">
               <Text className="text-xl font-black text-slate-850 text-slate-900">{exam.subject || t('details')}</Text>
               <Text className="text-xs font-semibold text-slate-400 mt-0.5">
@@ -398,16 +407,33 @@ export default function ScribeApplyDetailsPage() {
                   <Feather name="map-pin" size={16} color="#059669" className="mr-3.5 mt-0.5" />
                   <View className="flex-1">
                     <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t('exam_venue_address')}</Text>
-                    <Text className="text-sm font-semibold text-slate-700 mt-0.5">{exam.exam_venue || 'Venue not specified'}</Text>
-                    {exam.exam_venue ? (
-                      <TouchableOpacity
-                        onPress={() => openGoogleMaps(exam.google_maps_url || exam.exam_venue)}
-                        className="mt-2 flex-row items-center self-start gap-1.5 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl active:bg-emerald-100"
-                      >
-                        <Feather name="navigation" size={12} color="#059669" />
-                        <Text className="text-xs font-bold text-emerald-700">Open in Google Maps ↗</Text>
-                      </TouchableOpacity>
-                    ) : null}
+                    {(() => {
+                      // "St. Xavier's College, Navrangpura, Ahmedabad" -> name on line 1 (with Maps), area on line 2
+                      const venue = (exam.exam_venue || '').trim();
+                      const cut = venue.indexOf(',');
+                      const name = cut > 0 ? venue.slice(0, cut).trim() : venue;
+                      const area = cut > 0 ? venue.slice(cut + 1).trim() : '';
+                      return (
+                        <>
+                          <View className="flex-row items-center mt-0.5" style={{ gap: 8 }}>
+                            <Text className="flex-1 text-sm font-semibold text-slate-700">{name || 'Venue not specified'}</Text>
+                            {venue ? (
+                              <TouchableOpacity
+                                onPress={() => openGoogleMaps(exam.google_maps_url || venue)}
+                                accessibilityRole="link"
+                                accessibilityLabel={`${t('open_in_maps')}: ${venue}`}
+                                className="flex-row items-center bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full active:bg-emerald-100"
+                                style={{ gap: 4 }}
+                              >
+                                <MaterialCommunityIcons name="google-maps" size={15} color="#059669" />
+                                <Text className="text-xs font-bold text-emerald-700">{t('maps_short')}</Text>
+                              </TouchableOpacity>
+                            ) : null}
+                          </View>
+                          {area ? <Text className="text-xs text-slate-500 mt-0.5">{area}</Text> : null}
+                        </>
+                      );
+                    })()}
                   </View>
                 </View>
  
@@ -466,7 +492,7 @@ export default function ScribeApplyDetailsPage() {
               <View className="flex-1">
                 <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t('student_name')}</Text>
                 <Text className="text-sm font-semibold text-slate-700 mt-0.5">
-                  {exam.student_name} {type === 'exam' ? `(${exam.education_grade})` : ''}
+                  {exam.student_name}{type === 'exam' && exam.education_grade ? ` (${exam.education_grade})` : ''}
                 </Text>
               </View>
             </View>
@@ -482,12 +508,26 @@ export default function ScribeApplyDetailsPage() {
                     <Feather name="image" size={18} color="#059669" />
                   </View>
                   <View className="flex-1">
-                    <Text className="text-xs font-bold text-slate-800" numberOfLines={1}>{exam.admit_card_proof}</Text>
-                    <Text className="text-[9px] text-slate-400 mt-0.5">JPEG Image • 1.2 MB</Text>
+                    <Text className="text-xs font-bold text-slate-800" numberOfLines={1}>{fileLabel(exam.admit_card_proof, 'Admit Card')}</Text>
+                    <Text className="text-[9px] text-slate-400 mt-0.5">Student Admit Card / Proof</Text>
                   </View>
                 </View>
-                {/* Note: the type/size caption above is placeholder text and this eye button has no onPress yet */}
-                <TouchableOpacity className="p-2 bg-emerald-100/40 rounded-lg">
+                <TouchableOpacity
+                  onPress={() => {
+                    if (/^https?:\/\//i.test(exam.admit_card_proof)) {
+                      setSelectedAttachment({
+                        uri: exam.admit_card_proof,
+                        name: fileLabel(exam.admit_card_proof, 'Admit Card'),
+                        mimeType: exam.admit_card_proof.toLowerCase().includes('.pdf') ? 'application/pdf' : 'image/jpeg',
+                      });
+                    } else {
+                      openVerificationDocument(exam.admit_card_proof, 'Admit Card');
+                    }
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Preview Admit Card"
+                  className="p-2 bg-emerald-100/40 rounded-lg"
+                >
                   <Feather name="eye" size={14} color="#059669" />
                 </TouchableOpacity>
               </View>
@@ -541,11 +581,7 @@ export default function ScribeApplyDetailsPage() {
             flexDirection: 'row',
             alignItems: 'center',
             gap: 12,
-            shadowColor: '#64748b',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.05,
-            shadowRadius: 10,
-            elevation: 2,
+            boxShadow: '0px 4px 10px rgba(100,116,139,0.05)',
           }}>
             <TouchableOpacity
               onPress={() => setAgreedGuidelines(!agreedGuidelines)}
@@ -645,6 +681,9 @@ export default function ScribeApplyDetailsPage() {
         )}
       </ScrollView>
 
+      {/* Same bottom bar as the portal; this page belongs to Search */}
+      <PortalTabBar role="scribe" activeTab="explore" onSelect={(id) => router.replace(`/console/scribe?tab=${id}` as any)} />
+
       {/* 100% APPLICATION SUCCESS OVERLAY */}
       {showSuccessOverlay && (
         <View className="absolute inset-0 bg-slate-950/80 items-center justify-center z-50">
@@ -712,7 +751,7 @@ export default function ScribeApplyDetailsPage() {
                 <Image 
                   source={{ uri: selectedAttachment.uri }} 
                   style={{ width: '100%', height: '85%' }}
-                  resizeMode="contain" 
+                  contentFit="contain" 
                 />
               ) : (
                 <Text className="text-slate-400 text-sm">Unable to load preview</Text>

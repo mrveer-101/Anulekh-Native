@@ -14,10 +14,11 @@
  * store `storedValue` (`r2p:<key>`) instead — only a logged-in admin can open those.
  * `uploadFile` never throws: failures come back in `error` as a short, user-facing message.
  */
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 // SDK 56: the classic upload/info functions live in the "legacy" entry (the main entry throws).
 import * as FileSystem from 'expo-file-system/legacy';
-import { API_URL, supabase } from '@/core/supabase';
+import { API_URL, api } from '@/core/api';
 import * as DocumentPicker from 'expo-document-picker';
 
 /** Upload kinds — must match `RULES` in Anulekh-Axum/src/storage.rs. */
@@ -83,6 +84,37 @@ export function fileLabel(value: string | null | undefined, fallback = 'Not uplo
   return value;
 }
 
+/**
+ * Opens or explains a stored verification/admit-card document without simulated placeholders.
+ * Public http(s) URLs open via Linking; private `r2p:` keys notify the user of encrypted storage.
+ */
+export async function openVerificationDocument(
+  value: string | null | undefined,
+  label = 'Document'
+): Promise<void> {
+  if (!value) {
+    alertBox('Document Unavailable', `No ${label.toLowerCase()} has been uploaded yet.`);
+    return;
+  }
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      await Linking.openURL(value);
+      return;
+    } catch {
+      alertBox('Unable to Open', `Could not open ${label.toLowerCase()}. Please try again later.`);
+      return;
+    }
+  }
+  if (value.startsWith('r2p:')) {
+    alertBox(
+      'Private Verification File',
+      `Your ${label.toLowerCase()} is securely stored in private storage for administrator verification.`
+    );
+    return;
+  }
+  alertBox(label, `File on record: ${value}`);
+}
+
 export const storageService = {
   /**
    * Uploads one file (a local `file://` / `content://` URI on phones, a `blob:` / `data:` URI on web).
@@ -94,7 +126,7 @@ export const storageService = {
     let contentType = clean(options.contentType);
     try {
       // Who is uploading (the backend only issues links for existing accounts).
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       const userId = session?.user?.id;
       if (!userId) return fail('Please sign in again to upload files.', contentType);
 

@@ -76,11 +76,7 @@ export function CallRestrictionBanner({
         alignItems: 'center',
         borderWidth: 1.5,
         borderColor: '#fcd34d', // warm amber border
-        shadowColor: '#0f172a',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.15,
-        shadowRadius: 18,
-        elevation: 10,
+        boxShadow: '0px 8px 18px rgba(15,23,42,0.15)',
         gap: 12,
       }}
     >

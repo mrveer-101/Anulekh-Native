@@ -1,7 +1,7 @@
 /**
  * examDate — pure date helpers for exam scheduling rules (no network, no state).
  *
- * Used by the student views (StudentHomeView, StudentPlanView, StudentRequestsView, StudentHomePCView),
+ * Used by the student views (StudentHomeView, StudentPlanView, StudentRequestsView),
  * the scribe views (ScribeExploreView, ScribeCommitmentsView) and the chat screen
  * (app/console/common/chat.tsx) to decide things like "is this exam today / already over" and whether a
  * scribe may still withdraw (the 24-hour lock in `canScribeWithdraw`).
@@ -73,6 +73,16 @@ export function isExamToday(examDate?: string | null): boolean {
     d.getMonth() === now.getMonth() &&
     d.getDate() === now.getDate()
   );
+}
+
+// True once the exam's calendar day is over (exam on 10 Dec -> true from 11 Dec). Requests like this
+// are no longer open to scribes; they stay in the database as records. false when there is no date.
+export function isExamDayOver(examDate?: string | null): boolean {
+  const d = parseExamDate(examDate);
+  if (!d) return false;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() < today;
 }
 
 // True when the exam's date/time is already in the past.

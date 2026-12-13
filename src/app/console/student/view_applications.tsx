@@ -14,22 +14,25 @@
  * emergency), then shows a success overlay and navigates back. Rejecting marks one application
  * 'rejected', notifies that scribe and reloads the list.
  *
- * All data goes through the `supabase` shim (core/supabase.ts), a custom client for the Rust/Axum
- * backend's `POST /api/query`, not real Supabase. The request table is `exam_requests`, or
+ * All data goes through the `api` client (core/api.ts), a custom client for the Rust/Axum
+ * backend's `POST /api/query` The request table is `exam_requests`, or
  * `assignment_requests` when `type=assignment`.
  *
- * Notes: no current caller passes `type=assignment`; StudentRequestsPCView passes `request_id=` and
- * StudentHomeView / StudentPlanView pass no id, so those entry points do not identify a request.
+ * Notes: no current caller passes `type=assignment`; StudentHomeView / StudentPlanView pass no id,
+ * so those entry points do not identify a request.
  * Styling mixes NativeWind `className` utilities and inline styles (no StyleSheet).
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Modal, TextInput, Image, Platform } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Modal, TextInput, Platform } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
+import { ClassicHeader } from '@/components/navigation/ClassicHeader';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
-import { useInDesktopFrame } from '@/components/ui/DesktopShell';
+import { api } from '@/core/api';
+import { acceptApplication, rejectApplication } from '@/core/applications';
+import { getProfilesByIds } from '@/core/profileLookup';
+import { useInDesktopFrame } from '@/desktop/layout';
 import { useLanguage } from '@/core/translation';
 
 /** One `scribe_applications` row as shown on this screen, plus data added by fetchApplications. */
@@ -100,7 +103,7 @@ export default function ViewApplicationsPage() {
     setLoadingReviews(true);
     try {
       // Load all reviews students have left for this scribe.
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('scribe_reviews')
         .select('*')
         .eq('scribe_id', app.scribe_id);
@@ -134,9 +137,9 @@ export default function ViewApplicationsPage() {
       
       let effectiveId = targetRequestId;
       if (!effectiveId) {
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session } } = await api.auth.getSession();
         if (session?.user?.id) {
-          const { data: latestReqs } = await supabase
+          const { data: latestReqs } = await api
             .from(table)
             .select('id')
             .eq('student_id', session.user.id)
@@ -154,7 +157,7 @@ export default function ViewApplicationsPage() {
       }
 
       // Load the request itself (its subject is shown in the title bar and it is used when accepting).
-      const { data: requestData } = await supabase
+      const { data: requestData } = await api
         .from(table)
         .select('*')
         .eq('id', effectiveId)
@@ -164,7 +167,7 @@ export default function ViewApplicationsPage() {
 
       if (requestData) {
         // Fetch Scribe Applications for this request
-        const { data: apps, error } = await supabase
+        const { data: apps, error } = await api
           .from('scribe_applications')
           .select('*')
           .eq('request_id', requestData.id)
@@ -172,68 +175,43 @@ export default function ViewApplicationsPage() {
 
         if (error) throw error;
 
-        // Enrich each application with Scribe profile, achievements, and ratings
-        const enrichedApps = await Promise.all(
-          (apps || []).map(async (app: any) => {
-            // The applicant's profile.
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('*')
-              .eq('id', app.scribe_id)
-              .single();
+        // Enrich every application with the scribe's profile, achievement badges and rating.
+        // Four requests in total (profiles, completed exams, completed assignments, reviews), each
+        // covering all applicants at once, instead of four per applicant.
+        const scribeIds = (apps || []).map((app: any) => app.scribe_id);
+        const [profiles, { data: doneExams }, { data: doneAsgs }, { data: allReviews }] = await Promise.all([
+          getProfilesByIds(scribeIds),
+          api.from('exam_requests').select('scribe_id').in('scribe_id', scribeIds).eq('status', 'completed'),
+          api.from('assignment_requests').select('scribe_id').in('scribe_id', scribeIds).eq('status', 'completed'),
+          api.from('scribe_reviews').select('*').in('scribe_id', scribeIds),
+        ]);
+        const countBy = (rows: any[] | null, id: string) => (rows || []).filter((r: any) => r.scribe_id === id).length;
 
-            // Completed exams and assignments, counted to award achievement badges.
-            const { data: completedExams } = await supabase
-              .from('exam_requests')
-              .select('id')
-              .eq('scribe_id', app.scribe_id)
-              .eq('status', 'completed');
+        const enrichedApps = (apps || []).map((app: any) => {
+          const examCount = countBy(doneExams, app.scribe_id);
+          const asgCount = countBy(doneAsgs, app.scribe_id);
 
-            const { data: completedAsgs } = await supabase
-              .from('assignment_requests')
-              .select('id')
-              .eq('scribe_id', app.scribe_id)
-              .eq('status', 'completed');
+          // Badge thresholds: 5 / 15 / 30 completed exams, 1 / 5 completed assignments.
+          const achievements: string[] = [];
+          if (examCount >= 5) achievements.push('Bronze Volunteer');
+          if (examCount >= 15) achievements.push('Silver Volunteer');
+          if (examCount >= 30) achievements.push('Gold Elite Scribe');
+          if (asgCount >= 1) achievements.push('Assignment Ally');
+          if (asgCount >= 5) achievements.push('Submission Hero');
 
-            const examCount = completedExams ? completedExams.length : 0;
-            const asgCount = completedAsgs ? completedAsgs.length : 0;
+          // Rating = mean over reviews of each review's average of its five category scores (0 when unreviewed).
+          const reviews = (allReviews || []).filter((r: any) => r.scribe_id === app.scribe_id);
+          const finalRating = reviews.length === 0 ? 0 : reviews.reduce((sum: number, r: any) =>
+            sum + ((r.rating_punctuality || 0) + (r.rating_communication || 0) + (r.rating_speed || 0)
+              + (r.rating_behavior || 0) + (r.rating_overall || 0)) / 5.0, 0) / reviews.length;
 
-            // Badge thresholds: 5 / 15 / 30 completed exams, 1 / 5 completed assignments.
-            const achievements: string[] = [];
-            if (examCount >= 5) achievements.push('Bronze Volunteer');
-            if (examCount >= 15) achievements.push('Silver Volunteer');
-            if (examCount >= 30) achievements.push('Gold Elite Scribe');
-            if (asgCount >= 1) achievements.push('Assignment Ally');
-            if (asgCount >= 5) achievements.push('Submission Hero');
-            
-            // Rating = mean over reviews of each review's average of its five category scores (0 when unreviewed).
-            const { data: reviews } = await supabase
-              .from('scribe_reviews')
-              .select('*')
-              .eq('scribe_id', app.scribe_id);
-
-            let finalRating = 0;
-            if (reviews && reviews.length > 0) {
-              let sumExamAverages = 0;
-              reviews.forEach((r: any) => {
-                const punct = r.rating_punctuality || 0;
-                const comm = r.rating_communication || 0;
-                const speed = r.rating_speed || 0;
-                const behavior = r.rating_behavior || 0;
-                const overall = r.rating_overall || 0;
-                sumExamAverages += (punct + comm + speed + behavior + overall) / 5.0;
-              });
-              finalRating = sumExamAverages / reviews.length;
-            }
-
-            return {
-              ...app,
-              profile: profile || undefined,
-              rating: finalRating,
-              achievements
-            };
-          })
-        );
+          return {
+            ...app,
+            profile: profiles.get(app.scribe_id) || undefined,
+            rating: finalRating,
+            achievements,
+          };
+        });
 
         setApplications(enrichedApps);
       }
@@ -272,86 +250,8 @@ export default function ViewApplicationsPage() {
 
     try {
       if (actionType === 'accept') {
-        // 1. Update this application to 'accepted'
-        await supabase
-          .from('scribe_applications')
-          .update({ status: 'accepted' })
-          .eq('id', selectedApp.id);
-
-        // 2. Update all other applications for this request to 'rejected'
-        await supabase
-          .from('scribe_applications')
-          .update({ status: 'rejected' })
-          .eq('request_id', exam.id)
-          .neq('id', selectedApp.id);
-
-        // 3. Update request to 'matched' and assign the scribe_id
         const reqType = (params as any).type === 'assignment' ? 'assignment' : 'exam';
-        const targetTable = reqType === 'assignment' ? 'assignment_requests' : 'exam_requests';
-        const { error } = await supabase
-          .from(targetTable)
-          .update({ 
-            status: 'matched',
-            scribe_id: selectedApp.scribe_id
-          })
-          .eq('id', exam.id);
-
-        if (error) throw error;
-
-        // 4. Create Notification for Accepted Scribe
-        await supabase
-          .from('notifications')
-          .insert({
-            user_id: selectedApp.scribe_id,
-            title: 'Application Accepted! 🎉',
-            message: `Your application to scribe for "${exam.subject}" has been accepted. You are now confirmed!`,
-            is_read: 0,
-            created_at: new Date().toISOString()
-          });
-
-        // 5. Create Notification for Student
-        await supabase
-          .from('notifications')
-          .insert({
-            user_id: exam.student_id,
-            title: 'Scribe Confirmed',
-            message: `You have confirmed ${selectedApp.scribe_name} as your scribe for "${exam.subject}".`,
-            is_read: 0,
-            created_at: new Date().toISOString()
-          });
-
-        // 6. Create Notifications for Rejected Scribes
-        const otherApps = applications.filter(app => app.id !== selectedApp.id);
-        for (const otherApp of otherApps) {
-          await supabase
-            .from('notifications')
-            .insert({
-              user_id: otherApp.scribe_id,
-              title: 'Application Update',
-              message: `Your application to scribe for "${exam.subject}" was not accepted.`,
-              is_read: 0,
-              created_at: new Date().toISOString()
-            });
-        }
-        // 7. If it was an emergency request, notify all emergency scribes that it has been filled
-        if (exam.is_emergency === 'yes') {
-          const { data: emergencyScribes } = await supabase
-            .from('profiles')
-            .select('id')
-            .eq('role', 'scribe')
-            .eq('urgent_calls', 'yes');
-            
-          if (emergencyScribes && emergencyScribes.length > 0) {
-            const emergencyNotifs = emergencyScribes.map((s: any) => ({
-              user_id: s.id,
-              title: '✅ SOS Request Filled',
-              message: `The emergency request for "${exam.subject}" today has been matched successfully. No need for anyone now, thank you!`,
-              is_read: 0,
-              created_at: new Date().toISOString()
-            }));
-            await supabase.from('notifications').insert(emergencyNotifs);
-          }
-        }
+        await acceptApplication(selectedApp, exam, reqType === 'assignment' ? 'assignment_requests' : 'exam_requests');
 
         // Show Success Overlay and route back
         setShowSuccessOverlay(true);
@@ -363,27 +263,8 @@ export default function ViewApplicationsPage() {
             router.replace('/console/student' as any);
           }
         }, 2500);
-
       } else {
-        // Reject Action
-        const { error } = await supabase
-          .from('scribe_applications')
-          .update({ status: 'rejected' })
-          .eq('id', selectedApp.id);
-
-        if (error) throw error;
-
-        // Create Notification for Rejected Scribe
-        await supabase
-          .from('notifications')
-          .insert({
-            user_id: selectedApp.scribe_id,
-            title: 'Application Update',
-            message: `Your application to scribe for "${exam.subject}" was not accepted.`,
-            is_read: 0,
-            created_at: new Date().toISOString()
-          });
-
+        await rejectApplication(selectedApp, exam);
         // Reload so the rejected applicant drops off the list.
         fetchApplications();
       }
@@ -410,81 +291,13 @@ export default function ViewApplicationsPage() {
     <View style={{ flex: 1, backgroundColor: '#f9fafb' }}>
       <StatusBar style="dark" />
 
-      {/* Top Header Bar (matches dashboard look; phones only) */}
+      {/* Top header (the same shared header as the dashboard; phones only) */}
       {!inDesktopFrame && (
-      <SafeAreaView edges={['top']} style={{ backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.07)' }}>
-        <View style={{
-          height: 60,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: 24,
-        }}>
-          {/* Logo & Modern Brand Wordmark with Subtitle */}
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={{
-              width: 44, height: 44, borderRadius: 14,
-              backgroundColor: '#ffffff',
-              borderWidth: 1.5, borderColor: '#F8FAFC',
-              alignItems: 'center', justifyContent: 'center',
-              padding: 1.5,
-              overflow: 'hidden',
-              shadowColor: '#0F172A', shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.08, shadowRadius: 10, elevation: 4,
-            }}>
-              <Image 
-                source={require('../../../../assets/images/custom/Pen_Logo.jpg')} 
-                style={{ width: '100%', height: '100%', borderRadius: 11 }}
-                resizeMode="cover"
-              />
-            </View>
-
-            {/* Inset vertical divider line */}
-            <View style={{ width: 1.5, height: 24, backgroundColor: '#CBD5E1', marginHorizontal: 12 }} />
-
-            {/* Title + Subtitle Column */}
-            <View style={{ justifyContent: 'center' }}>
-              <Text style={{
-                fontFamily: 'Roboto',
-                fontSize: 20,
-                fontWeight: '800',
-                color: '#0f172a',
-                letterSpacing: -0.5,
-                lineHeight: 22,
-              }}>
-                Anulekh<Text style={{ color: '#2563eb', fontWeight: '900' }}>.</Text>
-              </Text>
-              <Text style={{
-                fontFamily: 'Roboto',
-                fontSize: 9.5,
-                fontWeight: '700',
-                color: '#64748B',
-                letterSpacing: 1.8,
-                textTransform: 'uppercase',
-                marginTop: 2,
-              }}>
-                STUDENT PORTAL
-              </Text>
-            </View>
-          </View>
-
-          {/* Right Profile Initials */}
-          <TouchableOpacity
-            onPress={() => router.replace('/console/student?tab=settings')}
-            style={{
-              width: 42, height: 42, borderRadius: 21,
-              backgroundColor: '#F8FAFC',
-              borderWidth: 2, borderColor: '#F8FAFC',
-              alignItems: 'center', justifyContent: 'center',
-              shadowColor: '#0F172A', shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.08, shadowRadius: 10, elevation: 4,
-              overflow: 'hidden',
-            }}
-          >
-            <Text style={{ color: '#2563eb', fontWeight: '900', fontSize: 18 }}>S</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
+        <ClassicHeader
+          role="student"
+          onNotificationPress={() => router.replace('/console/student?tab=notifications' as any)}
+          onProfilePress={() => router.replace('/console/student?tab=settings' as any)}
+        />
       )}
       
       {/* Sub Header for Page Title */}
@@ -751,7 +564,7 @@ export default function ViewApplicationsPage() {
         onRequestClose={() => setProfileModalVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 }}>
-          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.15, shadowRadius: 30, elevation: 15, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' }}>
+          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, overflow: 'hidden', boxShadow: '0px 20px 30px rgba(0,0,0,0.15)', borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' }}>
             
             {/* Modal Header */}
             <View style={{ paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -889,11 +702,7 @@ export default function ViewApplicationsPage() {
             backgroundColor: '#ffffff',
             borderTopWidth: 1,
             borderTopColor: 'rgba(0,0,0,0.05)',
-            shadowColor: '#0f172a',
-            shadowOffset: { width: 0, height: -3 },
-            shadowOpacity: 0.04,
-            shadowRadius: 12,
-            elevation: 6,
+            boxShadow: '0px -3px 12px rgba(15,23,42,0.04)',
             zIndex: 100,
           }}
         >

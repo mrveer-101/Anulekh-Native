@@ -10,8 +10,8 @@
  *      optional certificate file;
  *   3. Preferences - exam languages, daily availability slots, urgent-call and first-time flags.
  *
- * On submit it inserts or updates the user's `profiles` row via the `supabase` shim (a
- * custom client for the Rust/Axum backend, not real Supabase), setting
+ * On submit it inserts or updates the user's `profiles` row via the `api` client (a
+ * custom client for the Rust/Axum backend, setting
  * `verification_status: 'approved'` immediately, then shows a success overlay and redirects
  * to `/console/scribe` after 3 seconds.
  *
@@ -21,12 +21,13 @@
  * Styling uses NativeWind `className` utilities.
  */
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Modal, FlatList } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Modal, FlatList } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { storageService } from '@/services/storageService';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -78,7 +79,7 @@ export default function CompleteProfileForm() {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Please allow location permission to auto-detect your City, State.');
+        alertBox('Permission Required', 'Please allow location permission to auto-detect your City, State.');
         setLocating(false);
         return;
       }
@@ -102,7 +103,7 @@ export default function CompleteProfileForm() {
           state = place.region || '';
         }
       } catch (err) {
-        console.log('Native reverseGeocode fallback to Nominatim OSM:', err);
+        console.warn('Native reverseGeocode fallback to Nominatim OSM:', err);
       }
 
       // 2. Fallback to OpenStreetMap Nominatim API (strict City priority, ignoring suburb/area)
@@ -117,7 +118,7 @@ export default function CompleteProfileForm() {
             state = addr.state || '';
           }
         } catch (osmErr) {
-          console.log('OSM Nominatim fetch error:', osmErr);
+          console.warn('OSM Nominatim fetch error:', osmErr);
         }
       }
 
@@ -132,7 +133,7 @@ export default function CompleteProfileForm() {
         setLocation(`Ahmedabad, Gujarat`);
       }
     } catch (e: any) {
-      Alert.alert('Location Detection', e.message || 'Could not auto-detect location. Please type your City, State.');
+      alertBox('Location Detection', e.message || 'Could not auto-detect location. Please type your City, State.');
     } finally {
       setLocating(false);
     }
@@ -171,7 +172,7 @@ export default function CompleteProfileForm() {
     setUploadingSlot(null);
     if (!res) return; // cancelled
     if (res.error || !res.value) {
-      Alert.alert('Upload failed', res.error || 'Please try again.');
+      alertBox('Upload failed', res.error || 'Please try again.');
       return;
     }
     if (slot === 'aadhar') {
@@ -279,10 +280,10 @@ export default function CompleteProfileForm() {
   const handleQuickSkip = async () => {
     try {
       setLoading(true);
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (session) {
         await AsyncStorage.setItem(`onboarding_skipped_${session.user.id}`, 'true');
-        await supabase.from('profiles').update({
+        await api.from('profiles').update({
           verification_status: 'approved',
         }).eq('id', session.user.id);
       }
@@ -302,13 +303,13 @@ export default function CompleteProfileForm() {
   const handleNextStep = () => {
     if (currentStep === 1) {
       if (!officialName.trim() || !dob.trim() || !occupation.trim() || !location.trim()) {
-        Alert.alert('Missing Fields', 'Please enter your Name, Date of Birth, Occupation, and Location.');
+        alertBox('Missing Fields', 'Please enter your Name, Date of Birth, Occupation, and Location.');
         return;
       }
     } else if (currentStep === 2) {
       const trimmed = aadharNumber.trim();
       if (trimmed.length > 0 && (trimmed.length !== 12 || isNaN(Number(trimmed)))) {
-        Alert.alert('Invalid ID', 'Please enter a valid 12-digit Aadhar Card number, or leave it blank to skip.');
+        alertBox('Invalid ID', 'Please enter a valid 12-digit Aadhar Card number, or leave it blank to skip.');
         return;
       }
     }
@@ -323,19 +324,19 @@ export default function CompleteProfileForm() {
   const handleSubmit = async () => {
     // Step 3 validation: at least one language and one availability slot.
     if (selectedLanguages.length === 0) {
-      Alert.alert('Missing Fields', 'Please select at least one language you can scribe in.');
+      alertBox('Missing Fields', 'Please select at least one language you can scribe in.');
       return;
     }
 
     if (availabilitySlots.length === 0) {
-      Alert.alert('Missing Fields', 'Please select at least one availability window (Morning, Afternoon, or Evening).');
+      alertBox('Missing Fields', 'Please select at least one availability window (Morning, Afternoon, or Evening).');
       return;
     }
 
     setLoading(true);
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) throw new Error("No active session found.");
 
       // Column values for `profiles`; document fields hold private storage keys (`r2p:...`).
@@ -356,21 +357,21 @@ export default function CompleteProfileForm() {
       };
 
       // Check if profile exists, if not insert, else update
-      const { data: existingProfile } = await supabase
+      const { data: existingProfile } = await api
         .from('profiles')
         .select('id')
         .eq('id', session.user.id)
         .single();
 
       if (!existingProfile) {
-        await supabase.from('profiles').insert({
+        await api.from('profiles').insert({
           id: session.user.id,
           role: 'scribe',
           full_name: officialName.trim(),
           ...profilePayload,
         });
       } else {
-        const { error } = await supabase
+        const { error } = await api
           .from('profiles')
           .update(profilePayload)
           .eq('id', session.user.id);
@@ -387,7 +388,7 @@ export default function CompleteProfileForm() {
       }, 3000);
 
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to submit profile.');
+      alertBox('Error', err.message || 'Failed to submit profile.');
     } finally {
       setLoading(false);
     }

@@ -4,7 +4,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Platform,
   StyleSheet,
   Pressable,
 } from 'react-native';
@@ -155,7 +154,6 @@ export function InAppAlertBlock(props: InAppAlertBlockProps) {
           <View style={styles.buttonRow}>
             {effectiveButtons.map((btn, idx) => {
               const isCancel = btn.style === 'cancel' || btn.text?.toLowerCase() === 'cancel';
-              const isPrimary = !isCancel && (idx === effectiveButtons.length - 1 || effectiveButtons.length === 1);
 
               return (
                 <TouchableOpacity
@@ -214,11 +212,7 @@ const styles = StyleSheet.create({
     paddingBottom: 22,
     paddingHorizontal: 22,
     alignItems: 'center',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.22,
-    shadowRadius: 32,
-    elevation: 24,
+    boxShadow: '0px 16px 32px rgba(15,23,42,0.22)',
     borderWidth: 1,
     borderColor: 'rgba(0, 0, 0, 0.06)',
   },
@@ -278,11 +272,7 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     backgroundColor: '#2563eb',
-    shadowColor: '#2563eb',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
+    boxShadow: '0px 4px 10px rgba(37,99,235,0.25)',
   },
   primaryButtonText: {
     fontFamily: 'Roboto',

@@ -23,7 +23,7 @@ Welcome to the **Anulekh Native Application** codebase. This document is written
   2. Volunteer scribe console: Browse nearby exam requests, apply to assist students, track volunteer hours, and download verified certificates.
   3. Integrated audio communication: In-app voice notes and chat using `expo-audio` for students unable to type.
   4. Full accessibility (A11y) support: Designed for TalkBack (Android) and VoiceOver (iOS), high-contrast modes, dynamic text scaling, and bilingual support.
-  5. Cross-platform: Single codebase targeting Android (Google Play), iOS (App Store / TestFlight), and Web (Netlify/Vercel).
+  5. Cross-platform: Single codebase targeting Android (Google Play), iOS (App Store / TestFlight), and Web (self-hosted: Docker + nginx).
 
 ---
 
@@ -127,10 +127,10 @@ The application uses **Expo Application Services (EAS)** for builds and direct c
 
 ---
 
-### 3.5 Web Deployment (Netlify & Vercel)
+### 3.5 Web Deployment (Docker + nginx)
 * **Build Command:** `npm run build` (runs `expo export -p web`, outputs to `dist/`).
-* **Netlify Config (`netlify.toml`):** Configured with SPA rewrite rule (`/*` → `/index.html`, status 200).
-* **Vercel Config (`vercel.json`):** `cleanUrls: true` for clean path routing.
+* **Serving:** `Dockerfile` copies `dist/` into an `nginx:alpine` image; `nginx.conf` gzips assets and
+  falls back to `/index.html` for client-side routes. Runs on any Docker host (moving to self-hosted Oracle Cloud).
 
 ---
 
@@ -144,8 +144,7 @@ Application/
 ├── tsconfig.json               # TypeScript path aliases (@/* -> ./src/*)
 ├── tailwind.config.js          # NativeWind Tailwind CSS design system & tokens
 ├── metro.config.js             # Metro bundler config with NativeWind wrapper
-├── netlify.toml / vercel.json  # Web hosting SPA routing configs
-├── serve_spa.py                # Python local SPA HTTP server with client-side route fallback
+├── Dockerfile / nginx.conf     # Web hosting: nginx image serving dist/ with SPA fallback
 │
 ├── assets/                     # App icons, splash screens, Android adaptive icons
 │
@@ -211,18 +210,21 @@ Application/
 │   │   ├── shared/             # Cross-role components
 │   │   │   ├── SharedNotificationsView.tsx # Embedded notification pane
 │   │   │   └── SharedSettingsView.tsx      # Embedded settings pane
-│   │   ├── pc_view/            # Dedicated desktop/PC responsive wrappers
-│   │   │   ├── LandingPC.tsx
-│   │   │   ├── ConsoleStudentPC.tsx
-│   │   │   ├── ConsoleScribePC.tsx
-│   │   │   ├── HeaderPC.tsx & FooterPC.tsx
-│   │   │   └── StudentHomePCView.tsx / RequestsPCView.tsx / ProfilePCView.tsx
 │   │   └── modals/
-│   │       ├── MiniCalendar.tsx # Accessible compact calendar picker
+│   │       ├── DateRangeCalendarModal.tsx # Accessible date-range calendar picker
 │   │       └── PolicyModal.tsx  # Terms of service and privacy policy viewer
 │   │
+│   ├── desktop/                # Desktop browser screens — web only (see docs/codebase/ARCHITECTURE.md)
+│   │   ├── index.web.ts        # Web entry: real desktop components (import from '@/desktop')
+│   │   ├── index.ts            # Phone entry: empty stand-ins, so phones bundle no desktop code
+│   │   ├── layout.tsx          # useIsDesktopWeb + small hooks shared with phone tab screens
+│   │   ├── DesktopPageFrame.tsx
+│   │   ├── LandingPC.tsx, HeaderPC.tsx, FooterPC.tsx
+│   │   ├── ConsoleStudentPC.tsx, ConsoleScribePC.tsx
+│   │   └── StudentProfilePCView.tsx, SharedNotificationsPCView.tsx
+│   │
 │   ├── core/                   # Core infrastructure & system utilities
-│   │   ├── supabase.ts         # Query engine client serializing to POST /api/query
+│   │   ├── api.ts              # Data client: query builder → POST /api/query (Rust/Axum backend)
 │   │   ├── haptics.ts          # Tactile feedback wrapper (expo-haptics / web navigator.vibrate)
 │   │   ├── screenCache.ts      # Fast in-memory & AsyncStorage cache for instant tab renders
 │   │   ├── portalTheme.ts      # Semantic color palette, dark mode & high-contrast tokens
@@ -279,12 +281,12 @@ Calls `expo-haptics` (`impactAsync`, `notificationAsync`, `selectionAsync`) on n
 
 ## 6. How the App Communicates with the Backend
 
-The app communicates with the Rust / Axum backend via [`src/core/supabase.ts`](file:///home/ubuntu/Desktop/Anulekh/Application/src/core/supabase.ts) and the domain services in [`src/services/api/`](file:///home/ubuntu/Desktop/Anulekh/Application/src/services/api/):
+The app communicates with the Rust / Axum backend via [`src/core/api.ts`](file:///home/ubuntu/Desktop/Anulekh/Application/src/core/api.ts) and the domain services in [`src/services/api/`](file:///home/ubuntu/Desktop/Anulekh/Application/src/services/api/):
 
 * **API Base URL Resolution:**
   * Uses `process.env.EXPO_PUBLIC_API_URL`.
   * Fallback: Web localhost defaults to `http://localhost:3000`, mobile production to `https://anulekh-axum.onrender.com`.
-* **Query Builder Interface:** Implements standard Supabase-style query operations (`select`, `insert`, `update`, `delete`, `eq`, `order`, `limit`, `single`), which serializes to `POST /api/query`.
+* **Query Builder Interface:** Implements standard query-builder style query operations (`select`, `insert`, `update`, `delete`, `eq`, `order`, `limit`, `single`), which serializes to `POST /api/query`.
 * **Direct Endpoints:**
   * Authentication: `POST /api/auth/*`
   * Presigned File Uploads: `POST /api/storage/presigned-url`

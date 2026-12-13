@@ -11,8 +11,9 @@
  * routes, AppUpdateModal]. It loads no backend data itself; AppUpdateModal checks the app version.
  */
 import React, { Component, ErrorInfo, ReactNode } from 'react';
-import { DefaultTheme, ThemeProvider, Stack } from 'expo-router';
-import { DesktopPageFrame, DesktopFrameWidth } from '@/components/ui/DesktopShell';
+import { DefaultTheme, ThemeProvider, Stack , router } from 'expo-router';
+import { DesktopPageFrame } from '@/desktop';
+import type { DesktopFrameWidth } from '@/desktop/layout';
 import { Alert, Platform, View, Text, TextInput, ScrollView, LogBox } from 'react-native';
 import {
   useFonts,
@@ -22,6 +23,20 @@ import {
   Roboto_700Bold,
   Roboto_900Black,
 } from '@expo-google-fonts/roboto';
+
+import '@/global.css';
+import { AnimatedSplashOverlay } from '@/components/ui/animated-icon';
+
+import { showInAppAlert } from '@/core/inAppAlert';
+import { InAppAlertBlock } from '@/components/common/InAppAlertBlock';
+
+import { initializeNotificationChannels, requestNotificationPermissions } from '@/core/notifications';
+import { startNotificationWatcher } from '@/core/notificationWatcher';
+import { useEffect } from 'react';
+import * as Linking from 'expo-linking';
+import { UniversalVoiceAssistant, openVoiceAssistant } from '@/components/common/UniversalVoiceAssistant';
+
+import { AppUpdateModal } from '@/components/ui/AppUpdateModal';
 
 // Hide all in-app yellow/red LogBox warnings (errors still reach the console and the error boundary).
 LogBox.ignoreAllLogs(true);
@@ -43,12 +58,6 @@ const defaultInputStyle = (TextInput as any).defaultProps.style;
 (TextInput as any).defaultProps.style = defaultInputStyle
   ? [defaultInputStyle, { fontFamily: 'Roboto' }]
   : { fontFamily: 'Roboto' };
-
-import '@/global.css';
-import { AnimatedSplashOverlay } from '@/components/ui/animated-icon';
-
-import { showInAppAlert } from '@/core/inAppAlert';
-import { InAppAlertBlock } from '@/components/common/InAppAlertBlock';
 
 // Global In-App Alert Polyfill (replaces browser window.alert with in-app alert block modal)
 if (Platform.OS === 'web') {
@@ -133,17 +142,8 @@ class GlobalErrorBoundary extends Component<{ children: ReactNode }, { hasError:
   }
 }
 
-import { initializeNotificationChannels, requestNotificationPermissions } from '@/core/notifications';
-import { startNotificationWatcher } from '@/core/notificationWatcher';
-import { useEffect } from 'react';
-import * as Linking from 'expo-linking';
-import { router } from 'expo-router';
-import { UniversalVoiceAssistant, openVoiceAssistant } from '@/components/common/UniversalVoiceAssistant';
-
-import { AppUpdateModal } from '@/components/ui/AppUpdateModal';
-
 /**
- * Pages shown in a centred desktop frame on wide browser windows (see ui/DesktopShell), keyed by
+ * Pages shown in a centred desktop frame on wide browser windows (see desktop/layout), keyed by
  * route name, with the column width for each. Routes not listed render as before: the two portal
  * dashboards (they draw the desktop console) and the landing page (its own design, LandingPC).
  */
@@ -206,7 +206,7 @@ export default function RootLayout() {
         try {
           const parsed = Linking.parse(event.url);
           const path = (parsed.path || parsed.hostname || '').toLowerCase();
-          console.log('🔗 Siri/App Deep Link Received:', event.url, 'path:', path);
+          if (__DEV__) console.log('🔗 Siri/App Deep Link Received:', event.url, 'path:', path);
 
           if (path.includes('create-request') || path.includes('voice-wizard') || path.includes('book-scribe')) {
             router.push('/console/student/request_form?mode=voice' as any);

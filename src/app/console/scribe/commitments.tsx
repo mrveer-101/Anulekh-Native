@@ -6,7 +6,7 @@
  * renders components/scribe/ScribeCommitmentsView.tsx in its 'commitments'
  * tab instead. The route still works if opened directly.
  *
- * Data (via the `supabase` shim, i.e. the Rust/Axum backend):
+ * Data (via the `api` client, i.e. the Rust/Axum backend):
  *  - `exam_requests` where status = 'matched' and scribe_id = the signed-in
  *    user, newest first — the exams this scribe has confirmed;
  *  - the scribe's `profiles.full_name`, used only for the avatar initial.
@@ -21,7 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 
 /**
  * Lists the signed-in scribe's matched exam requests.
@@ -44,14 +44,14 @@ export default function VolunteerCommitments() {
   const fetchCommitments = async () => {
     try {
       // Session guard.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         router.replace('/auth/login');
         return;
       }
 
       // Confirmed exams assigned to this scribe, newest request first.
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('exam_requests')
         .select('*')
         .eq('status', 'matched')
@@ -62,7 +62,7 @@ export default function VolunteerCommitments() {
       setCommitments(data || []);
 
       // Scribe's name for the header avatar initial.
-      const { data: profile } = await supabase
+      const { data: profile } = await api
         .from('profiles')
         .select('full_name')
         .eq('id', session.user.id)

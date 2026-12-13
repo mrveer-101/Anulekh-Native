@@ -118,11 +118,7 @@ export const AppUpdateModal: React.FC = () => {
             borderRadius: 20,
             borderWidth: 1,
             borderColor: 'rgba(22, 163, 74, 0.25)',
-            shadowColor: '#0F172A',
-            shadowOffset: { width: 0, height: 3 },
-            shadowOpacity: 0.1,
-            shadowRadius: 8,
-            elevation: 4,
+            boxShadow: '0px 3px 8px rgba(15,23,42,0.1)',
             gap: 6,
           }}
         >
@@ -188,9 +184,9 @@ export const AppUpdateModal: React.FC = () => {
               {/* Description */}
               <Text style={styles.subtitle}>
                 {isForce
-                  ? 'A critical update is required to continue using Anulekh safely. Please update to the latest version from the Play Store.'
+                  ? `A critical update is required to continue using Anulekh safely. Please update to the latest version from the ${Platform.OS === 'ios' ? 'App Store' : 'Play Store'}.`
                   : info.message ||
-                    'A new version of Anulekh is available on the Play Store with new features and fixes.'}
+                    `A new version of Anulekh is available on the ${Platform.OS === 'ios' ? 'App Store' : 'Play Store'} with new features and fixes.`}
               </Text>
 
               {/* Feature List */}
@@ -281,13 +277,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     ...Platform.select({
       ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.25,
-        shadowRadius: 20,
+        boxShadow: '0px 10px 20px rgba(0,0,0,0.25)',
       },
       android: {
-        elevation: 10,
       },
       web: {
         boxShadow:

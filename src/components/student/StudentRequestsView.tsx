@@ -12,8 +12,8 @@
  * Navigates to /console/student/request_form, /console/student/assignment_form,
  * /console/student/view_applications and /console/common/chat, and opens ScribesDirectoryModal.
  *
- * Data: `supabase` is the custom shim in core/supabase.ts that sends each query to the Rust/Axum
- * backend (`POST /api/query`); it is not real Supabase.
+ * Data: `api` is the custom shim in core/api.ts that sends each query to the Rust/Axum
+ * backend (`POST /api/query`); it is
  *   Reads:  `profiles`, `exam_requests`, `assignment_requests`, `scribe_applications`, `scribe_reviews`.
  *   Writes: `exam_requests` (auto/manual SOS, completion, un-match, private invite, delete),
  *           `assignment_requests` (complete, delete), `scribe_applications` (reject on un-match, delete),
@@ -27,17 +27,20 @@
  * come from STUDENT_THEME and `gradient()` in core/portalTheme.ts; cards use fixed status colours.
  */
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, Alert, Modal, ScrollView, Linking, TextInput, Platform } from 'react-native';
+import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, ScrollView, Linking } from 'react-native';
+import { shadowCss } from '@/core/shadow';
+import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
+import { loadIfStale } from '@/core/freshness';
 import { useLanguage } from '@/core/translation';
-import { hoursUntilExam, isWithin24HoursOfExam, isExamPast } from '@/core/examDate';
+import { hoursUntilExam, isWithin24HoursOfExam, isExamPast, isExamToday, parseExamDate } from '@/core/examDate';
 import { showInAppAlert } from '@/core/inAppAlert';
 import ScribesDirectoryModal from './ScribesDirectoryModal';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { gradient, STUDENT_THEME as THEME } from '@/core/portalTheme';
-import { DesktopCell, desktopRowStyle, useDesktopColumns, useInDesktopShell } from '@/components/ui/DesktopShell';
+import { DesktopCell, desktopRowStyle, useDesktopColumns, useInDesktopShell } from '@/desktop/layout';
 import PastScribesList from '@/components/student/PastScribesList';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
@@ -46,8 +49,6 @@ import { CallSheetModal } from '@/components/common/modals/CallSheetModal';
 import { CallRestrictionBanner } from '@/components/common/CallRestrictionBanner';
 import { RatingModal } from '@/components/common/modals/RatingModal';
 import { StudentRequestCard } from '@/components/student/StudentRequestCard';
-import { openVoiceAssistant } from '@/components/common/UniversalVoiceAssistant';
-import { openGoogleMaps } from '@/core/maps';
 
 /**
  * One `exam_requests` row as this screen uses it, plus two fields added client-side in fetchRequests:
@@ -82,6 +83,42 @@ interface ExamRequest {
   };
 }
 
+/**
+ * Splits requests into three blocks for the list:
+ *  - upcoming: not completed and the date is still ahead (soonest first; undated at the end)
+ *  - completed: most recent first
+ *  - expired: not completed but the date has passed (most recent first)
+ */
+function orderByDate(items: any[], dateField: 'exam_date' | 'deadline') {
+  const now = Date.now();
+  const time = (item: any) => parseExamDate(item[dateField])?.getTime() ?? null;
+  const isDone = (item: any) => String(item.status || '').toLowerCase() === 'completed';
+  const newestFirst = (x: any, y: any) => (time(y) ?? 0) - (time(x) ?? 0);
+  const upcoming = items.filter((i) => !isDone(i) && (time(i) ?? Infinity) >= now);
+  upcoming.sort((x, y) => (time(x) ?? Infinity) - (time(y) ?? Infinity));
+  return {
+    upcoming,
+    completed: items.filter(isDone).sort(newestFirst),
+    expired: items.filter((i) => !isDone(i) && (time(i) ?? Infinity) < now).sort(newestFirst),
+  };
+}
+
+/** Heading that separates the blocks of the list: tinted icon, title, count and a rule to the edge. */
+function SectionHeader({ icon, title, count, color, bg }: { icon: React.ComponentProps<typeof Feather>['name']; title: string; count: number; color: string; bg: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 10 }}>
+      <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Feather name={icon} size={15} color={color} />
+      </View>
+      <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '800', color: '#0f172a' }} accessibilityRole="header">{title}</Text>
+      <View style={{ backgroundColor: bg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
+        <Text style={{ fontFamily: 'Roboto', fontSize: 11.5, fontWeight: '800', color }}>{count}</Text>
+      </View>
+      <View style={{ flex: 1, height: 1, backgroundColor: '#E2E8F0', marginLeft: 4 }} />
+    </View>
+  );
+}
+
 /** Everything the Requests tab shows, cached so the next visit paints instantly (see core/screenCache). */
 interface StudentRequestsSnapshot {
   profile: any;
@@ -96,7 +133,7 @@ interface StudentRequestsSnapshot {
  * (declaration, call sheet, rating, private invite, scribe profile) plus ScribesDirectoryModal.
  */
 export default function StudentRequestsView() {
-  // Inside the desktop console: no own page background, wider layout (see ui/DesktopShell).
+  // Inside the desktop console: no own page background, wider layout (see desktop/layout).
   const inShell = useInDesktopShell();
   // Card columns for the request lists (1 on phones, 2 on wide desktop screens).
   const columns = useDesktopColumns();
@@ -138,7 +175,6 @@ export default function StudentRequestsView() {
   // Call Modal State
   const [callExam, setCallExam] = useState<any>(null);
   const [isCallOpen, setIsCallOpen] = useState(false);
-  const [showMaskedNumber, setShowMaskedNumber] = useState(false);
   const [callBannerVisible, setCallBannerVisible] = useState(false);
 
   // Expanded Cards State
@@ -166,7 +202,7 @@ export default function StudentRequestsView() {
   const fetchRequests = async () => {
     try {
       // No session (signed out): nothing to load.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         setLoading(false);
         return;
@@ -187,10 +223,10 @@ export default function StudentRequestsView() {
         { data: assignmentData, error: assignmentError },
         { data: pastExams },
       ] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', userId).single(),
-        supabase.from('exam_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
-        supabase.from('assignment_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
-        supabase.from('exam_requests').select('scribe_id').eq('student_id', userId).neq('scribe_id', null),
+        api.from('profiles').select('*').eq('id', userId).single(),
+        api.from('exam_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
+        api.from('assignment_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
+        api.from('exam_requests').select('scribe_id').eq('student_id', userId).neq('scribe_id', null),
       ]);
       // Only the two request lists are required; a missing profile or past-match result is tolerated.
       if (error) throw new Error(error.message || error.details || error.hint || 'Failed to load exam requests.');
@@ -204,30 +240,31 @@ export default function StudentRequestsView() {
       });
       autoSos.forEach((req: any) => { req.is_emergency = 'yes'; });
       await Promise.all(autoSos.map((req: any) =>
-        supabase.from('exam_requests').update({ is_emergency: 'yes' }).eq('id', req.id)
+        api.from('exam_requests').update({ is_emergency: 'yes' }).eq('id', req.id)
       ));
 
       // 3. Scribe profiles (matched assignments, matched exams, past scribes) in one batch + applicant counts
       const pastScribeIds = Array.from(new Set((pastExams || []).map((e: any) => e.scribe_id)));
-      const [scribes, applicantResults] = await Promise.all([
+      const [scribes, { data: allApps }] = await Promise.all([
         getProfilesByIds([
           ...(assignmentData || []).filter((a: any) => a.status === 'matched').map((a: any) => a.scribe_id),
           ...(data || []).filter((e: any) => e.status === 'matched').map((e: any) => e.scribe_id),
           ...pastScribeIds,
         ]),
-        Promise.all((data || []).map((exam: any) =>
-          supabase.from('scribe_applications').select('id').eq('request_id', exam.id)
-        )),
+        // Every application on these requests in one request; counted per request below
+        api.from('scribe_applications').select('request_id').in('request_id', (data || []).map((exam: any) => exam.id)),
       ]);
+      const appCounts = new Map<string, number>();
+      (allApps || []).forEach((app: any) => appCounts.set(String(app.request_id), (appCounts.get(String(app.request_id)) || 0) + 1));
 
-      // Attach matched scribe profiles and applicant counts (applicantResults is index-aligned with data).
+      // Attach matched scribe profiles and applicant counts.
       const enrichedAssignments = (assignmentData || []).map((assign: any) => ({
         ...assign,
         scribeProfile: (assign.status === 'matched' && assign.scribe_id && scribes.get(assign.scribe_id)) || undefined,
       }));
-      const enrichedRequests = (data || []).map((exam: any, i: number) => ({
+      const enrichedRequests = (data || []).map((exam: any) => ({
         ...exam,
-        applicationCount: applicantResults[i]?.data ? applicantResults[i].data.length : 0,
+        applicationCount: appCounts.get(String(exam.id)) || 0,
         scribeProfile: (exam.status === 'matched' && exam.scribe_id && scribes.get(exam.scribe_id)) || undefined,
       }));
 
@@ -252,14 +289,14 @@ export default function StudentRequestsView() {
 
   // Preload requests data in background immediately on mount so switching to Requests is instant
   useEffect(() => {
-    fetchRequests();
+    loadIfStale('student_requests', fetchRequests);
   }, []);
 
   // Refresh whenever this tab is focused
   useFocusEffect(
     useCallback(() => {
       if (!isActive) return;
-      fetchRequests();
+      loadIfStale('student_requests', fetchRequests);
     }, [isActive])
   );
   /** Pull-to-refresh handler for the Exams / Assignments lists. */
@@ -317,7 +354,6 @@ export default function StudentRequestsView() {
     }
 
     setCallExam(exam);
-    setShowMaskedNumber(false);
     setIsCallOpen(true);
   };
 
@@ -334,7 +370,7 @@ export default function StudentRequestsView() {
     setLoadingReviews(true);
     // Reviews are fetched each time the modal opens; any failure just shows an empty list.
     try {
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('scribe_reviews')
         .select('*')
         .eq('scribe_id', scribe.id);
@@ -367,18 +403,18 @@ export default function StudentRequestsView() {
     if (!inviteTargetScribe || submittingInvite) return;
     setSubmittingInvite(true);
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('exam_requests')
         .update({ private_scribe_id: inviteTargetScribe.id })
         .eq('id', examId);
       
       if (error) throw error;
       
-      Alert.alert("Success", `Invitation sent privately to ${inviteTargetScribe.full_name || inviteTargetScribe.official_name}!`);
+      alertBox("Success", `Invitation sent privately to ${inviteTargetScribe.full_name || inviteTargetScribe.official_name}!`);
       setInviteModalVisible(false);
       fetchRequests();
     } catch (e: any) {
-      Alert.alert("Error", e.message || "Failed to send invitation.");
+      alertBox("Error", e.message || "Failed to send invitation.");
     } finally {
       setSubmittingInvite(false);
     }
@@ -418,7 +454,7 @@ export default function StudentRequestsView() {
 
     // Confirms, then deletes the assignment request and reloads.
     const handleDelete = () => {
-      Alert.alert(
+      alertBox(
         'Delete Assignment Request',
         'Are you sure you want to delete this assignment request? This action cannot be undone.',
         [
@@ -426,7 +462,7 @@ export default function StudentRequestsView() {
           {
             text: 'Delete', style: 'destructive',
             onPress: async () => {
-              await supabase.from('assignment_requests').delete().eq('id', item.id);
+              await api.from('assignment_requests').delete().eq('id', item.id);
               fetchRequests();
             }
           }
@@ -436,7 +472,7 @@ export default function StudentRequestsView() {
 
     // Confirms, then sets the assignment's status to 'completed' and reloads.
     const handleMarkCompleted = async () => {
-      Alert.alert(
+      alertBox(
         'Mark as Completed',
         'Are you sure you want to mark this assignment as completed?',
         [
@@ -445,13 +481,13 @@ export default function StudentRequestsView() {
             text: 'Confirm',
             onPress: async () => {
               try {
-                await supabase
+                await api
                   .from('assignment_requests')
                   .update({ status: 'completed' })
                   .eq('id', item.id);
                 fetchRequests();
               } catch (e: any) {
-                Alert.alert('Error', e.message || 'Failed to update request');
+                alertBox('Error', e.message || 'Failed to update request');
               }
             }
           }
@@ -465,11 +501,7 @@ export default function StudentRequestsView() {
         borderRadius: 20,
         borderWidth: 1.5,
         borderColor: isMatched ? '#a7f3d0' : '#e2e8f0',
-        shadowColor: '#0f172a',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 12,
-        elevation: 2,
+        boxShadow: '0px 4px 12px rgba(15,23,42,0.05)',
         marginBottom: 12,
         padding: 16,
       }}>
@@ -520,12 +552,7 @@ export default function StudentRequestsView() {
               paddingVertical: 5,
               borderRadius: 12,
               gap: 5,
-              shadowColor: '#2563eb',
-              shadowOffset: { width: 0, height: 3 },
-              shadowOpacity: 0.2,
-              shadowRadius: 6,
-              elevation: 3
-            }}
+              boxShadow: '0px 3px 6px rgba(37,99,235,0.2)'}}
           >
             <Text style={{ fontFamily: 'Roboto', fontSize: 11.5, fontWeight: '900', color: '#ffffff' }}>
               {isExpanded ? 'Collapse' : 'Details'}
@@ -591,8 +618,7 @@ export default function StudentRequestsView() {
                       flex: 1, backgroundColor: '#10b981',
                       borderRadius: 12, paddingVertical: 11,
                       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-                      shadowColor: '#10b981', shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.15, shadowRadius: 8, elevation: 3,
+                      boxShadow: '0px 4px 8px rgba(16,185,129,0.15)',
                     }}
                     activeOpacity={0.85}
                   >
@@ -607,15 +633,14 @@ export default function StudentRequestsView() {
                       if (item.scribeProfile?.phone) {
                         Linking.openURL(`tel:${item.scribeProfile.phone}`);
                       } else {
-                        Alert.alert('Unavailable', 'Phone number not available');
+                        alertBox('Unavailable', 'Phone number not available');
                       }
                     }}
                     style={{
                       flex: 1, backgroundColor: '#2563eb',
                       borderRadius: 12, paddingVertical: 11,
                       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-                      shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.15, shadowRadius: 8, elevation: 3,
+                      boxShadow: '0px 4px 8px rgba(37,99,235,0.15)',
                     }}
                     activeOpacity={0.85}
                   >
@@ -655,8 +680,7 @@ export default function StudentRequestsView() {
                     backgroundColor: '#4f46e5',
                     alignItems: 'center', justifyContent: 'center',
                     flexDirection: 'row', gap: 6,
-                    shadowColor: '#4f46e5', shadowOffset: { width: 0, height: 4 },
-                    shadowOpacity: 0.15, shadowRadius: 8, elevation: 3,
+                    boxShadow: '0px 4px 8px rgba(79,70,229,0.15)',
                   }}
                   activeOpacity={0.85}
                 >
@@ -731,273 +755,30 @@ export default function StudentRequestsView() {
     );
   }
 
-  // Layout: themed gradient page -> top action/sub-tab panel -> list for the selected sub-tab -> modals.
-  return (
-    <View style={inShell ? { flex: 1 } : [{ flex: 1, backgroundColor: THEME.page }, gradient(THEME.pageGradient)]}>
-      {/* Soft colour orb for depth behind the cards */}
-      {!inShell && <View pointerEvents="none" style={{ position: 'absolute', top: -70, right: -80, width: 240, height: 240, borderRadius: 120, backgroundColor: THEME.orb }} />}
+  // Selected sub-tab's list: active requests soonest-first on top, completed ones in their own block below.
+  const { upcoming: activeItems, completed: completedItems, expired: expiredItems } = orderByDate(
+    activeTab === 'requests' ? requests : assignmentRequests,
+    activeTab === 'requests' ? 'exam_date' : 'deadline',
+  );
 
-      {/* Top Filter & Action Panel */}
-      <Animated.View entering={rise(0)} style={{
-        backgroundColor: '#ffffff',
-        marginHorizontal: inShell ? 0 : 12,
-        marginTop: 16,
-        marginBottom: 12,
-        borderRadius: 24,
-        borderWidth: 1.5,
-        borderColor: THEME.cardBorder,
-        padding: 16,
-        shadowColor: THEME.shadow,
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.1,
-        shadowRadius: 14,
-        elevation: 4,
-      }}>
-        {/* Row 1: 2 equal-width 50/50 action buttons */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-          {/* Find Scribes: opens the scribe directory without a pre-selected request */}
-          <TouchableOpacity
-            onPress={() => setShowScribeDirectory(true)}
-            style={{
-              flex: 1,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              borderWidth: 1.5,
-              borderColor: '#2563eb',
-              paddingVertical: 10,
-              borderRadius: 14,
-              backgroundColor: '#ffffff'
-            }}
-          >
-            <Feather name="search" size={14} color="#2563eb" />
-            <Text style={{ fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#2563eb' }}>{t('find_scribes')}</Text>
-          </TouchableOpacity>
-
-          {/* New Request: asks whether to create an exam scribe or an assignment writer request */}
-          <TouchableOpacity
-            onPress={() => {
-              Alert.alert(
-                'Select Request Type',
-                'What type of request would you like to create?',
-                [
-                  { text: t('cancel'), style: 'cancel' },
-                  { text: 'Exam Scribe', onPress: () => router.push('/console/student/request_form' as any) },
-                  { text: 'Assignment Writer', onPress: () => router.push('/console/student/assignment_form' as any) }
-                ]
-              );
-            }}
-            style={{ 
-              flex: 1,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              backgroundColor: '#2563eb',
-              ...gradient(THEME.buttonGradient),
-              paddingVertical: 10, 
-              borderRadius: 14,
-              shadowColor: '#2563eb', 
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.25,
-              shadowRadius: 8,
-              elevation: 3 
-            }}
-          >
-            <Feather name="plus" size={14} color="#fff" />
-            <Text style={{ fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#fff' }}>{t('new_request')}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Row 2: Ask AI Voice Assistant Button */}
-        <TouchableOpacity
-          onPress={() => openVoiceAssistant()}
-          accessible={true}
-          accessibilityRole="button"
-          accessibilityLabel="Ask AI Assistant"
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            backgroundColor: '#4f46e5',
-            paddingVertical: 9,
-            borderRadius: 14,
-            marginBottom: 12,
-            shadowColor: '#4f46e5',
-            shadowOffset: { width: 0, height: 3 },
-            shadowOpacity: 0.2,
-            shadowRadius: 6,
-            elevation: 3,
-          }}
-          activeOpacity={0.85}
-        >
-          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
-            <Feather name="mic" size={12} color="#ffffff" />
-          </View>
-          <Text style={{ fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#ffffff', letterSpacing: 0.2 }}>
-            Ask AI (Create, Edit, Delete, Check Scribes)
-          </Text>
-        </TouchableOpacity>
-
-        {/* Tab Switcher Slider */}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {[
-            { 
-              key: 'requests', 
-              label: t('exams'), 
-              activeBg: '#2563eb', 
-              activeBorder: '#2563eb', 
-              inactiveBg: '#eff6ff', 
-              inactiveBorder: '#bfdbfe', 
-              inactiveText: '#2563eb' 
-            },
-            { 
-              key: 'assignments', 
-              label: t('assignments'), 
-              activeBg: '#f97316', 
-              activeBorder: '#f97316', 
-              inactiveBg: '#fff7ed', 
-              inactiveBorder: '#fed7aa', 
-              inactiveText: '#ea580c' 
-            },
-            { 
-              key: 'past_scribes', 
-              label: t('past_scribes'), 
-              activeBg: '#16a34a', 
-              activeBorder: '#16a34a', 
-              inactiveBg: '#f0fdf4', 
-              inactiveBorder: '#bbf7d0', 
-              inactiveText: '#16a34a' 
-            },
-          ].map((tab) => {
-            // This local isActive is the sub-tab highlight, not the TabPane flag from useTabActive().
-            const isActive = activeTab === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                onPress={() => setActiveTab(tab.key as any)}
-                style={{
-                  flex: 1,
-                  paddingVertical: 9,
-                  borderRadius: 14,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: isActive ? tab.activeBg : tab.inactiveBg,
-                  borderWidth: 1.5,
-                  borderColor: isActive ? tab.activeBorder : tab.inactiveBorder,
-                  shadowColor: isActive ? tab.activeBg : 'transparent',
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: isActive ? 0.35 : 0,
-                  shadowRadius: 8,
-                  elevation: isActive ? 4 : 0
-                }}
-              >
-                <Text style={{
-                  fontFamily: 'Roboto',
-                  fontSize: 11.5,
-                  fontWeight: '900',
-                  color: isActive ? '#ffffff' : tab.inactiveText
-                }}>
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </Animated.View>
-
-      {/* Exams and Assignments share one FlatList (pull-to-refresh, empty state, per-type card renderer);
-          the Past Scribes sub-tab renders a search bar and its own list in the else branch. */}
-      {activeTab === 'requests' || activeTab === 'assignments' ? (
-      <FlatList
-        // Desktop: cards in columns (the key remounts the list when the column count changes).
-        key={`cols-${columns}`}
-        numColumns={columns}
-        columnWrapperStyle={desktopRowStyle(columns)}
-        style={{ flex: 1 }}
-        data={activeTab === 'requests' ? requests : assignmentRequests}
-        keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={{ padding: inShell ? 0 : 12, paddingTop: 8, paddingBottom: 100 }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />
-        }
-        ListEmptyComponent={
-          <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
-            <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: THEME.soft, ...gradient(THEME.heroGradient), borderWidth: 1, borderColor: THEME.softBorder, alignItems: 'center', justifyContent: 'center' }}>
-              <Feather name="inbox" size={28} color={THEME.accentText} />
-            </View>
-            <Text style={{ fontFamily: 'Roboto', fontSize: 16, fontWeight: '900', color: '#0f172a', marginTop: 12 }}>
-              {activeTab === 'requests' ? t('no_requests_found') : 'No assignments found'}
-            </Text>
-            <Text style={{ fontFamily: 'Roboto', fontSize: 12, color: '#64748b', marginTop: 4, textAlign: 'center' }}>
-              {activeTab === 'requests' ? t('no_requests_desc') : 'Request a helper to write or complete assignments for you.'}
-            </Text>
-            <TouchableOpacity
-              onPress={() => {
-                if (activeTab === 'requests') {
-                  router.push('/console/student/request_form' as any);
-                } else {
-                  router.push('/console/student/assignment_form' as any);
-                }
-              }}
-              style={{ marginTop: 16, backgroundColor: '#2563eb', ...gradient(THEME.buttonGradient), flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 20, borderRadius: 12, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 3 }}
-            >
-              <Feather name="plus" size={14} color="#ffffff" />
-              <Text style={{ fontFamily: 'Roboto', color: '#fff', fontWeight: '800', fontSize: 12.5 }}>
-                {activeTab === 'requests' ? 'Create Request' : 'Create Assignment'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        }
-        renderItem={(info) => <DesktopCell columns={columns}>{(({ item, index }) => {
+  /** One card in the list (exam or assignment, depending on the sub-tab). */
+  const renderListItem = (info: { item: any; index: number }) => <DesktopCell columns={columns}>{(({ item, index }) => {
           // Assignments use their own card renderer; everything below builds the exam card.
           if (activeTab === 'assignments') {
             return renderAssignmentCard(item, index);
           }
-          // Derived flags: hasApps = still pending with at least one applicant; isEmergency = SOS raised.
-          const hasApps = item.status === 'pending' && (item.applicationCount || 0) > 0;
-          const isEmergency = item.is_emergency === 'yes';
-          const isMatched = item.status === 'matched';
-
-          // Badge text and colours per status (an SOS overrides the status label).
-          const statusLabel = (() => {
-            if (isEmergency) return 'EMERGENCY SOS';
-            switch (item.status.toLowerCase()) {
-              case 'pending': return 'NOT ASSIGNED';
-              case 'matched': return 'ASSIGNED';
-              case 'completed': return 'COMPLETED';
-              case 'cancelled': return 'CANCELLED';
-              default: return item.status.toUpperCase();
-            }
-          })();
-
-          const statusColor = (() => {
-            if (isEmergency) {
-              return { text: '#dc2626', border: '#fca5a5', bg: '#fef2f2' };
-            }
-            switch (item.status.toLowerCase()) {
-              case 'pending': return { text: '#2563eb', border: '#bfdbfe', bg: '#eff6ff' };
-              case 'matched': return { text: '#059669', border: '#a7f3d0', bg: '#f0fdf4' };
-              case 'completed': return { text: '#10b981', border: '#a7f3d0', bg: '#ecfdf5' };
-              case 'cancelled': return { text: '#ef4444', border: '#fca5a5', bg: '#fff7f7' };
-              default: return { text: '#2563eb', border: '#bfdbfe', bg: '#eff6ff' };
-            }
-          })();
-
-          // Exam-day check (date part of exam_date vs today's UTC date); gates the SOS button.
-          const isToday = item.exam_date && item.exam_date.split('|')[0].trim() === new Date().toISOString().split('T')[0];
+          // Exam day (any date format the app stores); gates the SOS button.
+          const isToday = isExamToday(item.exam_date);
           
           // Manual SOS: flag the request as an emergency and send a `notifications` row to every scribe
           // who opted into urgent calls (`profiles.urgent_calls = 'yes'`).
           const handleSOS = async () => {
             if (item.is_emergency === 'yes') {
-              Alert.alert("SOS Already Sent", "You have already notified emergency scribes for this request.");
+              alertBox("SOS Already Sent", "You have already notified emergency scribes for this request.");
               return;
             }
             
-            Alert.alert(
+            alertBox(
               'Trigger Emergency SOS',
               'This will notify all available emergency scribes immediately. Are you sure?',
               [
@@ -1007,10 +788,10 @@ export default function StudentRequestsView() {
                   onPress: async () => {
                     try {
                       // Update request
-                      await supabase.from('exam_requests').update({ is_emergency: 'yes' }).eq('id', item.id);
+                      await api.from('exam_requests').update({ is_emergency: 'yes' }).eq('id', item.id);
                       
                       // Get emergency scribes
-                      const { data: scribes } = await supabase.from('profiles').select('id').eq('role', 'scribe').eq('urgent_calls', 'yes');
+                      const { data: scribes } = await api.from('profiles').select('id').eq('role', 'scribe').eq('urgent_calls', 'yes');
                       
                       if (scribes && scribes.length > 0) {
                         const notifications = scribes.map((s: any) => ({
@@ -1020,13 +801,13 @@ export default function StudentRequestsView() {
                           is_read: 0,
                           created_at: new Date().toISOString()
                         }));
-                        await supabase.from('notifications').insert(notifications);
+                        await api.from('notifications').insert(notifications);
                       }
                       
-                      Alert.alert("SOS Alert Sent!", "All registered emergency scribes have been notified.");
+                      alertBox("SOS Alert Sent!", "All registered emergency scribes have been notified.");
                       fetchRequests();
                     } catch (e: any) {
-                      Alert.alert("Error", e.message || "Failed to trigger SOS");
+                      alertBox("Error", e.message || "Failed to trigger SOS");
                     }
                   }
                 }
@@ -1036,7 +817,7 @@ export default function StudentRequestsView() {
 
           // Cancel & delete: notify the matched scribe (if any), delete the request, then its applications.
           const handleDelete = () => {
-            Alert.alert(
+            alertBox(
               'Cancel & Delete Exam Request',
               'Are you sure you want to cancel and delete this exam request? This action cannot be undone.',
               [
@@ -1045,7 +826,7 @@ export default function StudentRequestsView() {
                   text: 'Delete Request', style: 'destructive',
                   onPress: async () => {
                     if (item.scribe_id) {
-                      await supabase.from('notifications').insert({
+                      await api.from('notifications').insert({
                         user_id: item.scribe_id,
                         title: 'Request Cancelled',
                         message: `The student has cancelled their exam request for "${item.subject || item.exam_type}".`,
@@ -1053,8 +834,8 @@ export default function StudentRequestsView() {
                         created_at: new Date().toISOString()
                       });
                     }
-                    await supabase.from('exam_requests').delete().eq('id', item.id);
-                    await supabase.from('scribe_applications').delete().eq('request_id', item.id);
+                    await api.from('exam_requests').delete().eq('id', item.id);
+                    await api.from('scribe_applications').delete().eq('request_id', item.id);
                     fetchRequests();
                   }
                 }
@@ -1065,7 +846,7 @@ export default function StudentRequestsView() {
           // Change Scribe: reset the request to pending with no scribe, reject that scribe's application and
           // notify them, so other scribes can apply again.
           const handleUnmatchScribe = () => {
-            Alert.alert(
+            alertBox(
               'Change Scribe',
               `Are you sure you want to change ${item.scribeProfile?.full_name || 'this scribe'}? The request will return to pending status so other scribes can apply.`,
               [
@@ -1075,19 +856,19 @@ export default function StudentRequestsView() {
                   style: 'destructive',
                   onPress: async () => {
                     const oldScribeId = item.scribe_id;
-                    await supabase
+                    await api
                       .from('exam_requests')
                       .update({ status: 'pending', scribe_id: null })
                       .eq('id', item.id);
 
                     if (oldScribeId) {
-                      await supabase
+                      await api
                         .from('scribe_applications')
                         .update({ status: 'rejected' })
                         .eq('request_id', item.id)
                         .eq('scribe_id', oldScribeId);
 
-                      await supabase.from('notifications').insert({
+                      await api.from('notifications').insert({
                         user_id: oldScribeId,
                         title: 'Match Cancelled',
                         message: `The student has changed the scribe for "${item.subject || item.exam_type}". The request is now open for new applications.`,
@@ -1095,7 +876,7 @@ export default function StudentRequestsView() {
                         created_at: new Date().toISOString()
                       });
                     }
-                    Alert.alert('Scribe Changed', 'The request has been reset to pending.');
+                    alertBox('Scribe Changed', 'The request has been reset to pending.');
                     fetchRequests();
                   }
                 }
@@ -1124,7 +905,210 @@ export default function StudentRequestsView() {
               onSOS={isToday ? handleSOS : undefined}
             />
           );
-        })(info)}</DesktopCell>}
+        })(info)}</DesktopCell>;
+
+  // Layout: themed gradient page -> top action/sub-tab panel -> list for the selected sub-tab -> modals.
+  return (
+    <View style={inShell ? { flex: 1 } : [{ flex: 1, backgroundColor: THEME.page }, gradient(THEME.pageGradient)]}>
+      {/* Soft colour orb for depth behind the cards */}
+      {!inShell && <View pointerEvents="none" style={{ position: 'absolute', top: -70, right: -80, width: 240, height: 240, borderRadius: 120, backgroundColor: THEME.orb }} />}
+
+      {/* Top Filter & Action Panel */}
+      <Animated.View entering={rise(0)} style={{
+        backgroundColor: '#ffffff',
+        marginHorizontal: inShell ? 0 : 16,
+        marginTop: 16,
+        marginBottom: 12,
+        borderRadius: 24,
+        borderWidth: 1.5,
+        borderColor: THEME.cardBorder,
+        padding: 16,
+        boxShadow: shadowCss(THEME.shadow, 0.1, 0, 6, 14),
+      }}>
+        {/* Row 1: 2 equal-width 50/50 action buttons */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+          {/* Find Scribes: opens the scribe directory without a pre-selected request */}
+          <TouchableOpacity
+            onPress={() => setShowScribeDirectory(true)}
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              borderWidth: 1.5,
+              borderColor: '#2563eb',
+              paddingVertical: 10,
+              borderRadius: 14,
+              backgroundColor: '#ffffff'
+            }}
+          >
+            <Feather name="search" size={14} color="#2563eb" />
+            <Text style={{ fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#2563eb' }}>{t('find_scribes')}</Text>
+          </TouchableOpacity>
+
+          {/* New Request: asks whether to create an exam scribe or an assignment writer request */}
+          <TouchableOpacity
+            onPress={() => {
+              alertBox(
+                'Select Request Type',
+                'What type of request would you like to create?',
+                [
+                  { text: t('cancel'), style: 'cancel' },
+                  { text: 'Exam Scribe', onPress: () => router.push('/console/student/request_form' as any) },
+                  { text: 'Assignment Writer', onPress: () => router.push('/console/student/assignment_form' as any) }
+                ]
+              );
+            }}
+            style={{ 
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              backgroundColor: '#2563eb',
+              ...gradient(THEME.buttonGradient),
+              paddingVertical: 10, 
+              borderRadius: 14,
+              boxShadow: '0px 4px 8px rgba(37,99,235,0.25)'}}
+          >
+            <Feather name="plus" size={14} color="#fff" />
+            <Text style={{ fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '800', color: '#fff' }}>{t('new_request')}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Tab Switcher Slider */}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {[
+            { 
+              key: 'requests', 
+              label: t('exams'), 
+              icon: 'file-text' as const,
+              activeBg: '#2563eb', 
+              activeBorder: '#2563eb', 
+              inactiveBg: '#eff6ff', 
+              inactiveBorder: '#bfdbfe', 
+              inactiveText: '#2563eb' 
+            },
+            { 
+              key: 'assignments', 
+              label: t('assignments'), 
+              icon: 'edit-3' as const,
+              activeBg: '#f97316', 
+              activeBorder: '#f97316', 
+              inactiveBg: '#fff7ed', 
+              inactiveBorder: '#fed7aa', 
+              inactiveText: '#ea580c' 
+            },
+            { 
+              key: 'past_scribes', 
+              label: t('past_scribes'), 
+              icon: 'users' as const,
+              activeBg: '#16a34a', 
+              activeBorder: '#16a34a', 
+              inactiveBg: '#f0fdf4', 
+              inactiveBorder: '#bbf7d0', 
+              inactiveText: '#16a34a' 
+            },
+          ].map((tab) => {
+            // This local isActive is the sub-tab highlight, not the TabPane flag from useTabActive().
+            const isActive = activeTab === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                onPress={() => setActiveTab(tab.key as any)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 9,
+                  borderRadius: 14,
+                  flexDirection: 'row',
+                  gap: 5,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: isActive ? tab.activeBg : tab.inactiveBg,
+                  borderWidth: 1.5,
+                  borderColor: isActive ? tab.activeBorder : tab.inactiveBorder,
+                  boxShadow: shadowCss(isActive ? tab.activeBg : 'transparent', isActive ? 0.35 : 0, 0, 4, 8)}}
+              >
+                <Feather name={tab.icon} size={13} color={isActive ? '#ffffff' : tab.inactiveText} />
+                <Text numberOfLines={1} style={{
+                  fontFamily: 'Roboto',
+                  fontSize: 11.5,
+                  fontWeight: '900',
+                  color: isActive ? '#ffffff' : tab.inactiveText
+                }}>
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </Animated.View>
+
+      {/* Exams and Assignments share one FlatList (pull-to-refresh, empty state, per-type card renderer);
+          the Past Scribes sub-tab renders a search bar and its own list in the else branch. */}
+      {activeTab === 'requests' || activeTab === 'assignments' ? (
+      <FlatList
+        // Desktop: cards in columns (the key remounts the list when the column count changes).
+        key={`cols-${columns}`}
+        numColumns={columns}
+        columnWrapperStyle={desktopRowStyle(columns)}
+        style={{ flex: 1 }}
+        data={activeItems}
+        keyExtractor={(item) => item.id.toString()}
+        contentContainerStyle={{ paddingHorizontal: inShell ? 0 : 16, paddingTop: 8, paddingBottom: 100 }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />
+        }
+        ListHeaderComponent={activeItems.length > 0 && (completedItems.length > 0 || expiredItems.length > 0) ? (
+          <SectionHeader icon="clock" title={t('section_upcoming')} count={activeItems.length} color="#2563eb" bg="#dbeafe" />
+        ) : null}
+        ListFooterComponent={completedItems.length + expiredItems.length > 0 ? (
+          <View style={{ marginTop: activeItems.length > 0 ? 10 : 0 }}>
+            {[
+              { key: 'done', items: completedItems, icon: 'check-circle' as const, title: t('status_completed'), color: '#15803d', bg: '#dcfce7' },
+              { key: 'expired', items: expiredItems, icon: 'alert-circle' as const, title: t('section_expired'), color: '#b45309', bg: '#fef3c7' },
+            ].filter((block) => block.items.length > 0).map((block) => (
+              <View key={block.key} style={{ marginBottom: 6 }}>
+                <SectionHeader icon={block.icon} title={block.title} count={block.items.length} color={block.color} bg={block.bg} />
+                <View style={[columns > 1 && { flexDirection: 'row', flexWrap: 'wrap', gap: 16 }, block.key === 'expired' && { opacity: 0.85 }]}>
+                  {block.items.map((item, index) => (
+                    <React.Fragment key={`${block.key}-${item.id}`}>{renderListItem({ item, index })}</React.Fragment>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        ListEmptyComponent={completedItems.length + expiredItems.length > 0 ? null : 
+          <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.06, 0, 6, 16), alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
+            <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: THEME.soft, ...gradient(THEME.heroGradient), borderWidth: 1, borderColor: THEME.softBorder, alignItems: 'center', justifyContent: 'center' }}>
+              <Feather name="inbox" size={28} color={THEME.accentText} />
+            </View>
+            <Text style={{ fontFamily: 'Roboto', fontSize: 16, fontWeight: '900', color: '#0f172a', marginTop: 12 }}>
+              {activeTab === 'requests' ? t('no_requests_found') : 'No assignments found'}
+            </Text>
+            <Text style={{ fontFamily: 'Roboto', fontSize: 12, color: '#64748b', marginTop: 4, textAlign: 'center' }}>
+              {activeTab === 'requests' ? t('no_requests_desc') : 'Request a helper to write or complete assignments for you.'}
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                if (activeTab === 'requests') {
+                  router.push('/console/student/request_form' as any);
+                } else {
+                  router.push('/console/student/assignment_form' as any);
+                }
+              }}
+              style={{ marginTop: 16, backgroundColor: '#2563eb', ...gradient(THEME.buttonGradient), flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 11, paddingHorizontal: 20, borderRadius: 12, boxShadow: shadowCss(THEME.shadow, 0.2, 0, 4, 8)}}
+            >
+              <Feather name="plus" size={14} color="#ffffff" />
+              <Text style={{ fontFamily: 'Roboto', color: '#fff', fontWeight: '800', fontSize: 12.5 }}>
+                {activeTab === 'requests' ? 'Create Request' : 'Create Assignment'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        }
+        renderItem={renderListItem}
       />
       ) : (
         // Past Scribes sub-tab: search + one card per scribe (components/student/PastScribesList)
@@ -1165,7 +1149,7 @@ export default function StudentRequestsView() {
         onRequestClose={() => setInviteModalVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 }}>
-          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 350, borderRadius: 28, padding: 24, shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.15, shadowRadius: 30, elevation: 15, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' }}>
+          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 350, borderRadius: 28, padding: 24, boxShadow: '0px 20px 30px rgba(0,0,0,0.15)', borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' }}>
             
             {/* Icon, title and the target scribe's name */}
             <View style={{ alignItems: 'center', marginBottom: 16 }}>
@@ -1221,7 +1205,7 @@ export default function StudentRequestsView() {
         onRequestClose={() => setProfileModalVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 }}>
-          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.15, shadowRadius: 30, elevation: 15, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' }}>
+          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, overflow: 'hidden', boxShadow: '0px 20px 30px rgba(0,0,0,0.15)', borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' }}>
             
             {/* Modal Header */}
             <View style={{ paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

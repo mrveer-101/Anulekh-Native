@@ -6,7 +6,7 @@
  * in black with low transparency (default 0.045).
  */
 import React, { memo } from 'react';
-import { View, StyleProp, ViewStyle, Platform } from 'react-native';
+import { View, StyleProp, ViewStyle } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 
 interface DoodleItem {

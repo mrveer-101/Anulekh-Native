@@ -2,12 +2,12 @@
  * ScribeCommitmentsView — the scribe portal's "Applied" tab.
  *
  * Rendered inside a keep-alive <TabPane> by the scribe console (app/console/scribe/index.tsx), its
- * desktop counterpart (components/pc_view/ConsoleScribePC.tsx) and the standalone route
+ * desktop counterpart (desktop/ConsoleScribePC.tsx) and the standalone route
  * app/console/scribe/commitments.tsx. Shows a month calendar of the scribe's exam/assignment dates,
  * status filter pills and one expandable card per application (with call, chat, declaration,
  * withdraw and rate-student actions), plus three modals: scribe declaration, call sheet, rate student.
  *
- * Data goes through the `supabase` shim (core/supabase.ts → Rust backend `POST /api/query`), cached
+ * Data goes through the `api` client (core/api.ts → Rust backend `POST /api/query`), cached
  * stale-while-revalidate in core/screenCache under the key 'scribe_commitments'.
  *   Reads:  profiles, scribe_applications, scribe_reviews, student_reviews, exam_requests,
  *           assignment_requests.
@@ -18,17 +18,21 @@
  * Styling is inline (no StyleSheet) using SCRIBE_THEME tokens and gradient() from core/portalTheme.
  */
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Alert, Modal, Linking, TextInput } from 'react-native';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, TextInput } from 'react-native';
+import { shadowCss } from '@/core/shadow';
+import { alertBox } from '@/core/alertBox';
+import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { subjectIcon } from '@/core/subjectIcon';
 import { router, useFocusEffect } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
+import { loadIfStale } from '@/core/freshness';
 import { useLanguage } from '@/core/translation';
 import { canScribeWithdraw, isWithin24HoursOfExam } from '@/core/examDate';
 import { openGoogleMaps } from '@/core/maps';
 import { CallRestrictionBanner } from '@/components/common/CallRestrictionBanner';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { gradient, SCRIBE_THEME as THEME } from '@/core/portalTheme';
-import { useDesktopColumns, useInDesktopShell } from '@/components/ui/DesktopShell';
+import { useDesktopColumns, useInDesktopShell } from '@/desktop/layout';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
 import { CallSheetModal } from '@/components/common/modals/CallSheetModal';
@@ -81,7 +85,7 @@ interface CommitmentsSnapshot {
  * snapshot first and then fetching fresh data. Takes no props; the user comes from the current session.
  */
 export default function ScribeCommitmentsView() {
-  // Inside the desktop console: no own page background, wider layout (see ui/DesktopShell).
+  // Inside the desktop console: no own page background, wider layout (see desktop/layout).
   const inShell = useInDesktopShell();
   // Wide desktop screens show the calendar beside the list instead of above it.
   const twoColumns = useDesktopColumns() > 1;
@@ -170,7 +174,6 @@ export default function ScribeCommitmentsView() {
   // Call Modal State
   const [callExam, setCallExam] = useState<any>(null);
   const [isCallOpen, setIsCallOpen] = useState(false);
-  const [showMaskedNumber, setShowMaskedNumber] = useState(false);
   const [callBannerVisible, setCallBannerVisible] = useState(false);
 
   // Preload commitments in background immediately on mount
@@ -182,7 +185,7 @@ export default function ScribeCommitmentsView() {
   useFocusEffect(
     useCallback(() => {
       if (!isActive) return;
-      fetchApplications();
+      loadIfStale('scribe_commitments', fetchApplications);
     }, [isActive])
   );
 
@@ -201,7 +204,7 @@ export default function ScribeCommitmentsView() {
   const fetchApplications = async () => {
     try {
       // Every query is scoped to the signed-in user; no session means nothing to load.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       const userId = session.user.id;
 
@@ -219,50 +222,48 @@ export default function ScribeCommitmentsView() {
         { data: reviewsData },           // reviews students left for this scribe
         { data: studentReviewsData },    // ratings this scribe left for students
       ] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', userId).single(),
-        supabase.from('scribe_applications').select('*').eq('scribe_id', userId).order('created_at', { ascending: false }),
-        supabase.from('scribe_reviews').select('*').eq('scribe_id', userId),
-        supabase.from('student_reviews').select('*').eq('scribe_id', userId),
+        api.from('profiles').select('*').eq('id', userId).single(),
+        api.from('scribe_applications').select('*').eq('scribe_id', userId).order('created_at', { ascending: false }),
+        api.from('scribe_reviews').select('*').eq('scribe_id', userId),
+        api.from('student_reviews').select('*').eq('scribe_id', userId),
       ]);
       if (error) throw error;
 
-      // Attach each application's request details (assignments are mapped into the exam card shape)
-      const enriched = await Promise.all(
-        (data || []).map(async (app: any) => {
-          let details = null;
-          if (app.type === 'assignment') {
-            const { data: assign } = await supabase
-              .from('assignment_requests')
-              .select('*')
-              .eq('id', app.request_id)
-              .single();
-            if (assign) {
-              details = {
-                id: assign.id,
-                subject: assign.subject || 'Assignment',
-                exam_type: 'Assignment: ' + assign.academic_level,
-                exam_date: assign.deadline,
-                exam_venue: assign.description || 'No instructions provided.',
-                exam_language: 'Written',
-                student_name: assign.student_name || 'Student',
-                education_grade: assign.academic_level,
-                status: assign.status
-              };
-            }
-          } else {
-            const { data: exam } = await supabase
-              .from('exam_requests')
-              .select('*')
-              .eq('id', app.request_id)
-              .single();
-            details = exam;
+      // Attach each application's request details: all exams and all assignments in two requests
+      // (`in` filter) instead of one per application. Assignments are mapped into the exam card shape.
+      const apps = data || [];
+      const idsOf = (type: 'exam' | 'assignment') => apps.filter((app: any) => (app.type === 'assignment') === (type === 'assignment')).map((app: any) => app.request_id);
+      const [{ data: examRows }, { data: assignRows }] = await Promise.all([
+        api.from('exam_requests').select('*').in('id', idsOf('exam')),
+        api.from('assignment_requests').select('*').in('id', idsOf('assignment')),
+      ]);
+      const examsById = new Map((examRows || []).map((e: any) => [String(e.id), e]));
+      const assignsById = new Map((assignRows || []).map((a: any) => [String(a.id), a]));
+      const enriched = apps.map((app: any) => {
+        let details = null;
+        if (app.type === 'assignment') {
+          const assign: any = assignsById.get(String(app.request_id));
+          if (assign) {
+            details = {
+              id: assign.id,
+              subject: assign.subject || 'Assignment',
+              exam_type: 'Assignment: ' + assign.academic_level,
+              exam_date: assign.deadline,
+              exam_venue: assign.description || 'No instructions provided.',
+              exam_language: 'Written',
+              student_name: assign.student_name || 'Student',
+              education_grade: assign.academic_level,
+              status: assign.status
+            };
           }
-          return {
-            ...app,
-            examDetails: details || undefined
-          };
-        })
-      );
+        } else {
+          details = examsById.get(String(app.request_id)) || null;
+        }
+        return {
+          ...app,
+          examDetails: details || undefined
+        };
+      });
 
       // 3. Show the fresh data and save it for the next visit.
       const snapshot: CommitmentsSnapshot = {
@@ -302,11 +303,11 @@ export default function ScribeCommitmentsView() {
     if (!ratingTarget || submittingRating) return;
     setSubmittingRating(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
       // Insert the rating (overall stars + optional remark) for this request.
-      const { error } = await supabase
+      const { error } = await api
         .from('student_reviews')
         .insert({
           request_id: ratingTarget.request_id,
@@ -320,11 +321,11 @@ export default function ScribeCommitmentsView() {
       if (error) throw error;
 
       // Close the modal and reload so the card shows the saved rating.
-      Alert.alert("Success", "Student rating submitted successfully!");
+      alertBox("Success", "Student rating submitted successfully!");
       setRatingModalVisible(false);
       fetchApplications();
     } catch (e: any) {
-      Alert.alert("Error", e.message || "Failed to submit rating.");
+      alertBox("Error", e.message || "Failed to submit rating.");
     } finally {
       setSubmittingRating(false);
     }
@@ -338,7 +339,6 @@ export default function ScribeCommitmentsView() {
       return;
     }
     setCallExam(exam);
-    setShowMaskedNumber(true);
     setIsCallOpen(true);
   };
 
@@ -359,7 +359,7 @@ export default function ScribeCommitmentsView() {
 
     // Withdrawal is locked close to the exam to protect the student.
     if (!withdrawalCheck.allowed) {
-      Alert.alert(
+      alertBox(
         t('withdrawal_locked_title'),
         t('withdrawal_locked_msg')
       );
@@ -367,7 +367,7 @@ export default function ScribeCommitmentsView() {
     }
 
     // Confirm first; the wording depends on whether the scribe was already matched.
-    Alert.alert(
+    alertBox(
       isConfirmed ? t('withdraw_commitment') : t('withdraw_application'),
       t('withdraw_confirm_msg', {
         type: isConfirmed ? t('commitment_noun') : t('application_noun'),
@@ -383,13 +383,13 @@ export default function ScribeCommitmentsView() {
               // Confirmed commitment: release the request back to pending and tell the student.
               if (isConfirmed && exam) {
                 const table = app.type === 'assignment' ? 'assignment_requests' : 'exam_requests';
-                await supabase
+                await api
                   .from(table)
                   .update({ status: 'pending', scribe_id: null })
                   .eq('id', exam.id);
 
                 if (exam.student_id) {
-                  await supabase.from('notifications').insert({
+                  await api.from('notifications').insert({
                     user_id: exam.student_id,
                     title: 'Scribe Withdrawn',
                     message: `Scribe ${scribeProfile?.full_name || ''} has withdrawn from your request for "${exam.subject}". Your request is back to pending.`,
@@ -400,15 +400,15 @@ export default function ScribeCommitmentsView() {
               }
 
               // Mark this scribe's application as rejected (both pending and confirmed cases).
-              await supabase
+              await api
                 .from('scribe_applications')
                 .update({ status: 'rejected' })
                 .eq('id', app.id);
 
-              Alert.alert(t('withdrawn_title'), t('withdrawn_msg'));
+              alertBox(t('withdrawn_title'), t('withdrawn_msg'));
               fetchApplications();
             } catch (err: any) {
-              Alert.alert(t('error'), err.message || 'Failed to process withdrawal.');
+              alertBox(t('error'), err.message || 'Failed to process withdrawal.');
             }
           }
         }
@@ -521,11 +521,7 @@ export default function ScribeCommitmentsView() {
           borderRadius: 20,
           borderWidth: 1.5,
           borderColor: isEmergency ? '#fca5a5' : '#e2e8f0',
-          shadowColor: '#0f172a', 
-          shadowOffset: { width: 0, height: 4 }, 
-          shadowOpacity: 0.05, 
-          shadowRadius: 12, 
-          elevation: 2, 
+          boxShadow: '0px 4px 12px rgba(15,23,42,0.05)', 
           marginBottom: 12,
           overflow: 'hidden'
         }}
@@ -542,16 +538,12 @@ export default function ScribeCommitmentsView() {
           {/* Subject icon */}
           <View style={{
             width: 42, height: 42, borderRadius: 13,
-            backgroundColor: isEmergency ? '#fef2f2' : '#eff6ff',
+            backgroundColor: isEmergency ? '#fef2f2' : subjectIcon(exam.subject, exam.exam_type).bg,
             alignItems: 'center', justifyContent: 'center',
             borderWidth: 1,
-            borderColor: isEmergency ? '#fee2e2' : 'rgba(37,99,235,0.15)',
+            borderColor: isEmergency ? '#fee2e2' : 'transparent',
           }}>
-            <Feather
-              name={isEmergency ? 'alert-triangle' : 'book-open'}
-              size={17}
-              color={isEmergency ? '#dc2626' : '#2563eb'}
-            />
+            {isEmergency ? <Feather name="alert-triangle" size={17} color="#dc2626" /> : <MaterialCommunityIcons name={subjectIcon(exam.subject, exam.exam_type).icon} size={21} color={subjectIcon(exam.subject, exam.exam_type).color} />}
           </View>
 
           {/* Subject Name */}
@@ -629,7 +621,7 @@ export default function ScribeCommitmentsView() {
                       borderColor: '#bfdbfe',
                     }}
                   >
-                    <Feather name="navigation" size={10} color="#2563eb" />
+                    <MaterialCommunityIcons name="google-maps" size={13} color="#2563eb" />
                     <Text style={{ fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', color: '#2563eb' }}>
                       Maps ↗
                     </Text>
@@ -670,11 +662,7 @@ export default function ScribeCommitmentsView() {
                       justifyContent: 'center',
                       flexDirection: 'row',
                       gap: 6,
-                      shadowColor: '#2563eb',
-                      shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.18,
-                      shadowRadius: 6,
-                      elevation: 2,
+                      boxShadow: '0px 4px 6px rgba(37,99,235,0.18)',
                     }}
                     activeOpacity={0.85}
                   >
@@ -713,7 +701,7 @@ export default function ScribeCommitmentsView() {
                       setSelectedExam(exam);
                       setIsDeclarationOpen(true);
                     }}
-                    style={{ width: '100%', backgroundColor: THEME.solid, ...gradient(THEME.buttonGradient), paddingVertical: 11, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8, elevation: 2 }}
+                    style={{ width: '100%', backgroundColor: THEME.solid, ...gradient(THEME.buttonGradient), paddingVertical: 11, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, boxShadow: shadowCss(THEME.shadow, 0.15, 0, 4, 8)}}
                   >
                     <Feather name="file-text" size={12} color="white" />
                     <Text style={{ fontFamily: 'Roboto', color: 'white', fontWeight: '800', fontSize: 12 }}>{t('view_declaration')}</Text>
@@ -731,7 +719,7 @@ export default function ScribeCommitmentsView() {
                     return (
                       <TouchableOpacity
                         onPress={() => {
-                          Alert.alert(
+                          alertBox(
                             t('withdrawal_locked_title'),
                             t('withdrawal_locked_msg')
                           );
@@ -864,7 +852,7 @@ export default function ScribeCommitmentsView() {
       {/* Scrollable content; pull-to-refresh reloads everything */}
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: inShell ? 0 : 24, paddingTop: 16, paddingBottom: 100 }}
+        contentContainerStyle={{ paddingHorizontal: inShell ? 0 : 16, paddingTop: 16, paddingBottom: 100 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#059669']} />
         }
@@ -881,11 +869,7 @@ export default function ScribeCommitmentsView() {
           borderRadius: 20,
           borderWidth: 1,
           borderColor: '#f1f5f9',
-          shadowColor: '#0f172a',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 10,
-          elevation: 2,
+          boxShadow: '0px 2px 10px rgba(15,23,42,0.04)',
           marginBottom: 12,
         }}>
           {/* Header: Month Selector with Interactive Collapse/Expand */}
@@ -1093,11 +1077,7 @@ export default function ScribeCommitmentsView() {
           borderRadius: 18,
           borderWidth: 1.5,
           borderColor: THEME.cardBorder,
-          shadowColor: THEME.shadow,
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.08,
-          shadowRadius: 10,
-          elevation: 3,
+          boxShadow: shadowCss(THEME.shadow, 0.08, 0, 4, 10),
           marginBottom: 16,
           gap: 4
         }}>
@@ -1115,12 +1095,7 @@ export default function ScribeCommitmentsView() {
                   justifyContent: 'center',
                   backgroundColor: isActive ? THEME.solid : 'transparent',
                   ...(isActive ? gradient(THEME.buttonGradient) : {}),
-                  shadowColor: isActive ? THEME.shadow : 'transparent',
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: isActive ? 0.35 : 0,
-                  shadowRadius: 10,
-                  elevation: isActive ? 4 : 0
-                }}
+                  boxShadow: shadowCss(isActive ? THEME.shadow : 'transparent', isActive ? 0.35 : 0, 0, 4, 10)}}
               >
                 <Text style={{
                   fontFamily: 'Roboto',
@@ -1136,7 +1111,7 @@ export default function ScribeCommitmentsView() {
         </Animated.View>
         {/* Application cards, or an empty state for the current filter */}
         {visibleApps.length === 0 ? (
-          <Animated.View entering={rise(2)} style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, justifyContent: 'center', alignItems: 'center', marginTop: 10 }}>
+          <Animated.View entering={rise(2)} style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.06, 0, 6, 16), justifyContent: 'center', alignItems: 'center', marginTop: 10 }}>
             <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: THEME.soft, ...gradient(THEME.heroGradient), borderWidth: 1, borderColor: THEME.softBorder, alignItems: 'center', justifyContent: 'center' }}>
               <Feather name="inbox" size={26} color={THEME.accentText} />
             </View>
@@ -1189,7 +1164,7 @@ export default function ScribeCommitmentsView() {
         onRequestClose={() => setRatingModalVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 }}>
-          <View style={{ backgroundColor: '#f8fafc', width: '100%', maxWidth: 340, borderRadius: 28, padding: 24, shadowColor: '#64748b', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 3, borderWidth: 1, borderColor: '#e2e8f0' }}>
+          <View style={{ backgroundColor: '#f8fafc', width: '100%', maxWidth: 340, borderRadius: 28, padding: 24, boxShadow: '0px 20px 12px rgba(100,116,139,0.08)', borderWidth: 1, borderColor: '#e2e8f0' }}>
             <View style={{ alignItems: 'center', marginBottom: 16 }}>
               <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: 'rgba(37,99,235,0.09)', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
                 <Feather name="star" size={24} color="#2563eb" />

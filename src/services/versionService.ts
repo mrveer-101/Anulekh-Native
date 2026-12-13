@@ -15,10 +15,31 @@
  * AsyncStorage. Every failure (network, storage, store links) is swallowed so
  * that update checks can never block or crash the app.
  */
+import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiClient } from '@/services/api/client';
+
+const APP_STORE_ID = '6821392459';
+const APP_STORE_WEB_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+const APP_STORE_SCHEME_URL = `itms-apps://apps.apple.com/app/id${APP_STORE_ID}`;
+const PLAY_STORE_WEB_URL = 'https://play.google.com/store/apps/details?id=com.celestialsteam.anulekh';
+const PLAY_STORE_SCHEME_URL = 'market://details?id=com.celestialsteam.anulekh';
+
+/** Compares two dot-separated semantic versions (`-1` if a < b, `0` if equal, `1` if a > b). */
+function compareSemver(a: string, b: string): number {
+  const pa = a.split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = b.split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] ?? 0;
+    const db = pb[i] ?? 0;
+    if (da < db) return -1;
+    if (da > db) return 1;
+  }
+  return 0;
+}
 
 /**
  * Release metadata returned by `/api/system/version`.
@@ -41,6 +62,12 @@ export interface AppVersionInfo {
   features: string[];
   play_store_url: string;
   market_url: string;
+  app_store_url?: string;
+  app_store_scheme_url?: string;
+  ios_latest_version?: string;
+  ios_min_supported_version?: string;
+  ios_latest_build_number?: number;
+  ios_min_supported_build_number?: number;
 }
 
 /**
@@ -77,15 +104,17 @@ export const versionService = {
    */
   getCurrentVersion(): { version: string; versionCode: number } {
     const version = Constants.expoConfig?.version || '1.2.0';
-    const versionCode = Constants.expoConfig?.android?.versionCode || 8;
+    const versionCode =
+      Platform.OS === 'ios'
+        ? parseInt(Constants.expoConfig?.ios?.buildNumber || '9', 10) || 9
+        : Constants.expoConfig?.android?.versionCode || 9;
     return { version, versionCode };
   },
 
   /**
    * Fetches release info from the backend and decides which update UI, if
    * any, to show. Checks run in priority order: forced update, optional
-   * update, then "What's New". Never throws: any error yields `UP_TO_DATE`.
-   * Reads (but does not write) the last-seen version code in AsyncStorage.
+   * update, then up to date. Never throws: any error yields `UP_TO_DATE`.
    * @returns the {@link VersionCheckResult} for AppUpdateModal to act on.
    */
   async checkVersion(): Promise<VersionCheckResult> {
@@ -105,8 +134,26 @@ export const versionService = {
 
       const info = res.data;
 
+      // On iOS, compare semantic version (and optional iOS build number) rather than Android's versionCode.
+      const iosLatestVer = info.ios_latest_version || info.latest_version;
+      const iosMinVer = info.ios_min_supported_version || info.min_supported_version;
+      const isForceBelowMin =
+        Platform.OS === 'ios'
+          ? compareSemver(currentVersion, iosMinVer) < 0 ||
+            (typeof info.ios_min_supported_build_number === 'number' &&
+              currentVersionCode < info.ios_min_supported_build_number)
+          : currentVersionCode < info.min_supported_version_code;
+
+      const isUpdateAvailable =
+        Platform.OS === 'ios'
+          ? compareSemver(currentVersion, iosLatestVer) < 0 ||
+            (compareSemver(currentVersion, iosLatestVer) === 0 &&
+              typeof info.ios_latest_build_number === 'number' &&
+              currentVersionCode < info.ios_latest_build_number)
+          : currentVersionCode < info.latest_version_code;
+
       // 1. Force update takes highest priority (user's build is older than min supported or force_update flag is on)
-      if (info.force_update || currentVersionCode < info.min_supported_version_code) {
+      if (info.force_update || isForceBelowMin) {
         return {
           status: 'FORCE_UPDATE',
           info,
@@ -115,8 +162,8 @@ export const versionService = {
         };
       }
 
-      // 2. Soft update: Play Store has a newer version than the user's installed build
-      if (currentVersionCode < info.latest_version_code) {
+      // 2. Soft update: Store has a newer version than the user's installed build
+      if (isUpdateAvailable) {
         return {
           status: 'UPDATE_AVAILABLE',
           info,
@@ -125,7 +172,7 @@ export const versionService = {
         };
       }
 
-      // 3. Installed version is up-to-date with Play Store (no blocking intro card needed)
+      // 3. Installed version is up-to-date (no blocking intro card needed)
       return {
         status: 'UP_TO_DATE',
         info,
@@ -158,29 +205,33 @@ export const versionService = {
   },
 
   /**
-   * Opens the app's Google Play listing so the user can update. Tries the
-   * `market://` deep link (Play Store app) first, then falls back to the web
-   * URL in the browser. Uses the URLs from `info` when provided, otherwise the
-   * hard-coded com.celestialsteam.anulekh listing. Errors are ignored.
+   * Opens the platform's store listing so the user can update directly.
+   * On iOS, opens the Apple App Store (`itms-apps://` or `https://apps.apple.com/app/id6821392459`).
+   * On Android, tries `market://` first and falls back to Google Play in the browser.
    * @param info release info from checkVersion(), optional.
    */
   async openStore(info?: AppVersionInfo | null): Promise<void> {
-    const marketUrl = info?.market_url || 'market://details?id=com.celestialsteam.anulekh';
-    const webUrl =
-      info?.play_store_url || 'https://play.google.com/store/apps/details?id=com.celestialsteam.anulekh';
+    const primaryUrl =
+      Platform.OS === 'ios'
+        ? info?.app_store_scheme_url || APP_STORE_SCHEME_URL
+        : info?.market_url || PLAY_STORE_SCHEME_URL;
+    const fallbackUrl =
+      Platform.OS === 'ios'
+        ? info?.app_store_url || APP_STORE_WEB_URL
+        : info?.play_store_url || PLAY_STORE_WEB_URL;
 
     try {
-      const canOpen = await Linking.canOpenURL(marketUrl);
+      const canOpen = await Linking.canOpenURL(primaryUrl);
       if (canOpen) {
-        await Linking.openURL(marketUrl);
+        await Linking.openURL(primaryUrl);
         return;
       }
     } catch {
-      // Fallback to browser URL
+      // Fallback to web URL
     }
 
     try {
-      await Linking.openURL(webUrl);
+      await Linking.openURL(fallbackUrl);
     } catch {
       // Ignore
     }

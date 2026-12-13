@@ -5,7 +5,7 @@
  * in app/console/scribe/index.tsx renders SharedSettingsView instead), but the route still works.
  *
  * Data: reads the signed-in user's row from the `profiles` table (keyed by `id` = auth user id)
- * via the `supabase` shim, which proxies the Rust/Axum backend, and writes edits back to the same
+ * via the `api` client, which proxies the Rust/Axum backend, and writes edits back to the same
  * row. Booleans are stored as 'yes'/'no' strings. `urgent_calls = 'yes'` opts the scribe into
  * Emergency SOS: student screens query scribes with that flag when sending urgent requests.
  *
@@ -13,12 +13,13 @@
  * scribe portal (`/console/scribe`) with a `tab` param selecting Home / Commitments / Plan / Account.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 
 /** Languages a scribe can offer to write an exam in; shown as toggle chips and saved to `profiles.languages`. */
 const EXAM_LANGUAGES = ['English', 'Hindi', 'Gujarati'];
@@ -55,7 +56,7 @@ export default function VolunteerProfile() {
   const fetchProfile = async () => {
     try {
       // 1. Session check — the email comes from the auth user, not the profile row.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         router.replace('/auth/login');
         return;
@@ -70,7 +71,7 @@ export default function VolunteerProfile() {
       setEmail(isSynthetic ? '' : rawEmail);
 
       // 2. Fetch this user's profile row.
-      const { data: profile, error } = await supabase
+      const { data: profile, error } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -111,19 +112,19 @@ export default function VolunteerProfile() {
   const handleUpdateProfile = async () => {
     // Validation: name, phone and at least one language are mandatory.
     if (!fullName.trim() || !phone.trim()) {
-      Alert.alert('Required Fields', 'Name and Phone number are required.');
+      alertBox('Required Fields', 'Name and Phone number are required.');
       return;
     }
 
     if (selectedLanguages.length === 0) {
-      Alert.alert('Selection Required', 'Please select at least one language you can scribe in.');
+      alertBox('Selection Required', 'Please select at least one language you can scribe in.');
       return;
     }
 
     // Save: trimmed text fields; boolean toggles stored back as 'yes'/'no'.
     setUpdating(true);
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({
           full_name: fullName.trim(),
@@ -137,9 +138,9 @@ export default function VolunteerProfile() {
         .eq('id', user.id);
 
       if (error) throw error;
-      Alert.alert('Success', 'Profile updated successfully!');
+      alertBox('Success', 'Profile updated successfully!');
     } catch (err: any) {
-      Alert.alert('Update Failed', err.message || 'Failed to update profile.');
+      alertBox('Update Failed', err.message || 'Failed to update profile.');
     } finally {
       setUpdating(false);
     }

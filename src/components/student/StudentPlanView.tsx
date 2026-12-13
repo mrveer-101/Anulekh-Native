@@ -2,28 +2,31 @@
  * StudentPlanView — the "Plan" tab of the student portal.
  *
  * Rendered inside a keep-alive <TabPane> by the student console on phones
- * (app/console/student/index.tsx) and on desktop (components/pc_view/ConsoleStudentPC.tsx).
+ * (app/console/student/index.tsx) and on desktop (desktop/ConsoleStudentPC.tsx).
  * Lists the student's confirmed plans — matched or completed exam and assignment requests, plus
  * pending SOS (emergency) requests — with a month calendar that marks exam days, All / Upcoming /
  * Completed filters, expandable plan cards (call, chat, declaration, SOS applications), and two
  * modals: the scribe declaration certificate and the "call your scribe" bottom sheet.
  *
  * Data (read-only): `profiles` (own row, plus matched scribes via core/profileLookup
- * `getProfilesByIds`), `exam_requests` and `assignment_requests`. Queries go through the `supabase`
- * object from core/supabase.ts, a custom shim that sends `POST /api/query` to the Rust/Axum backend
- * (not real Supabase). Navigates to view_applications and common/chat.
+ * `getProfilesByIds`), `exam_requests` and `assignment_requests`. Queries go through the `api`
+ * object from core/api.ts, a custom shim that sends `POST /api/query` to the Rust/Axum backend
+ * Navigates to view_applications and common/chat.
  */
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, Alert, Modal, Linking, ScrollView, useWindowDimensions } from 'react-native';
+import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, ScrollView, useWindowDimensions } from 'react-native';
+import { shadowCss } from '@/core/shadow';
+import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
+import { loadIfStale } from '@/core/freshness';
 import { useLanguage } from '@/core/translation';
 import { parseExamDate, isExamPast, isWithin24HoursOfExam } from '@/core/examDate';
 import { schedule24HourExamReminder } from '@/core/notificationWatcher';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { gradient, STUDENT_THEME as THEME } from '@/core/portalTheme';
-import { useInDesktopShell } from '@/components/ui/DesktopShell';
+import { useInDesktopShell } from '@/desktop/layout';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
 import { getProfilesByIds } from '@/core/profileLookup';
@@ -73,7 +76,7 @@ interface StudentPlanSnapshot {
  * is visible (`useTabActive` + `useFocusEffect`), and on pull-to-refresh in the phone layout.
  */
 export default function StudentPlanView() {
-  // Inside the desktop console: no own page background, wider layout (see ui/DesktopShell).
+  // Inside the desktop console: no own page background, wider layout (see desktop/layout).
   const inShell = useInDesktopShell();
   const { t } = useLanguage();
   // True while this tab is visible (TabPane keep-alive) — data refreshes only then.
@@ -83,7 +86,6 @@ export default function StudentPlanView() {
   const [plans, setPlans] = useState<ExamRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [studentProfile, setStudentProfile] = useState<any>(null);
 
   // Custom Calendar & Filter States
   const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -104,7 +106,6 @@ export default function StudentPlanView() {
 
   /** Puts a snapshot (cached or freshly fetched) on screen. */
   const applySnapshot = (snap: StudentPlanSnapshot) => {
-    setStudentProfile(snap.profile);
     setPlans(snap.plans);
   };
 
@@ -115,7 +116,7 @@ export default function StudentPlanView() {
   const fetchPlans = async () => {
     try {
       // Nothing to load without a signed-in session.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       const userId = session.user.id;
 
@@ -129,9 +130,9 @@ export default function StudentPlanView() {
 
       // Profile, exam requests and assignment requests in parallel (requests newest first).
       const [{ data: profile }, { data: examData }, { data: asgData }] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', userId).single(),
-        supabase.from('exam_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
-        supabase.from('assignment_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
+        api.from('profiles').select('*').eq('id', userId).single(),
+        api.from('exam_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
+        api.from('assignment_requests').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
       ]);
 
       // Tag each row with its source table so exams and assignments can share one list.
@@ -176,23 +177,13 @@ export default function StudentPlanView() {
   useFocusEffect(
     useCallback(() => {
       if (!isActive) return;
-      fetchPlans();
+      loadIfStale('student_plan', fetchPlans);
     }, [isActive])
   );
   /** Pull-to-refresh handler (phone layout): shows the refresh spinner and reloads. */
   const onRefresh = () => {
     setRefreshing(true);
     fetchPlans();
-  };
-
-  /** Formats a timestamp as e.g. "05 Oct 2026" (en-IN); used for the request's creation date. */
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
   };
 
   /**
@@ -319,11 +310,7 @@ export default function StudentPlanView() {
       borderRadius: 20,
       borderWidth: 1,
       borderColor: '#f1f5f9',
-      shadowColor: '#0f172a',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.04,
-      shadowRadius: 10,
-      elevation: 2,
+      boxShadow: '0px 2px 10px rgba(15,23,42,0.04)',
       marginBottom: 12
     }}>
       {/* Header: Month Selector with Interactive Expand/Collapse Button (No Arrow) */}
@@ -538,11 +525,7 @@ export default function StudentPlanView() {
       borderRadius: 16,
       borderWidth: 1.5,
       borderColor: THEME.cardBorder,
-      shadowColor: THEME.shadow,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 8,
-      elevation: 2,
+      boxShadow: shadowCss(THEME.shadow, 0.08, 0, 2, 8),
       marginBottom: 12,
       gap: 4
     }}>
@@ -561,12 +544,7 @@ export default function StudentPlanView() {
               justifyContent: 'center',
               backgroundColor: isActive ? '#2563eb' : 'transparent',
               ...(isActive ? gradient(THEME.buttonGradient) : {}),
-              shadowColor: isActive ? '#2563eb' : 'transparent',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: isActive ? 0.35 : 0,
-              shadowRadius: 6,
-              elevation: isActive ? 3 : 0
-            }}
+              boxShadow: shadowCss(isActive ? '#2563eb' : 'transparent', isActive ? 0.35 : 0, 0, 2, 6)}}
           >
             <Text style={{
               fontFamily: 'Roboto',
@@ -584,7 +562,7 @@ export default function StudentPlanView() {
 
   /** Card shown when no plans match the current filters. */
   const renderEmptyState = () => (
-    <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
+    <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.06, 0, 6, 16), alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
       <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(37,99,235,0.08)', ...gradient(THEME.heroGradient), alignItems: 'center', justifyContent: 'center', marginBottom: 16, borderWidth: 1, borderColor: 'rgba(37,99,235,0.18)' }}>
         <Feather name="calendar" size={26} color="#2563eb" />
       </View>
@@ -605,7 +583,7 @@ export default function StudentPlanView() {
   /** Allows changing the scribe/helper on a matched request. */
   const handleUnmatchScribe = (item: any) => {
     const isAssignment = item.requestType === 'assignment';
-    Alert.alert(
+    alertBox(
       'Change Scribe',
       `Are you sure you want to change ${item.scribeProfile?.full_name || 'this helper'}? The request will return to pending status so other helpers can apply.`,
       [
@@ -616,21 +594,21 @@ export default function StudentPlanView() {
           onPress: async () => {
             const oldScribeId = item.scribe_id;
             const table = isAssignment ? 'assignment_requests' : 'exam_requests';
-            await supabase
+            await api
               .from(table)
               .update({ status: 'pending', scribe_id: null })
               .eq('id', item.id);
 
             if (oldScribeId) {
               if (!isAssignment) {
-                await supabase
+                await api
                   .from('scribe_applications')
                   .update({ status: 'rejected' })
                   .eq('request_id', item.id)
                   .eq('scribe_id', oldScribeId);
               }
 
-              await supabase.from('notifications').insert({
+              await api.from('notifications').insert({
                 user_id: oldScribeId,
                 title: 'Match Cancelled',
                 message: `The student has changed the scribe for "${item.subject || item.exam_type}". The request is now open for new applications.`,
@@ -638,7 +616,7 @@ export default function StudentPlanView() {
                 created_at: new Date().toISOString()
               });
             }
-            Alert.alert('Scribe Changed', 'The request has been reset to pending.');
+            alertBox('Scribe Changed', 'The request has been reset to pending.');
             fetchPlans();
           }
         }
@@ -649,7 +627,7 @@ export default function StudentPlanView() {
   /** Deletes/cancels a request. */
   const handleDelete = (item: any) => {
     const isAssignment = item.requestType === 'assignment';
-    Alert.alert(
+    alertBox(
       'Cancel & Delete Request',
       'Are you sure you want to cancel and delete this request? This action cannot be undone.',
       [
@@ -658,7 +636,7 @@ export default function StudentPlanView() {
           text: 'Delete Request', style: 'destructive',
           onPress: async () => {
             if (item.scribe_id) {
-              await supabase.from('notifications').insert({
+              await api.from('notifications').insert({
                 user_id: item.scribe_id,
                 title: 'Request Cancelled',
                 message: `The student has cancelled their request for "${item.subject || item.exam_type}".`,
@@ -667,9 +645,9 @@ export default function StudentPlanView() {
               });
             }
             const table = isAssignment ? 'assignment_requests' : 'exam_requests';
-            await supabase.from(table).delete().eq('id', item.id);
+            await api.from(table).delete().eq('id', item.id);
             if (!isAssignment) {
-              await supabase.from('scribe_applications').delete().eq('request_id', item.id);
+              await api.from('scribe_applications').delete().eq('request_id', item.id);
             }
             fetchPlans();
           }
@@ -753,7 +731,7 @@ export default function StudentPlanView() {
           style={{ flex: 1 }}
           data={filteredPlans}
           keyExtractor={(item) => `${item.requestType || 'exam'}-${item.id}`}
-          contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 100 }}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />
           }

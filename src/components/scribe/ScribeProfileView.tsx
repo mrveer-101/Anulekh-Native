@@ -1,7 +1,7 @@
 /**
  * ScribeProfileView - the volunteer scribe's "My Account" / profile tab.
  *
- * Mounted (inside a TabPane) by the desktop shell components/pc_view/ConsoleScribePC.tsx
+ * Mounted (inside a TabPane) by the desktop shell desktop/ConsoleScribePC.tsx
  * for the 'profile' tab. The mobile scribe console (app/console/scribe/index.tsx) does
  * not render it.
  *
@@ -15,19 +15,22 @@
  * - app display-language picker (useLanguage / changeLanguage);
  * - Save Changes and Log Out buttons.
  *
- * Data (via the `supabase` shim, a custom client for the Rust/Axum backend):
+ * Data (via the `api` client, a custom client for the Rust/Axum backend):
  * - reads and updates the scribe's `profiles` row;
  * - the profile photo lives only in AsyncStorage under `profile_photo_<userId>`.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Image } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+// Network photos use expo-image: cached on disk and in memory, so they load once.
+import { Image } from 'expo-image';
+import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLanguage, LanguageType } from '@/core/translation';
 import * as ImagePicker from 'expo-image-picker';
-import { fileLabel } from '@/services/storageService';
+import { fileLabel, openVerificationDocument } from '@/services/storageService';
 
 /** Exam languages a scribe can offer; saved as an array in `profiles.languages`. */
 const EXAM_LANGUAGES = ['English', 'Hindi', 'Gujarati'];
@@ -83,7 +86,7 @@ export default function ScribeProfileView() {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Please allow photo library access to upload a profile photo.');
+        alertBox('Permission Required', 'Please allow photo library access to upload a profile photo.');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -100,7 +103,7 @@ export default function ScribeProfileView() {
         await AsyncStorage.setItem(`profile_photo_${user.id}`, dataUri);
       }
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to select image.');
+      alertBox('Error', e.message || 'Failed to select image.');
     }
   };
 
@@ -115,7 +118,7 @@ export default function ScribeProfileView() {
    */
   const fetchProfile = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       setUser(session.user);
       const rawEmail = session.user.email || '';
@@ -132,7 +135,7 @@ export default function ScribeProfileView() {
         setProfilePhoto(localPhoto);
       }
 
-      const { data: profile, error } = await supabase
+      const { data: profile, error } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -152,9 +155,9 @@ export default function ScribeProfileView() {
         setLocation(profile.location || 'Ahmedabad, Gujarat');
         setOccupation(profile.occupation || 'Working Professional');
         setEducationLevel(profile.education_level || 'Undergraduate - Completed');
-        setAadharNumber(profile.aadhar_number || '8102917340');
-        setCertificationProof(profile.certification_proof || 'educational_certificate.pdf');
-        setAadharImageProof(profile.aadhar_image_proof || 'government_id_proof.jpg');
+        setAadharNumber(profile.aadhar_number || '');
+        setCertificationProof(profile.certification_proof || '');
+        setAadharImageProof(profile.aadhar_image_proof || '');
       }
     } catch (err: any) {
       console.error('Error fetching profile:', err.message);
@@ -179,18 +182,18 @@ export default function ScribeProfileView() {
   const handleUpdateProfile = async () => {
     // Validation: name and phone required, plus at least one exam language.
     if (!fullName.trim() || !phone.trim()) {
-      Alert.alert(t('error'), t('enter_name') + ' & ' + t('enter_phone'));
+      alertBox(t('error'), t('enter_name') + ' & ' + t('enter_phone'));
       return;
     }
 
     if (selectedLanguages.length === 0) {
-      Alert.alert('Selection Required', 'Please select at least one scribe language.');
+      alertBox('Selection Required', 'Please select at least one scribe language.');
       return;
     }
 
     setUpdating(true);
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({
           full_name: fullName.trim(),
@@ -205,9 +208,9 @@ export default function ScribeProfileView() {
         .eq('id', user.id);
 
       if (error) throw error;
-      Alert.alert(t('success'), t('save_success_desc'));
+      alertBox(t('success'), t('save_success_desc'));
     } catch (err: any) {
-      Alert.alert(t('error'), err.message || 'Failed to update profile.');
+      alertBox(t('error'), err.message || 'Failed to update profile.');
     } finally {
       setUpdating(false);
     }
@@ -218,14 +221,14 @@ export default function ScribeProfileView() {
    * On web the global Alert polyfill (app/_layout.tsx) auto-confirms this dialog.
    */
   const handleSignOut = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to log out?', [
+    alertBox('Sign Out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign Out', style: 'destructive',
         onPress: async () => {
           await AsyncStorage.removeItem('welcome_toast_shown');
           await AsyncStorage.removeItem('scribe_welcome_shown');
-          await supabase.auth.signOut();
+          await api.auth.signOut();
           router.replace('/landing');
         }
       }
@@ -242,7 +245,7 @@ export default function ScribeProfileView() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, paddingHorizontal: 20, backgroundColor: '#f8fafc' }} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={{ flex: 1, backgroundColor: '#f8fafc' }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
       
       {/* Profile Header Card */}
       <View style={{
@@ -254,11 +257,7 @@ export default function ScribeProfileView() {
         justifyContent: 'space-between',
         borderWidth: 1.5,
         borderColor: '#e2e8f0',
-        shadowColor: '#64748b',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.12,
-        shadowRadius: 16,
-        elevation: 4,
+        boxShadow: '0px 6px 16px rgba(100,116,139,0.12)',
         marginTop: 12,
         marginBottom: 16,
       }}>
@@ -316,7 +315,7 @@ export default function ScribeProfileView() {
       </View>
 
       {/* Editable Account Information Card */}
-      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 24, elevation: 6, marginBottom: 16 }}>
+      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 12px 24px rgba(100,116,139,0.18)', marginBottom: 16 }}>
 
         {/* Card title with the "Details" / "Collapse" toggle for the extra fields. */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
@@ -478,10 +477,10 @@ export default function ScribeProfileView() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
                     <Feather name="file-text" size={16} color="#16a34a" style={{ marginRight: 8 }} />
                     <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }} numberOfLines={1}>
-                      {fileLabel(aadharImageProof || 'government_id_proof.jpg')}
+                      {fileLabel(aadharImageProof, 'Not uploaded')}
                     </Text>
                   </View>
-                  <TouchableOpacity onPress={() => Alert.alert('Preview', 'Simulated document viewer opening.')} style={{ backgroundColor: '#16a34a', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 }}>
+                  <TouchableOpacity onPress={() => openVerificationDocument(aadharImageProof, 'Government ID Proof')} style={{ backgroundColor: '#16a34a', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 }}>
                     <Text style={{ fontSize: 11, fontWeight: '700', color: '#ffffff' }}>{t('view')}</Text>
                   </TouchableOpacity>
                 </View>
@@ -491,10 +490,10 @@ export default function ScribeProfileView() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
                     <Feather name="file-text" size={16} color="#16a34a" style={{ marginRight: 8 }} />
                     <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }} numberOfLines={1}>
-                      {fileLabel(certificationProof || 'educational_certificate.pdf')}
+                      {fileLabel(certificationProof, 'Not uploaded')}
                     </Text>
                   </View>
-                  <TouchableOpacity onPress={() => Alert.alert('Preview', 'Simulated document viewer opening.')} style={{ backgroundColor: '#16a34a', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 }}>
+                  <TouchableOpacity onPress={() => openVerificationDocument(certificationProof, 'Educational Certificate')} style={{ backgroundColor: '#16a34a', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 }}>
                     <Text style={{ fontSize: 11, fontWeight: '700', color: '#ffffff' }}>{t('view')}</Text>
                   </TouchableOpacity>
                 </View>
@@ -507,7 +506,7 @@ export default function ScribeProfileView() {
       </View>
 
       {/* Scribe Preferences Card */}
-      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 24, elevation: 6, marginBottom: 16 }}>
+      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 12px 24px rgba(100,116,139,0.18)', marginBottom: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
           <Feather name="globe" size={13} color="#16a34a" style={{ marginRight: 6 }} />
           <Text style={{ fontSize: 12, fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5 }}>{t('preferred_scribe_languages')}</Text>
@@ -540,7 +539,7 @@ export default function ScribeProfileView() {
       </View>
 
       {/* 🏆 Coursera-Style Achievements & Badges Card */}
-      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 24, elevation: 6, marginBottom: 20 }}>
+      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 12px 24px rgba(100,116,139,0.18)', marginBottom: 20 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name="trophy" size={16} color="#eab308" />
@@ -551,7 +550,7 @@ export default function ScribeProfileView() {
             onPress={() => {
               if (user) {
                 const apiHost = process.env.EXPO_PUBLIC_API_URL || 'https://anulekh-axum.onrender.com';
-                Alert.alert("Verified Certificate", `Certificate ID: ANULEKH-CERT-${user.id.substring(0,8).toUpperCase()}-2026\n\nAccess online at:\n${apiHost}/api/certificates/view/${user.id}`);
+                alertBox("Verified Certificate", `Certificate ID: ANULEKH-CERT-${user.id.substring(0,8).toUpperCase()}-2026\n\nAccess online at:\n${apiHost}/api/certificates/view/${user.id}`);
               }
             }}
             style={{ backgroundColor: 'rgba(37,99,235,0.08)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(37,99,235,0.2)' }}
@@ -607,7 +606,7 @@ export default function ScribeProfileView() {
       </View>
 
       {/* App Settings Card (Language Toggle Display) */}
-      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 24, elevation: 6, marginBottom: 20 }}>
+      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 12px 24px rgba(100,116,139,0.18)', marginBottom: 20 }}>
         <Text style={{ fontSize: 12, fontWeight: '800', color: '#64748b', textTransform: 'uppercase', marginBottom: 10, letterSpacing: 0.5 }}>{t('language_display')}</Text>
         <Text style={{ fontSize: 10, color: '#64748b', marginBottom: 12 }}>{t('select_language_desc')}</Text>
         
@@ -621,7 +620,7 @@ export default function ScribeProfileView() {
 
         {/* Language options */}
         {isLangDropdownOpen && (
-          <View style={{ marginTop: 6, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: '#f1f5f9', borderRadius: 14, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 5, elevation: 2, overflow: 'hidden' }}>
+          <View style={{ marginTop: 6, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: '#f1f5f9', borderRadius: 14, boxShadow: '0px 2px 5px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
             {(['English', 'Hindi', 'Gujarati'] as LanguageType[]).map((l) => (
               <TouchableOpacity
                 key={l}
@@ -647,7 +646,7 @@ export default function ScribeProfileView() {
       <TouchableOpacity
         onPress={handleUpdateProfile}
         disabled={updating}
-        style={{ backgroundColor: '#16a34a', paddingVertical: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', shadowColor: '#16a34a', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.18, shadowRadius: 12, elevation: 4, marginBottom: 12 }}
+        style={{ backgroundColor: '#16a34a', paddingVertical: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 12px rgba(22,163,74,0.18)', marginBottom: 12 }}
       >
         {updating ? (
           <ActivityIndicator size="small" color="#ffffff" />
@@ -667,11 +666,7 @@ export default function ScribeProfileView() {
           alignItems: 'center', 
           justifyContent: 'center', 
           flexDirection: 'row',
-          shadowColor: '#dc2626',
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.25,
-          shadowRadius: 12,
-          elevation: 4,
+          boxShadow: '0px 6px 12px rgba(220,38,38,0.25)',
           marginBottom: 10
         }}
         activeOpacity={0.85}

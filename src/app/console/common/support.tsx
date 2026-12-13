@@ -7,7 +7,7 @@
  *
  * Data:
  * - auth session (user id + email); redirects to `/auth/login` when signed out,
- * - the user's `profiles` row (role and phone) via the `supabase` shim (Rust/Axum backend).
+ * - the user's `profiles` row (role and phone) via the `api` client (Rust/Axum backend).
  * The role only changes the accent colour (blue = student, emerald = scribe) and the fallback
  * route used by the back button.
  *
@@ -17,12 +17,13 @@
  * storage (`kind: ticket`); the ticket stores `r2p:<key>`, which only an admin can open.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Alert, Modal, FlatList, Image } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal, FlatList, Image } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { storageService } from '@/services/storageService';
 
 /** Categories offered in the issue-type picker; the chosen string is sent as `issue_type`. */
@@ -70,7 +71,7 @@ export default function SupportScreen() {
   const fetchUserData = async () => {
     try {
       // 1. Session: user id and email; signed-out users are sent to the login screen.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         router.replace('/auth/login');
         return;
@@ -80,7 +81,7 @@ export default function SupportScreen() {
       setEmail(session.user.email || '');
 
       // 2. Profile row: role (for theming / back navigation) and phone number.
-      const { data: profile, error } = await supabase
+      const { data: profile, error } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -106,7 +107,7 @@ export default function SupportScreen() {
     setAttaching(false);
     if (!res) return; // cancelled
     if (res.error || !res.value) {
-      Alert.alert('Upload failed', res.error || 'Please try again.');
+      alertBox('Upload failed', res.error || 'Please try again.');
       return;
     }
     setReferenceImage(res.value);
@@ -128,11 +129,11 @@ export default function SupportScreen() {
   const handleSubmitTicket = async () => {
     // Validation: an issue category and a non-empty description are required.
     if (issueType === 'Select Issue Type') {
-      Alert.alert('Required Field', 'Please select the type of issue you are facing.');
+      alertBox('Required Field', 'Please select the type of issue you are facing.');
       return;
     }
     if (!description.trim()) {
-      Alert.alert('Required Field', 'Please describe your issue in the text area.');
+      alertBox('Required Field', 'Please describe your issue in the text area.');
       return;
     }
 
@@ -158,7 +159,7 @@ export default function SupportScreen() {
         throw new Error('Failed to submit ticket to admin server.');
       }
 
-      Alert.alert(
+      alertBox(
         'Ticket Created',
         'Your support ticket has been submitted successfully. Our admin team will inspect and resolve this shortly!',
         [
@@ -176,7 +177,7 @@ export default function SupportScreen() {
         ]
       );
     } catch (error: any) {
-      Alert.alert('Submission Error', error.message || 'Unable to reach support server.');
+      alertBox('Submission Error', error.message || 'Unable to reach support server.');
     } finally {
       setSending(false);
     }

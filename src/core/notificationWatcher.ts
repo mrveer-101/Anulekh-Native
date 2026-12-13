@@ -11,29 +11,37 @@
 
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import {
   triggerLocalNotification,
-  requestNotificationPermissions,
-  initializeNotificationChannels,
 } from '@/core/notifications';
 import * as Notifications from 'expo-notifications';
 import { parseExamDate } from '@/core/examDate';
+import { startPolling, type Poller } from '@/core/polling';
 
 let activeChatRequestId: number | null = null;
-let watcherInterval: any = null;
-let currentSubscribedUserId: string | null = null;
+let notificationsScreenOpen = false;
+let watcher: Poller | null = null;
+
+/** Check speed: 3 s while a chat or the Notifications tab is open, 10 s otherwise, 30 s in the background. */
+const FAST_MS = 3000;
+const NORMAL_MS = 10000;
+const BACKGROUND_MS = 30000;
 
 /**
  * Track which chat room the user is currently actively viewing, so we don't
  * spam system notification popups for messages they are already reading live.
+ * Opening a chat also switches the watcher to its fast speed.
  */
 export function setActiveChatRequestId(reqId: number | null) {
   activeChatRequestId = reqId;
+  if (reqId !== null) watcher?.kick();
 }
 
-export function getActiveChatRequestId(): number | null {
-  return activeChatRequestId;
+/** Called by the Notifications tab while it is visible (fast checks while open). */
+export function setNotificationsScreenOpen(open: boolean) {
+  notificationsScreenOpen = open;
+  if (open) watcher?.kick();
 }
 
 /**
@@ -54,7 +62,7 @@ export async function sendActionNotification({
 }): Promise<void> {
   if (!recipientUserId) return;
   try {
-    await supabase.from('notifications').insert({
+    await api.from('notifications').insert({
       user_id: recipientUserId,
       title,
       message,
@@ -114,7 +122,7 @@ export async function schedule24HourExamReminder(exam: {
       });
 
       await AsyncStorage.setItem(reminderKey, reminderTime.toISOString());
-      console.log(`✅ Scheduled 24h exam reminder for exam ${exam.id} at ${reminderTime.toISOString()}`);
+      if (__DEV__) console.log(`✅ Scheduled 24h exam reminder for exam ${exam.id} at ${reminderTime.toISOString()}`);
     }
   } catch (err) {
     console.warn('Could not schedule 24h exam reminder:', err);
@@ -133,7 +141,7 @@ async function checkNewNotifications(userId: string) {
     let lastSeenId = lastSeenStr ? parseInt(lastSeenStr, 10) : 0;
 
     // Fetch unread notifications for this user
-    const { data: notifs, error } = await supabase
+    const { data: notifs, error } = await api
       .from('notifications')
       .select('*')
       .eq('user_id', userId)
@@ -193,36 +201,25 @@ async function checkNewNotifications(userId: string) {
  * Start the notification watcher loop for the current session.
  */
 export function startNotificationWatcher() {
-  if (watcherInterval) return;
+  if (watcher) return;
 
   const runCheck = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session?.user?.id) {
-        currentSubscribedUserId = null;
         return;
       }
 
-      currentSubscribedUserId = session.user.id;
       await checkNewNotifications(session.user.id);
-    } catch (e) {
+    } catch {
       // quiet loop
     }
   };
 
-  // Run initial check immediately
-  runCheck();
-
-  // Poll every 3 seconds for fast real-time chat & update notifications
-  watcherInterval = setInterval(runCheck, 3000);
-}
-
-/**
- * Stop the notification watcher loop.
- */
-export function stopNotificationWatcher() {
-  if (watcherInterval) {
-    clearInterval(watcherInterval);
-    watcherInterval = null;
-  }
+  // Runs now, then at FAST_MS / NORMAL_MS / BACKGROUND_MS depending on what is open. It keeps
+  // running in the background (slower) because these checks are what raise the phone alerts.
+  watcher = startPolling(runCheck, (appState) => {
+    if (appState !== 'active') return BACKGROUND_MS;
+    return activeChatRequestId !== null || notificationsScreenOpen ? FAST_MS : NORMAL_MS;
+  });
 }

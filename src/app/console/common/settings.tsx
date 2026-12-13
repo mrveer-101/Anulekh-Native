@@ -8,7 +8,7 @@
  *
  * What it does:
  *  - Loads the session (no session → `/auth/login`) and the user's `profiles`
- *    row (via the `supabase` shim, i.e. the Rust/Axum backend) to fill in
+ *    row (via the `api` client, i.e. the Rust/Axum backend) to fill in
  *    name, phone, email and role.
  *  - Lets the user edit full name + phone and saves them to `profiles`.
  *  - Shows push / email notification switches — local state only, they are
@@ -19,11 +19,13 @@
  * Colours follow the role: blue for students, green for scribes.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, Switch, TouchableOpacity, ScrollView, Alert, ActivityIndicator, TextInput, SafeAreaView } from 'react-native';
+import { View, Text, Switch, TouchableOpacity, ScrollView, ActivityIndicator, TextInput, SafeAreaView } from 'react-native';
+import { shadowCss } from '@/core/shadow';
+import { alertBox } from '@/core/alertBox';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLanguage, LanguageType } from '@/core/translation';
 
@@ -66,14 +68,14 @@ export default function SettingsScreen() {
    */
   const fetchUserData = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         router.replace('/auth/login');
         return;
       }
       setEmail(session.user.email || '');
 
-      const { data: profile, error } = await supabase
+      const { data: profile, error } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -101,16 +103,16 @@ export default function SettingsScreen() {
   const handleSaveSettings = async () => {
     // Both fields are required.
     if (!fullName.trim() || !phone.trim()) {
-      Alert.alert(t('error'), t('enter_name') + ' & ' + t('enter_phone'));
+      alertBox(t('error'), t('enter_name') + ' & ' + t('enter_phone'));
       return;
     }
 
     setUpdating(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({
           full_name: fullName.trim(),
@@ -119,9 +121,9 @@ export default function SettingsScreen() {
         .eq('id', session.user.id);
 
       if (error) throw error;
-      Alert.alert(t('success'), t('save_success_desc'));
+      alertBox(t('success'), t('save_success_desc'));
     } catch (error: any) {
-      Alert.alert(t('error'), error.message || 'Error updating profile.');
+      alertBox(t('error'), error.message || 'Error updating profile.');
     } finally {
       setUpdating(false);
     }
@@ -131,17 +133,17 @@ export default function SettingsScreen() {
    * Signs the user out and returns to the app root (`/`).
    * Removes the student/scribe "welcome toast shown" flags first so the next
    * person to sign in on this device sees their welcome message.
-   * `supabase.auth.signOut()` also clears the stored session and screen cache.
+   * `api.auth.signOut()` also clears the stored session and screen cache.
    */
   const handleSignOut = async () => {
     try {
       await AsyncStorage.removeItem('welcome_toast_shown');
       await AsyncStorage.removeItem('scribe_welcome_shown');
-      const { error } = await supabase.auth.signOut();
+      const { error } = await api.auth.signOut();
       if (error) throw error;
       router.replace('/');
     } catch (err: any) {
-      Alert.alert(t('signout_failed'), err.message);
+      alertBox(t('signout_failed'), err.message);
     }
   };
 
@@ -166,7 +168,7 @@ export default function SettingsScreen() {
 
       {/* Header */}
       {/* Back button. Its label uses the 'my_requests' translation key, not a settings title. */}
-      <View style={{ backgroundColor: '#fff', paddingHorizontal: 24, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#e2e8f0', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2 }}>
+      <View style={{ backgroundColor: '#fff', paddingHorizontal: 24, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#e2e8f0', boxShadow: '0px 2px 4px rgba(0,0,0,0.05)'}}>
         <TouchableOpacity onPress={() => router.back()} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Feather name="arrow-left" size={20} color="#0f172a" />
           <Text style={{ fontFamily: 'Roboto', fontSize: 18, fontWeight: '900', color: '#0f172a' }}>{t('my_requests')}</Text>
@@ -177,7 +179,7 @@ export default function SettingsScreen() {
         
         {/* પ્રોફાઇલ કાર્ડ */}
         {/* Profile card: initial avatar, name/email summary, then editable name + phone and read-only email */}
-        <View style={{ backgroundColor: 'rgba(255,255,255,0.85)', padding: 18, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(0,0,0,0.06)', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.04, shadowRadius: 10, elevation: 2, marginBottom: 16 }}>
+        <View style={{ backgroundColor: 'rgba(255,255,255,0.85)', padding: 18, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(0,0,0,0.06)', boxShadow: '0px 4px 10px rgba(0,0,0,0.04)', marginBottom: 16 }}>
           <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#64748b', textTransform: 'uppercase', marginBottom: 12, letterSpacing: 0.5 }}>{t('profile_info')}</Text>
           
           {/* અવતાર */}
@@ -233,7 +235,7 @@ export default function SettingsScreen() {
         {/* Notification preferences: DUMMY TOGGLE. Default is ON (true).
             Toggling updates local UI state only and does NOT disable native background push
             or backend notifications, preventing any operational issues. */}
-        <View style={{ backgroundColor: 'rgba(255,255,255,0.85)', padding: 18, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(0,0,0,0.06)', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.04, shadowRadius: 10, elevation: 2, marginBottom: 16 }}>
+        <View style={{ backgroundColor: 'rgba(255,255,255,0.85)', padding: 18, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(0,0,0,0.06)', boxShadow: '0px 4px 10px rgba(0,0,0,0.04)', marginBottom: 16 }}>
           <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#64748b', textTransform: 'uppercase', marginBottom: 12, letterSpacing: 0.5 }}>{t('notifications_settings')}</Text>
           
           <View style={{ gap: 14 }}>
@@ -270,7 +272,7 @@ export default function SettingsScreen() {
 
         {/* ભાષા પસંદગી */}
         {/* Language picker: a toggleable dropdown; choosing a language applies and saves it immediately */}
-        <View style={{ backgroundColor: 'rgba(255,255,255,0.85)', padding: 18, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(0,0,0,0.06)', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.04, shadowRadius: 10, elevation: 2, marginBottom: 20 }}>
+        <View style={{ backgroundColor: 'rgba(255,255,255,0.85)', padding: 18, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(0,0,0,0.06)', boxShadow: '0px 4px 10px rgba(0,0,0,0.04)', marginBottom: 20 }}>
           <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#64748b', textTransform: 'uppercase', marginBottom: 12, letterSpacing: 0.5 }}>{t('language_display')}</Text>
           
           <View>
@@ -286,7 +288,7 @@ export default function SettingsScreen() {
             </TouchableOpacity>
 
             {isLangDropdownOpen && (
-              <View style={{ marginTop: 6, backgroundColor: '#fff', borderWidth: 1, borderColor: '#f1f5f9', borderRadius: 12, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 5, elevation: 2, overflow: 'hidden' }}>
+              <View style={{ marginTop: 6, backgroundColor: '#fff', borderWidth: 1, borderColor: '#f1f5f9', borderRadius: 12, boxShadow: '0px 2px 5px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
                 {(['English', 'Hindi', 'Gujarati'] as LanguageType[]).map((l) => (
                   <TouchableOpacity
                     key={l}
@@ -314,7 +316,7 @@ export default function SettingsScreen() {
         <TouchableOpacity
           onPress={handleSaveSettings}
           disabled={updating}
-          style={{ backgroundColor: themeColor, paddingVertical: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', shadowColor: themeColor, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 4, marginBottom: 12 }}
+          style={{ backgroundColor: themeColor, paddingVertical: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', boxShadow: shadowCss(themeColor, 0.15, 0, 6, 12), marginBottom: 12 }}
         >
           {updating ? (
             <ActivityIndicator size="small" color="#ffffff" />

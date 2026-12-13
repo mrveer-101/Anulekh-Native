@@ -1,7 +1,9 @@
 import React from 'react';
-import { View, Text, Modal, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, Modal, ScrollView, TouchableOpacity } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { Feather } from '@expo/vector-icons';
 import { useLanguage } from '@/core/translation';
+import { shareDeclaration } from '@/core/declaration';
 
 interface DeclarationModalProps {
   visible: boolean;
@@ -62,11 +64,7 @@ export function DeclarationModal({
             maxWidth: 360,
             borderRadius: 28,
             overflow: 'hidden',
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 20 },
-            shadowOpacity: 0.15,
-            shadowRadius: 30,
-            elevation: 15,
+            boxShadow: '0px 20px 30px rgba(0,0,0,0.15)',
             borderWidth: 1,
             borderColor: 'rgba(0,0,0,0.05)',
           }}
@@ -318,18 +316,23 @@ export function DeclarationModal({
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => Alert.alert(t('download'), t('download_declaration'))}
+              onPress={() => shareDeclaration({
+                studentName: finalStudentName,
+                scribeName: finalScribeName,
+                subject: exam?.subject,
+                examDate: exam?.exam_date,
+                venue: exam?.exam_venue,
+                agreementText: t('declaration_agreement_text'),
+                fallbackTitle: t('download'),
+                fallbackMessage: t('download_declaration'),
+              })}
               style={{
                 flex: 1,
                 backgroundColor: accentColor,
                 paddingVertical: 11,
                 borderRadius: 12,
                 alignItems: 'center',
-                shadowColor: accentColor,
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.15,
-                shadowRadius: 8,
-                elevation: 3,
+                boxShadow: shadowCss(accentColor, 0.15, 0, 4, 8),
               }}
             >
               <Text style={{ fontFamily: 'Roboto', color: 'white', fontWeight: '800', fontSize: 13 }}>

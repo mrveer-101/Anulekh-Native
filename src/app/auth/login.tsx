@@ -8,7 +8,7 @@
  *   - Unified EMAIL OR PHONE and PASSWORD fields.
  *   - "Forgot Password?" flow.
  *   - "Sign In →" pill CTA with automatic role-based dashboard redirection.
- *   - Social logins (Google & Apple) in elegant squircle containers.
+ *   - "Sign in with Google" pill (components/auth/SocialSignIn); Android only for now.
  */
 import React, { useEffect, useState } from 'react';
 import {
@@ -20,16 +20,15 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Alert,
   Modal,
   StyleSheet,
 } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { router, useLocalSearchParams } from 'expo-router';
-import { supabase, friendlyAuthError } from '@/core/supabase';
-import { Feather, Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router } from 'expo-router';
+import { api, friendlyAuthError } from '@/core/api';
+import { Feather } from '@expo/vector-icons';
 import { announceForAccessibility } from '@/core/a11y';
 import Animated, {
   FadeIn,
@@ -42,12 +41,13 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { DotCluster, GoogleGLogo, WavingHandIcon } from '@/components/auth/AuthDecorations';
+import { DotCluster, WavingHandIcon } from '@/components/auth/AuthDecorations';
+import { SocialSignIn } from '@/components/auth/SocialSignIn';
+import { routeAfterSignIn } from '@/core/authRouting';
 
 const WEB_NO_OUTLINE = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as object;
 
 export default function LoginScreen() {
-  const params = useLocalSearchParams<{ role?: string }>();
   const [emailOrPhone, setEmailOrPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -72,11 +72,6 @@ export default function LoginScreen() {
   const [forgotError, setForgotError] = useState('');
   const [showForgotNewPass, setShowForgotNewPass] = useState(false);
   const [showForgotConfirmPass, setShowForgotConfirmPass] = useState(false);
-
-  // Google sign in modal state
-  const [googleModalVisible, setGoogleModalVisible] = useState(false);
-  const [googleRole, setGoogleRole] = useState<'student' | 'scribe'>('student');
-  const [googleError, setGoogleError] = useState('');
 
   // ── Animations ──
   const reduceMotion = useReducedMotion();
@@ -175,51 +170,12 @@ export default function LoginScreen() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || data.error || 'Failed to reset password.');
-      Alert.alert('Success', 'Your password has been reset successfully! Please sign in.');
+      alertBox('Success', 'Your password has been reset successfully! Please sign in.');
       setForgotModalVisible(false);
     } catch (err: any) {
       setForgotError(friendlyAuthError(err, 'Failed to reset password.'));
     } finally {
       setForgotLoading(false);
-    }
-  };
-
-  // Google Sign-in flow (email-based only, no phone required)
-  const handleGoogleSignIn = async (roleVal: 'student' | 'scribe') => {
-    setLoading(true);
-    setErrorMessage('');
-    try {
-      const apiHost = process.env.EXPO_PUBLIC_API_URL || 'https://anulekh-axum.onrender.com';
-      const res = await fetch(`${apiHost}/api/auth/google-login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id_token: 'mock-google-token',
-          role: roleVal,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.message || data.error || 'Google login failed');
-
-      if (data.user) {
-        // Ensure profile role matches the chosen account type
-        try {
-          await supabase
-            .from('profiles')
-            .update({ role: roleVal })
-            .eq('id', data.user.id);
-        } catch {
-          // non-critical
-        }
-
-        data.user.role = roleVal;
-        await AsyncStorage.setItem('local_db_session', JSON.stringify({ user: data.user }));
-        router.replace(roleVal === 'scribe' ? '/console/scribe' : '/console/student');
-      }
-    } catch (err: any) {
-      setErrorMessage(friendlyAuthError(err, 'Failed Google authentication.'));
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -261,7 +217,7 @@ export default function LoginScreen() {
         identifier = clean10.length === 10 ? clean10 : rawInput;
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await api.auth.signInWithPassword({
         identifier,
         email: emailArg,
         phone: phoneArg,
@@ -270,49 +226,7 @@ export default function LoginScreen() {
       if (error) throw error;
 
       if (data.user) {
-        let userRole = (data.user as any).role;
-        let verificationStatus = (data.user as any).verification_status;
-        let hasIdProof = !!(data.user as any).aadhar_number;
-        let skippedFlag = false;
-        try {
-          const s = await AsyncStorage.getItem(`onboarding_skipped_${data.user.id}`);
-          if (s === 'true') skippedFlag = true;
-        } catch {}
-
-        try {
-          const { data: profileData } = await supabase
-            .from('profiles')
-            .select('role, verification_status, aadhar_number, aadhar_image_proof, disability_certificate, location')
-            .eq('id', data.user.id)
-            .single();
-          if (profileData) {
-            userRole = profileData.role || userRole;
-            verificationStatus = profileData.verification_status || verificationStatus;
-            if (
-              profileData.aadhar_number ||
-              profileData.aadhar_image_proof ||
-              profileData.disability_certificate ||
-              profileData.location
-            ) {
-              hasIdProof = true;
-            }
-          }
-        } catch (e) {
-          console.log('Non-critical profile lookup catch:', e);
-        }
-
-        const isScribe = userRole === 'scribe';
-        const isApproved = verificationStatus === 'approved' || hasIdProof || skippedFlag;
-
-        if (!isApproved) {
-          router.replace(
-            isScribe
-              ? ('/console/scribe/complete_profile' as any)
-              : ('/console/student/complete_profile' as any)
-          );
-        } else {
-          router.replace(isScribe ? '/console/scribe' : '/console/student');
-        }
+        await routeAfterSignIn(data.user);
       }
     } catch (err: any) {
       setErrorMessage(friendlyAuthError(err, 'Invalid credentials. Please try again.'));
@@ -380,16 +294,9 @@ export default function LoginScreen() {
         style={{ position: 'absolute', bottom: 40, right: 18 }}
       />
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1 }}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Top Bar: Back & Register Pill Buttons */}
+      {/* Top Bar: Back & Register Pill Buttons — fixed under the status bar / notch (outside the
+          ScrollView, so it never slides under the iPhone Dynamic Island when the page scrolls or the
+          keyboard opens). SafeAreaView already adds the status-bar inset above it. */}
           <Animated.View entering={enter(FadeIn.duration(300))} style={styles.topBar}>
             <TouchableOpacity
               onPress={() => {
@@ -420,6 +327,18 @@ export default function LoginScreen() {
             </TouchableOpacity>
           </Animated.View>
 
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+
+          {/* Heading, form card and register link, centred in the space below the top bar */}
+          <View style={styles.centerBlock}>
           {/* Heading Section: Welcome back 👋 */}
           <Animated.View entering={enter(FadeInDown.duration(400).delay(80))} style={styles.headerSection}>
             <View style={styles.titleRow}>
@@ -453,13 +372,13 @@ export default function LoginScreen() {
                 <Feather
                   name="user"
                   size={18}
-                  color={focusedField === 'email' ? accentColor : '#94A3B8'}
+                  color={focusedField === 'email' ? accentColor : '#64748B'}
                   style={{ marginRight: 8 }}
                 />
                 <TextInput
                   style={[styles.input, WEB_NO_OUTLINE]}
                   placeholder="email@example.com or phone"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#64748B"
                   value={emailOrPhone}
                   onChangeText={(val) => {
                     setEmailOrPhone(val);
@@ -489,14 +408,14 @@ export default function LoginScreen() {
                 <Feather
                   name="lock"
                   size={18}
-                  color={focusedField === 'password' ? accentColor : '#94A3B8'}
+                  color={focusedField === 'password' ? accentColor : '#64748B'}
                   style={{ marginRight: 8 }}
                 />
                 <TextInput
                   ref={passwordInputRef}
                   style={[styles.input, WEB_NO_OUTLINE]}
                   placeholder="Enter your password"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#64748B"
                   secureTextEntry={!showPassword}
                   value={password}
                   onChangeText={(val) => {
@@ -517,7 +436,7 @@ export default function LoginScreen() {
                   <Feather
                     name={showPassword ? 'eye-off' : 'eye'}
                     size={18}
-                    color="#94A3B8"
+                    color="#64748B"
                   />
                 </TouchableOpacity>
               </View>
@@ -552,6 +471,9 @@ export default function LoginScreen() {
                 </>
               )}
             </TouchableOpacity>
+
+            {/* or · Sign in with Google */}
+            <SocialSignIn onError={setErrorMessage} disabled={loading} />
           </Animated.View>
 
           {/* Bottom Switcher: Don't have an account? Register here */}
@@ -561,44 +483,7 @@ export default function LoginScreen() {
               <Text style={styles.registerLink}>Register here</Text>
             </TouchableOpacity>
           </Animated.View>
-
-          {/* Divider: or continue with */}
-          <Animated.View entering={enter(FadeInUp.duration(400).delay(260))} style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or continue with</Text>
-            <View style={styles.dividerLine} />
-          </Animated.View>
-
-          {/* Social Sign-in Buttons */}
-          <Animated.View entering={enter(FadeInUp.duration(400).delay(300))} style={styles.socialRow}>
-            {/* Google */}
-            <TouchableOpacity
-              onPress={() => {
-                setGoogleError('');
-                setGoogleRole('student');
-                setGoogleModalVisible(true);
-              }}
-              activeOpacity={0.75}
-              style={styles.socialButton}
-              accessibilityRole="button"
-              accessibilityLabel="Sign in with Google"
-            >
-              <GoogleGLogo size={24} />
-            </TouchableOpacity>
-
-            {/* Apple */}
-            <TouchableOpacity
-              onPress={() => {
-                Alert.alert('Apple Sign In', 'Apple Sign In is coming soon in the next release!');
-              }}
-              activeOpacity={0.75}
-              style={styles.socialButton}
-              accessibilityRole="button"
-              accessibilityLabel="Sign in with Apple"
-            >
-              <Ionicons name="logo-apple" size={26} color="#000000" />
-            </TouchableOpacity>
-          </Animated.View>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -634,11 +519,11 @@ export default function LoginScreen() {
                   Enter your registered email address. We'll send a 6-digit OTP code to verify your identity.
                 </Text>
                 <View style={[styles.inputBox, { height: 48 }]}>
-                  <Feather name="mail" size={17} color="#94A3B8" style={{ marginRight: 8 }} />
+                  <Feather name="mail" size={17} color="#64748B" style={{ marginRight: 8 }} />
                   <TextInput
                     style={[styles.input, WEB_NO_OUTLINE]}
                     placeholder="Enter your email"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor="#64748B"
                     value={forgotEmail}
                     onChangeText={setForgotEmail}
                     autoCapitalize="none"
@@ -663,11 +548,11 @@ export default function LoginScreen() {
                   OTP sent to <Text style={{ fontWeight: '700', color: '#0F172A' }}>{forgotEmail}</Text>
                 </Text>
                 <View style={[styles.inputBox, { height: 48 }]}>
-                  <Feather name="shield" size={17} color="#94A3B8" style={{ marginRight: 8 }} />
+                  <Feather name="shield" size={17} color="#64748B" style={{ marginRight: 8 }} />
                   <TextInput
                     style={[styles.input, WEB_NO_OUTLINE]}
                     placeholder="6-digit OTP code"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor="#64748B"
                     value={forgotOtp}
                     onChangeText={setForgotOtp}
                     keyboardType="number-pad"
@@ -675,32 +560,32 @@ export default function LoginScreen() {
                 </View>
 
                 <View style={[styles.inputBox, { height: 48 }]}>
-                  <Feather name="lock" size={17} color="#94A3B8" style={{ marginRight: 8 }} />
+                  <Feather name="lock" size={17} color="#64748B" style={{ marginRight: 8 }} />
                   <TextInput
                     style={[styles.input, WEB_NO_OUTLINE]}
                     placeholder="New password (min 6 chars)"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor="#64748B"
                     secureTextEntry={!showForgotNewPass}
                     value={forgotNewPass}
                     onChangeText={setForgotNewPass}
                   />
                   <TouchableOpacity onPress={() => setShowForgotNewPass(!showForgotNewPass)}>
-                    <Feather name={showForgotNewPass ? 'eye-off' : 'eye'} size={16} color="#94A3B8" />
+                    <Feather name={showForgotNewPass ? 'eye-off' : 'eye'} size={16} color="#64748B" />
                   </TouchableOpacity>
                 </View>
 
                 <View style={[styles.inputBox, { height: 48 }]}>
-                  <Feather name="lock" size={17} color="#94A3B8" style={{ marginRight: 8 }} />
+                  <Feather name="lock" size={17} color="#64748B" style={{ marginRight: 8 }} />
                   <TextInput
                     style={[styles.input, WEB_NO_OUTLINE]}
                     placeholder="Confirm new password"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor="#64748B"
                     secureTextEntry={!showForgotConfirmPass}
                     value={forgotConfirmPass}
                     onChangeText={setForgotConfirmPass}
                   />
                   <TouchableOpacity onPress={() => setShowForgotConfirmPass(!showForgotConfirmPass)}>
-                    <Feather name={showForgotConfirmPass ? 'eye-off' : 'eye'} size={16} color="#94A3B8" />
+                    <Feather name={showForgotConfirmPass ? 'eye-off' : 'eye'} size={16} color="#64748B" />
                   </TouchableOpacity>
                 </View>
 
@@ -720,213 +605,6 @@ export default function LoginScreen() {
           </View>
         </View>
       </Modal>
-
-      {/* ── GOOGLE SIGN-IN MODAL (Role selection only, email-based, no phone required) ── */}
-      <Modal visible={googleModalVisible} animationType="fade" transparent onRequestClose={() => setGoogleModalVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            {/* Header */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <GoogleGLogo size={22} />
-                <Text style={{ fontFamily: 'Roboto', fontSize: 18, fontWeight: '800', color: '#0F172A' }}>Google Sign-In</Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setGoogleModalVisible(false)}
-                style={[{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' }, WEB_NO_OUTLINE]}
-                activeOpacity={0.7}
-              >
-                <Feather name="x" size={18} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            {googleError ? (
-              <View style={{ backgroundColor: '#FEE2E2', padding: 10, borderRadius: 10, marginBottom: 12 }}>
-                <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600' }}>{googleError}</Text>
-              </View>
-            ) : null}
-
-            <Text style={{ fontSize: 13, color: '#475569', lineHeight: 18, marginBottom: 14 }}>
-              Choose what type of account you want to create with your Google email:
-            </Text>
-
-            {/* Option 1: Student Account Card */}
-            <TouchableOpacity
-              onPress={() => setGoogleRole('student')}
-              activeOpacity={0.8}
-              style={[
-                {
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  padding: 12,
-                  borderRadius: 14,
-                  borderWidth: 1.5,
-                  borderColor: googleRole === 'student' ? '#2563EB' : '#E2E8F0',
-                  backgroundColor: googleRole === 'student' ? '#EFF6FF' : '#F8FAFC',
-                  marginBottom: 10,
-                },
-                WEB_NO_OUTLINE,
-              ]}
-            >
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 10,
-                  backgroundColor: googleRole === 'student' ? '#2563EB' : '#E2E8F0',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginRight: 10,
-                }}
-              >
-                <Ionicons
-                  name="school"
-                  size={20}
-                  color={googleRole === 'student' ? '#FFFFFF' : '#64748B'}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    fontFamily: 'Roboto',
-                    fontSize: 14,
-                    fontWeight: '800',
-                    color: googleRole === 'student' ? '#1D4ED8' : '#0F172A',
-                    marginBottom: 2,
-                  }}
-                >
-                  Student Account
-                </Text>
-                <Text style={{ fontSize: 11.5, color: '#64748B' }}>
-                  I need a verified scribe for my exams
-                </Text>
-              </View>
-              <View
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: 10,
-                  borderWidth: 2,
-                  borderColor: googleRole === 'student' ? '#2563EB' : '#CBD5E1',
-                  backgroundColor: googleRole === 'student' ? '#2563EB' : 'transparent',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {googleRole === 'student' && (
-                  <Feather name="check" size={12} color="#FFFFFF" />
-                )}
-              </View>
-            </TouchableOpacity>
-
-            {/* Option 2: Scribe Account Card */}
-            <TouchableOpacity
-              onPress={() => setGoogleRole('scribe')}
-              activeOpacity={0.8}
-              style={[
-                {
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  padding: 12,
-                  borderRadius: 14,
-                  borderWidth: 1.5,
-                  borderColor: googleRole === 'scribe' ? '#16A34A' : '#E2E8F0',
-                  backgroundColor: googleRole === 'scribe' ? '#DCFCE7' : '#F8FAFC',
-                  marginBottom: 14,
-                },
-                WEB_NO_OUTLINE,
-              ]}
-            >
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 10,
-                  backgroundColor: googleRole === 'scribe' ? '#16A34A' : '#E2E8F0',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginRight: 10,
-                }}
-              >
-                <Ionicons
-                  name="pencil"
-                  size={18}
-                  color={googleRole === 'scribe' ? '#FFFFFF' : '#64748B'}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    fontFamily: 'Roboto',
-                    fontSize: 14,
-                    fontWeight: '800',
-                    color: googleRole === 'scribe' ? '#15803D' : '#0F172A',
-                    marginBottom: 2,
-                  }}
-                >
-                  Scribe Account
-                </Text>
-                <Text style={{ fontSize: 11.5, color: '#64748B' }}>
-                  Volunteer to write exams for students
-                </Text>
-              </View>
-              <View
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: 10,
-                  borderWidth: 2,
-                  borderColor: googleRole === 'scribe' ? '#16A34A' : '#CBD5E1',
-                  backgroundColor: googleRole === 'scribe' ? '#16A34A' : 'transparent',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {googleRole === 'scribe' && (
-                  <Feather name="check" size={12} color="#FFFFFF" />
-                )}
-              </View>
-            </TouchableOpacity>
-
-            {/* Google Email notice */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                marginBottom: 14,
-              }}
-            >
-              <Feather name="shield" size={13} color="#94A3B8" />
-              <Text style={{ fontSize: 11.5, color: '#64748B' }}>
-                Created via Google Email • No phone required
-              </Text>
-            </View>
-
-            {/* Action CTA Button */}
-            <TouchableOpacity
-              onPress={() => {
-                setGoogleModalVisible(false);
-                handleGoogleSignIn(googleRole);
-              }}
-              activeOpacity={0.85}
-              style={[
-                styles.signInButton,
-                {
-                  height: 46,
-                  backgroundColor: googleRole === 'student' ? '#2563EB' : '#16A34A',
-                  shadowColor: googleRole === 'student' ? '#2563EB' : '#16A34A',
-                },
-              ]}
-            >
-              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
-                Continue as {googleRole === 'student' ? 'Student' : 'Scribe'} →
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -937,30 +615,40 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
   },
   scrollContent: {
+    // Fill the screen so centerBlock can centre itself; still scrolls when the keyboard is open.
+    flexGrow: 1,
     paddingBottom: 36,
+  },
+  // Heading + form card + register link: vertically centred under the top bar, width-capped on
+  // tablets/desktop. The bottom padding lifts it slightly above true centre (optical centre).
+  centerBlock: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    paddingBottom: 28,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 10,
+    // SafeAreaView already adds the status-bar / notch inset; this is just the gap below it.
+    paddingTop: 8,
+    paddingBottom: 8,
   },
   backButton: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    paddingVertical: 8,
+    // 44 pt tall: minimum touch target on iPhone (Android asks 48 dp including spacing).
+    height: 44,
     paddingHorizontal: 16,
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: '#CBD5E1',
+    boxShadow: '0px 2px 6px rgba(15,23,42,0.04)',
     gap: 6,
   },
   backButtonText: {
@@ -973,14 +661,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#2563EB',
-    paddingVertical: 8,
+    height: 44,
     paddingHorizontal: 16,
-    borderRadius: 20,
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
+    borderRadius: 22,
+    boxShadow: '0px 3px 8px rgba(37,99,235,0.2)',
     gap: 6,
   },
   registerPillText: {
@@ -1041,11 +725,8 @@ const styles = StyleSheet.create({
     padding: 22,
     borderWidth: 1.5,
     borderColor: '#F1F5F9',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.05,
-    shadowRadius: 22,
-    elevation: 4,
+    // boxShadow (same look on web) instead of Android elevation, which darkens while fading in.
+    boxShadow: '0px 10px 22px rgba(15,23,42,0.05)',
     gap: 18,
   },
   fieldGroup: {
@@ -1053,10 +734,10 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontFamily: 'Roboto',
-    fontSize: 10.5,
+    fontSize: 11.5,
     fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.8,
+    color: '#475569',
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
   inputBox: {
@@ -1065,13 +746,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    // Visible field outline (the old #E2E8F0 nearly vanished against #F8FAFC).
+    borderColor: '#CBD5E1',
     paddingHorizontal: 14,
     height: 52,
   },
   inputBoxFocused: {
     backgroundColor: '#FFFFFF',
     borderColor: '#2563EB',
+    // Soft focus ring so the active field is obvious.
+    boxShadow: '0px 0px 0px 3px rgba(37,99,235,0.12)',
   },
   input: {
     flex: 1,
@@ -1097,11 +781,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
-    elevation: 3,
+    boxShadow: '0px 4px 10px rgba(37,99,235,0.22)',
   },
   signInButtonText: {
     fontFamily: 'Roboto',
@@ -1159,11 +839,7 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    boxShadow: '0px 2px 6px rgba(15,23,42,0.04)',
   },
   modalOverlay: {
     flex: 1,
@@ -1180,10 +856,6 @@ const styles = StyleSheet.create({
     padding: 20,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    elevation: 10,
+    boxShadow: '0px 12px 24px rgba(15,23,42,0.12)',
   },
 });

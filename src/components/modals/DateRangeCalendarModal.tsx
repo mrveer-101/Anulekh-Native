@@ -11,7 +11,8 @@
  * - Reset/Clear and Apply buttons.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, Modal, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, Modal, TouchableOpacity } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { Feather, Ionicons } from '@expo/vector-icons';
 
 export interface DateRangeCalendarModalProps {
@@ -169,11 +170,7 @@ export default function DateRangeCalendarModal({
             backgroundColor: '#ffffff',
             borderRadius: 22,
             padding: 18,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 10 },
-            shadowOpacity: 0.15,
-            shadowRadius: 24,
-            elevation: 8,
+            boxShadow: '0px 10px 24px rgba(0,0,0,0.15)',
           }}
         >
           {/* Header Row */}
@@ -499,11 +496,7 @@ export default function DateRangeCalendarModal({
                         : 'transparent',
                       borderWidth: isToday && !isStart && !isEnd && !inBetween ? 1.5 : 0,
                       borderColor: '#16a34a',
-                      shadowColor: isStart ? '#16a34a' : isEnd ? '#ea580c' : 'transparent',
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: (isStart || isEnd) ? 0.35 : 0,
-                      shadowRadius: 4,
-                      elevation: (isStart || isEnd) ? 3 : 0,
+                      boxShadow: shadowCss(isStart ? '#16a34a' : isEnd ? '#ea580c' : 'transparent', (isStart || isEnd) ? 0.35 : 0, 0, 2, 4),
                     }}
                   >
                     <Text
@@ -595,11 +588,7 @@ export default function DateRangeCalendarModal({
                 paddingHorizontal: 20,
                 paddingVertical: 8,
                 borderRadius: 10,
-                shadowColor: '#16a34a',
-                shadowOffset: { width: 0, height: 3 },
-                shadowOpacity: 0.25,
-                shadowRadius: 6,
-                elevation: 3,
+                boxShadow: '0px 3px 6px rgba(22,163,74,0.25)',
               }}
             >
               <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#ffffff' }}>

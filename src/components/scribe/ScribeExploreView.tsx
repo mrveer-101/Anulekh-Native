@@ -1,17 +1,21 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, TextInput, Alert, Platform, Modal } from 'react-native';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { View, Text, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, TextInput, Platform, Modal } from 'react-native';
+import { shadowCss } from '@/core/shadow';
+import { alertBox } from '@/core/alertBox';
+import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { subjectIcon } from '@/core/subjectIcon';
 import { router, useFocusEffect } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
+import { getStudentReviews } from '@/core/profileLookup';
+import { loadIfStale } from '@/core/freshness';
 import { useLanguage } from '@/core/translation';
-import { parseExamDate } from '@/core/examDate';
+import { parseExamDate, isExamDayOver } from '@/core/examDate';
 import DateRangeCalendarModal from '@/components/modals/DateRangeCalendarModal';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { gradient, SCRIBE_THEME as THEME } from '@/core/portalTheme';
-import { DesktopGrid, useInDesktopShell } from '@/components/ui/DesktopShell';
+import { DesktopGrid, useInDesktopShell } from '@/desktop/layout';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
-import { openGoogleMaps } from '@/core/maps';
 
 // Hides the browser's default focus ring on web; the search box's border shows focus instead.
 const WEB_NO_OUTLINE = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as object;
@@ -134,7 +138,7 @@ interface ExploreSnapshot {
 }
 
 export default function ScribeExploreView() {
-  // Inside the desktop console: no own page background, wider layout (see ui/DesktopShell).
+  // Inside the desktop console: no own page background, wider layout (see desktop/layout).
   const inShell = useInDesktopShell();
   const { t } = useLanguage();
   // True while this tab is visible (TabPane keep-alive) — data refreshes only then.
@@ -202,35 +206,16 @@ export default function ScribeExploreView() {
     onSelect: (val: string[]) => void;
   } | null>(null);
 
-  const [expandedExamIds, setExpandedExamIds] = useState<Set<number>>(new Set());
-  const [expandedAssignmentIds, setExpandedAssignmentIds] = useState<Set<number>>(new Set());
-
-  const toggleExamCard = (id: number) => {
-    setExpandedExamIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleAssignmentCard = (id: number) => {
-    setExpandedAssignmentIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  };
-
   // Preload explore opportunities in background immediately on mount
   useEffect(() => {
-    fetchSession();
+    loadIfStale('scribe_explore', fetchSession);
   }, []);
 
   // Refresh whenever the console is focused and this tab is visible
   useFocusEffect(
     useCallback(() => {
       if (!isActive) return;
-      fetchSession();
+      loadIfStale('scribe_explore', fetchSession);
     }, [isActive])
   );
 
@@ -238,8 +223,9 @@ export default function ScribeExploreView() {
   const applySnapshot = (snap: ExploreSnapshot) => {
     setScribeProfile(snap.profile);
     setAppMap(new Map(snap.appMapEntries));
-    setAvailableExams(snap.exams);
-    setAvailableAssignments(snap.assignments);
+    // Requests whose exam day / deadline is over are no longer open to scribes (kept only as records)
+    setAvailableExams((snap.exams || []).filter((e: any) => !isExamDayOver(e.exam_date)));
+    setAvailableAssignments((snap.assignments || []).filter((a: any) => !isExamDayOver(a.deadline)));
   };
 
   /**
@@ -248,7 +234,7 @@ export default function ScribeExploreView() {
    */
   const fetchSession = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       const userId = session.user.id;
 
@@ -266,12 +252,12 @@ export default function ScribeExploreView() {
         { data: studentReviews },                    // ratings used to prioritise students
         { data: pastMatches },                       // students this scribe worked with before
       ] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', userId).single(),
-        supabase.from('scribe_applications').select('*').eq('scribe_id', userId),
-        supabase.from('exam_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
-        supabase.from('assignment_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
-        supabase.from('student_reviews').select('student_id, rating_overall'),
-        supabase.from('exam_requests').select('student_id').eq('scribe_id', userId),
+        api.from('profiles').select('*').eq('id', userId).single(),
+        api.from('scribe_applications').select('*').eq('scribe_id', userId),
+        api.from('exam_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
+        api.from('assignment_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
+        getStudentReviews(), // remembered for 5 min (core/profileLookup)
+        api.from('exam_requests').select('student_id').eq('scribe_id', userId),
       ]);
       if (examsErr) throw examsErr;
       if (assignmentsErr) throw assignmentsErr;
@@ -621,7 +607,6 @@ export default function ScribeExploreView() {
 
   const renderExamCard = (exam: ExamRequest, index = 0) => {
     const examStatus = appMap.get(`${exam.id}_exam`);
-    const isExpanded = expandedExamIds.has(exam.id);
     const isEmergency = exam.is_emergency === 'yes';
     const isVerified = scribeProfile?.verification_status === 'approved';
 
@@ -634,11 +619,7 @@ export default function ScribeExploreView() {
           borderRadius: 20,
           borderWidth: 1.5,
           borderColor: isEmergency ? '#fca5a5' : (exam.private_scribe_id ? '#fbcfe8' : '#e2e8f0'),
-          shadowColor: '#0f172a', 
-          shadowOffset: { width: 0, height: 4 }, 
-          shadowOpacity: 0.05, 
-          shadowRadius: 12, 
-          elevation: 2, 
+          boxShadow: '0px 4px 12px rgba(15,23,42,0.05)', 
           marginBottom: 12,
           overflow: 'hidden'
         }}
@@ -654,7 +635,10 @@ export default function ScribeExploreView() {
         )}
         {/* ── Collapsed Header Row ── */}
         <TouchableOpacity
-          onPress={() => toggleExamCard(exam.id)}
+          onPress={() => (isVerified ? router.push(`/console/scribe/apply?id=${exam.id}&type=exam` as any) : alertBox(t('error'), t('verify_first_error')))}
+          accessibilityRole="button"
+          accessibilityLabel={`${exam.subject || t('exams')}, ${exam.exam_date || ''}`}
+          accessibilityHint={t('view_details_apply')}
           activeOpacity={0.8}
           style={{
             flexDirection: 'row', alignItems: 'center',
@@ -664,16 +648,12 @@ export default function ScribeExploreView() {
           {/* Subject icon */}
           <View style={{
             width: 42, height: 42, borderRadius: 13,
-            backgroundColor: isEmergency ? '#fef2f2' : '#eff6ff',
+            backgroundColor: isEmergency ? '#fef2f2' : subjectIcon(exam.subject, exam.exam_type).bg,
             alignItems: 'center', justifyContent: 'center',
             borderWidth: 1,
-            borderColor: isEmergency ? '#fee2e2' : 'rgba(37,99,235,0.15)',
+            borderColor: isEmergency ? '#fee2e2' : 'transparent',
           }}>
-            <Feather
-              name={isEmergency ? 'alert-triangle' : 'book-open'}
-              size={17}
-              color={isEmergency ? '#dc2626' : '#2563eb'}
-            />
+            {isEmergency ? <Feather name="alert-triangle" size={17} color="#dc2626" /> : <MaterialCommunityIcons name={subjectIcon(exam.subject, exam.exam_type).icon} size={21} color={subjectIcon(exam.subject, exam.exam_type).color} />}
           </View>
 
           {/* Subject Name */}
@@ -681,6 +661,10 @@ export default function ScribeExploreView() {
             <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '800', color: '#0f172a', letterSpacing: -0.2 }} numberOfLines={1}>
               {exam.subject || t('exams')}
             </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 }}>
+              <Feather name="calendar" size={12} color="#64748b" />
+              <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }} numberOfLines={1}>{exam.exam_date || t('date_not_specified')}</Text>
+            </View>
           </View>
 
           {/* Badges container */}
@@ -725,119 +709,20 @@ export default function ScribeExploreView() {
               marginLeft: 2
             }}>
               <Feather
-                name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                name="chevron-right"
                 size={15} color="#64748b"
               />
             </View>
           </View>
         </TouchableOpacity>
 
-        {/* ── Expanded Detail Panel ── */}
-        {isExpanded && (
-          <View style={{ borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, gap: 12 }}>
-            <View style={{ gap: 6 }}>
-              {/* 1. Level of exam */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Feather name="award" size={12} color="#64748b" style={{ width: 14 }} />
-                <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }}>
-                  {t('exam_level')}: {exam.exam_type}
-                </Text>
-              </View>
-
-              {/* 2. Date and time */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Feather name="calendar" size={12} color="#64748b" style={{ width: 14 }} />
-                <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }}>
-                  {t('date_time')}: {exam.exam_date}
-                </Text>
-              </View>
-
-              {/* 3. Location */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, marginRight: 8 }}>
-                  <Feather name="map-pin" size={12} color="#64748b" style={{ width: 14 }} />
-                  <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }} numberOfLines={1}>
-                    {t('location')}: {exam.exam_venue}
-                  </Text>
-                </View>
-                {exam.exam_venue ? (
-                  <TouchableOpacity
-                    onPress={() => openGoogleMaps(exam.google_maps_url || exam.exam_venue)}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 3,
-                      backgroundColor: '#eff6ff',
-                      paddingHorizontal: 7,
-                      paddingVertical: 2.5,
-                      borderRadius: 6,
-                      borderWidth: 1,
-                      borderColor: '#bfdbfe',
-                    }}
-                  >
-                    <Feather name="navigation" size={10} color="#2563eb" />
-                    <Text style={{ fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', color: '#2563eb' }}>
-                      Maps ↗
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-
-              {/* 4. Student profile */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Feather name="user" size={12} color="#64748b" style={{ width: 14 }} />
-                <Text style={{ fontFamily: 'Roboto', color: '#475569', fontSize: 12, fontWeight: '600' }}>
-                  {t('student_prefix')}{exam.student_name} ({exam.education_grade})
-                </Text>
-              </View>
-
-              {/* 5. Language */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Feather name="globe" size={12} color="#64748b" style={{ width: 14 }} />
-                <Text style={{ fontFamily: 'Roboto', color: '#475569', fontSize: 12, fontWeight: '600' }}>
-                  {t('language')}: {exam.exam_language}
-                </Text>
-              </View>
-            </View>
-
-            {/* Apply Action Button */}
-            <TouchableOpacity 
-              onPress={() => {
-                if (isVerified) {
-                  router.push(`/console/scribe/apply?id=${exam.id}&type=exam` as any);
-                } else {
-                  Alert.alert(t('error'), t('verify_first_error'));
-                }
-              }}
-              style={{
-                width: '100%',
-                backgroundColor: THEME.solid,
-                ...gradient(THEME.buttonGradient),
-                paddingVertical: 12,
-                borderRadius: 12,
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexDirection: 'row',
-                gap: 6,
-                shadowColor: THEME.shadow,
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.2,
-                shadowRadius: 8,
-                elevation: 2,
-              }}
-            >
-              <Feather name="file-text" size={13} color="#ffffff" />
-              <Text style={{ fontFamily: 'Roboto', color: '#ffffff', fontWeight: '800', fontSize: 12.5 }}>{t('view_details_apply')}</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        
       </Animated.View>
     );
   };
 
   const renderAssignmentCard = (assign: any, index = 0) => {
     const assignStatus = appMap.get(`${assign.id}_assignment`);
-    const isExpanded = expandedAssignmentIds.has(assign.id);
     const isVerified = scribeProfile?.verification_status === 'approved';
 
     return (
@@ -849,18 +734,17 @@ export default function ScribeExploreView() {
           borderRadius: 20,
           borderWidth: 1.5,
           borderColor: '#e2e8f0',
-          shadowColor: '#0f172a', 
-          shadowOffset: { width: 0, height: 4 }, 
-          shadowOpacity: 0.05, 
-          shadowRadius: 12, 
-          elevation: 2, 
+          boxShadow: '0px 4px 12px rgba(15,23,42,0.05)', 
           marginBottom: 12,
           overflow: 'hidden'
         }}
       >
         {/* ── Collapsed Header Row ── */}
         <TouchableOpacity
-          onPress={() => toggleAssignmentCard(assign.id)}
+          onPress={() => (isVerified ? router.push(`/console/scribe/apply?id=${assign.id}&type=assignment` as any) : alertBox(t('error'), t('verify_first_error')))}
+          accessibilityRole="button"
+          accessibilityLabel={`${assign.subject || t('assignments')}, ${assign.deadline || ''}`}
+          accessibilityHint={t('view_details_apply')}
           activeOpacity={0.8}
           style={{
             flexDirection: 'row', alignItems: 'center',
@@ -883,6 +767,10 @@ export default function ScribeExploreView() {
             <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '800', color: '#0f172a', letterSpacing: -0.2 }} numberOfLines={1}>
               {assign.subject || t('assignments')}
             </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 }}>
+              <Feather name="clock" size={12} color="#64748b" />
+              <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }} numberOfLines={1}>{assign.deadline ? `${t('deadline_prefix')}${assign.deadline}` : t('date_not_specified')}</Text>
+            </View>
           </View>
 
           {/* Badges container */}
@@ -907,81 +795,14 @@ export default function ScribeExploreView() {
               marginLeft: 2
             }}>
               <Feather
-                name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                name="chevron-right"
                 size={15} color="#64748b"
               />
             </View>
           </View>
         </TouchableOpacity>
 
-        {/* ── Expanded Detail Panel ── */}
-        {isExpanded && (
-          <View style={{ borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, gap: 12 }}>
-            <View style={{ gap: 6 }}>
-              {/* 1. Title */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Feather name="file-text" size={12} color="#64748b" style={{ width: 14 }} />
-                <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }}>
-                  {t('title')}: {assign.assignment_title}
-                </Text>
-              </View>
-
-              {/* 2. Level */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Feather name="award" size={12} color="#64748b" style={{ width: 14 }} />
-                <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }}>
-                  {t('academic_level')}: {assign.academic_level}
-                </Text>
-              </View>
-
-              {/* 3. Deadline */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Feather name="clock" size={12} color="#64748b" style={{ width: 14 }} />
-                <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }}>
-                  {t('deadline_prefix')}{assign.deadline}
-                </Text>
-              </View>
-
-              {/* 4. Student */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Feather name="user" size={12} color="#64748b" style={{ width: 14 }} />
-                <Text style={{ fontFamily: 'Roboto', color: '#475569', fontSize: 12, fontWeight: '600' }}>
-                  {t('student_prefix')}{assign.student_name}
-                </Text>
-              </View>
-            </View>
-
-            {/* Apply Action Button */}
-            <TouchableOpacity 
-              onPress={() => {
-                if (isVerified) {
-                  router.push(`/console/scribe/apply?id=${assign.id}&type=assignment` as any);
-                } else {
-                  Alert.alert(t('error'), t('verify_first_error'));
-                }
-              }}
-              style={{
-                width: '100%',
-                backgroundColor: THEME.solid,
-                ...gradient(THEME.buttonGradient),
-                paddingVertical: 12,
-                borderRadius: 12,
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexDirection: 'row',
-                gap: 6,
-                shadowColor: THEME.shadow,
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.2,
-                shadowRadius: 8,
-                elevation: 2,
-              }}
-            >
-              <Feather name="file-text" size={13} color="#ffffff" />
-              <Text style={{ fontFamily: 'Roboto', color: '#ffffff', fontWeight: '800', fontSize: 12.5 }}>{t('view_details_apply')}</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        
       </Animated.View>
     );
   };
@@ -1032,15 +853,14 @@ export default function ScribeExploreView() {
       {!inShell && <View pointerEvents="none" style={{ position: 'absolute', top: -70, right: -80, width: 240, height: 240, borderRadius: 120, backgroundColor: THEME.orb }} />}
 
       {/* Segment Switcher: Available Exams vs Available Assignments */}
-      <Animated.View entering={rise(0)} style={{ flexDirection: 'row', backgroundColor: '#ffffff', marginHorizontal: inShell ? 0 : 24, marginTop: 16, padding: 4, borderRadius: 16, borderWidth: 1.5, borderColor: THEME.cardBorder, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 3 }}>
+      <Animated.View entering={rise(0)} style={{ flexDirection: 'row', backgroundColor: '#ffffff', marginHorizontal: inShell ? 0 : 24, marginTop: 16, padding: 4, borderRadius: 16, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.08, 0, 4, 10)}}>
         <TouchableOpacity
           onPress={() => setActiveSegment('exams')}
           style={{
             flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6,
             backgroundColor: activeSegment === 'exams' ? THEME.solid : 'transparent',
             ...(activeSegment === 'exams' ? gradient(THEME.buttonGradient) : {}),
-            shadowColor: activeSegment === 'exams' ? THEME.shadow : undefined, shadowOpacity: activeSegment === 'exams' ? 0.2 : 0, shadowRadius: 8, elevation: activeSegment === 'exams' ? 3 : 0
-          }}
+            boxShadow: shadowCss(activeSegment === 'exams' ? THEME.shadow : undefined, activeSegment === 'exams' ? 0.2 : 0, 0, 0, 8)}}
           activeOpacity={0.85}
         >
           <Feather name="book-open" size={14} color={activeSegment === 'exams' ? '#ffffff' : '#64748b'} />
@@ -1055,8 +875,7 @@ export default function ScribeExploreView() {
             flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6,
             backgroundColor: activeSegment === 'assignments' ? THEME.solid : 'transparent',
             ...(activeSegment === 'assignments' ? gradient(THEME.buttonGradient) : {}),
-            shadowColor: activeSegment === 'assignments' ? THEME.shadow : undefined, shadowOpacity: activeSegment === 'assignments' ? 0.2 : 0, shadowRadius: 8, elevation: activeSegment === 'assignments' ? 3 : 0
-          }}
+            boxShadow: shadowCss(activeSegment === 'assignments' ? THEME.shadow : undefined, activeSegment === 'assignments' ? 0.2 : 0, 0, 0, 8)}}
           activeOpacity={0.85}
         >
           <Feather name="file-text" size={14} color={activeSegment === 'assignments' ? '#ffffff' : '#64748b'} />
@@ -1081,11 +900,7 @@ export default function ScribeExploreView() {
           paddingLeft: 14,
           paddingRight: 8,
           height: 48,
-          shadowColor: THEME.shadow,
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.06,
-          shadowRadius: 10,
-          elevation: 2,
+          boxShadow: shadowCss(THEME.shadow, 0.06, 0, 4, 10),
         }}>
           {/* 1. Left: Search Box Input */}
           <TextInput
@@ -1178,7 +993,7 @@ export default function ScribeExploreView() {
       {/* Main Opportunities List & Scrollable Filters */}
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: inShell ? 0 : 24, paddingTop: 10, paddingBottom: 100 }}
+        contentContainerStyle={{ paddingHorizontal: inShell ? 0 : 16, paddingTop: 10, paddingBottom: 100 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#16a34a']} />
         }
@@ -1293,11 +1108,7 @@ export default function ScribeExploreView() {
                     height: 18,
                     borderRadius: 9,
                     backgroundColor: '#ffffff',
-                    shadowColor: '#000',
-                    shadowOffset: { width: 0, height: 1 },
-                    shadowOpacity: 0.2,
-                    shadowRadius: 2,
-                    elevation: 2,
+                    boxShadow: '0px 1px 2px rgba(0,0,0,0.2)',
                   }} />
                 </TouchableOpacity>
               </View>
@@ -1497,7 +1308,7 @@ export default function ScribeExploreView() {
               </Text>
               
               {filteredExams.length === 0 ? (
-                <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.06, 0, 6, 16), alignItems: 'center', justifyContent: 'center' }}>
                   <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: THEME.soft, ...gradient(THEME.heroGradient), borderWidth: 1, borderColor: THEME.softBorder, alignItems: 'center', justifyContent: 'center' }}>
                     <Feather name="search" size={24} color={THEME.accentText} />
                   </View>
@@ -1518,7 +1329,7 @@ export default function ScribeExploreView() {
             </Text>
             
             {filteredAssignments.length === 0 ? (
-              <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ backgroundColor: '#ffffff', padding: 32, borderRadius: 24, borderWidth: 1.5, borderColor: THEME.cardBorder, boxShadow: shadowCss(THEME.shadow, 0.06, 0, 6, 16), alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: THEME.soft, ...gradient(THEME.heroGradient), borderWidth: 1, borderColor: THEME.softBorder, alignItems: 'center', justifyContent: 'center' }}>
                   <Feather name="search" size={24} color={THEME.accentText} />
                 </View>
@@ -1579,11 +1390,7 @@ export default function ScribeExploreView() {
               backgroundColor: '#ffffff',
               borderRadius: 22,
               padding: 18,
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 10 },
-              shadowOpacity: 0.15,
-              shadowRadius: 24,
-              elevation: 8,
+              boxShadow: '0px 10px 24px rgba(0,0,0,0.15)',
             }}
           >
             {/* Modal Header */}
@@ -1834,11 +1641,7 @@ export default function ScribeExploreView() {
               backgroundColor: '#ffffff',
               borderRadius: 22,
               padding: 20,
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 10 },
-              shadowOpacity: 0.15,
-              shadowRadius: 24,
-              elevation: 8,
+              boxShadow: '0px 10px 24px rgba(0,0,0,0.15)',
             }}
           >
             {/* Modal Header */}

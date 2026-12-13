@@ -4,12 +4,12 @@
  * The first thing a signed-out user sees (the root route "/" redirects here when there is no session).
  * On phones it renders the animated welcome page: logo + tagline, three feature cards, a
  * "Get Started" button (-> /landing/induction, the intro/role-selection flow) and a "Log In" link
- * (-> /auth/login). On wide screens (>= 768 px) it renders the desktop version, <LandingPC />, instead.
+ * (-> /auth/login). In wide web windows (>= 768 px) it renders the desktop version, <LandingPC />, instead (web only).
  *
- * Data: on mount it re-checks the stored session via `supabase.auth.getSession()` and, if one exists,
+ * Data: on mount it re-checks the stored session via `api.auth.getSession()` and, if one exists,
  * reads the user's `role` from the `profiles` table and replaces the route with the matching console
- * (/console/scribe or /console/student). `supabase` is the app's shim over the Rust/Axum backend
- * (core/supabase.ts), not real Supabase.
+ * (/console/scribe or /console/student). `api` is the app's shim over the Rust/Axum backend
+ * (core/api.ts)
  *
  * Accessibility: all entrance animations are skipped when the OS "Reduce Motion" setting is on.
  */
@@ -36,9 +36,10 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { Feather } from '@expo/vector-icons';
-import LandingPC from '@/components/pc_view/LandingPC';
+import { LandingPC } from '@/desktop';
+import { useIsDesktopWeb } from '@/desktop/layout';
 
 /** Pressable that accepts Reanimated animated styles (used for the scaling "Get Started" button). */
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -56,7 +57,8 @@ const FOOTER_DELAY = 950;
 export default function LandingScreen() {
   // Window size drives the phone/desktop switch and positions the background orbs.
   const { width, height } = useWindowDimensions();
-  const isDesktop = width >= 768;
+  // Desktop landing on wide web windows only; phones and tablets always get this phone design.
+  const isDesktop = useIsDesktopWeb();
 
   // Honour the OS "Reduce Motion" setting: when on, content simply appears without animation.
   const reduceMotion = useReducedMotion();
@@ -81,9 +83,9 @@ export default function LandingScreen() {
    */
   const checkExistingSession = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
-      const { data: profile } = await supabase
+      const { data: profile } = await api
         .from('profiles').select('role').eq('id', session.user.id).single();
       router.replace((profile?.role === 'scribe' ? '/console/scribe?tab=home' : '/console/student?tab=home') as any);
     } catch {}
@@ -118,7 +120,7 @@ export default function LandingScreen() {
       color: '#2563eb',
       bgColor: 'rgba(37,99,235,0.08)',
       borderColor: 'rgba(37,99,235,0.18)',
-      shadowColor: '#2563eb',
+      shadow: '0px 6px 16px rgba(37,99,235,0.12)',
       title: 'Smart Matching',
       desc: 'Find scribes within 10 km by language & subject',
       delay: CARD_START,
@@ -128,7 +130,7 @@ export default function LandingScreen() {
       color: '#16a34a',
       bgColor: 'rgba(22,163,74,0.08)',
       borderColor: 'rgba(22,163,74,0.18)',
-      shadowColor: '#16a34a',
+      shadow: '0px 6px 16px rgba(22,163,74,0.12)',
       title: 'Verified Volunteers',
       desc: 'Every scribe is reviewed and approved before joining',
       delay: CARD_START + CARD_STAGGER,
@@ -138,7 +140,7 @@ export default function LandingScreen() {
       color: '#ea580c',
       bgColor: 'rgba(234,88,12,0.08)',
       borderColor: 'rgba(234,88,12,0.18)',
-      shadowColor: '#ea580c',
+      shadow: '0px 6px 16px rgba(234,88,12,0.12)',
       title: 'Easy Coordination',
       desc: 'Built-in chat, calling & digital declaration form',
       delay: CARD_START + CARD_STAGGER * 2,
@@ -193,18 +195,26 @@ export default function LandingScreen() {
               backgroundColor: '#ffffff',
               borderWidth: 1.5, borderColor: 'rgba(37,99,235,0.25)',
               alignItems: 'center', justifyContent: 'center',
-              padding: 11, // inner space so the rounded corners never clip the logo
               marginBottom: 20,
-              shadowColor: '#2563eb',
-              shadowOffset: { width: 0, height: 10 },
-              shadowOpacity: 0.2, shadowRadius: 24, elevation: 12,
-              overflow: 'hidden',
+              // Shadows on this screen use boxShadow (same values the old shadow* props produced on web).
+              // Android's `elevation` shadow stayed at full strength under the fading-in content, which made
+              // the entrance look dark and heavy on phones; a boxShadow fades together with its view.
+              boxShadow: '0px 10px 24px rgba(37,99,235,0.2)',
             }, logoStyle]}>
-              <Image
-                source={require('../../../assets/images/custom/Pen_Logo.jpg')}
-                style={{ width: '100%', height: '100%' }}
-                resizeMode="contain"
-              />
+              {/* Anulekh_Logo.png is an app-icon badge: the pen fills only ~57% of the image, inside a white
+                  rounded square with a transparent shadow margin. Zooming it to 130% and cropping it to the
+                  tile's rounded corners hides that margin, so the pen fills the white tile. The crop lives on
+                  this inner layer (radius = 26 - 1.5 border) so it never clips the tile's own shadow. */}
+              <View style={{
+                position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+                borderRadius: 24.5, overflow: 'hidden',
+              }}>
+                <Image
+                  source={require('../../../assets/images/Anulekh_Logo.png')}
+                  style={{ position: 'absolute', width: '130%', height: '130%', left: '-15%', top: '-15%' }}
+                  resizeMode="contain"
+                />
+              </View>
             </Animated.View>
 
             {/* App name and tagline */}
@@ -234,9 +244,7 @@ export default function LandingScreen() {
                   backgroundColor: 'rgba(255,255,255,0.85)',
                   borderWidth: 1, borderColor: f.borderColor,
                   borderRadius: 20, padding: 18,
-                  shadowColor: f.shadowColor,
-                  shadowOffset: { width: 0, height: 6 },
-                  shadowOpacity: 0.12, shadowRadius: 16, elevation: 4,
+                  boxShadow: f.shadow,
                 }}>
                   <View style={{
                     width: 48, height: 48, borderRadius: 15,
@@ -280,9 +288,7 @@ export default function LandingScreen() {
                   borderRadius: 18, paddingVertical: 18,
                   flexDirection: 'row', alignItems: 'center',
                   justifyContent: 'center', gap: 8,
-                  shadowColor: '#2563eb',
-                  shadowOffset: { width: 0, height: 10 },
-                  shadowOpacity: 0.35, shadowRadius: 20, elevation: 10,
+                  boxShadow: '0px 10px 20px rgba(37,99,235,0.35)',
                 },
                 ctaStyle,
               ]}
@@ -319,8 +325,7 @@ export default function LandingScreen() {
               borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)',
               borderRadius: 16, paddingVertical: 8, paddingHorizontal: 16,
               alignSelf: 'center', marginTop: 4,
-              shadowColor: '#64748b', shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
+              boxShadow: '0px 4px 8px rgba(100,116,139,0.06)',
             }}
           >
             <Text style={{

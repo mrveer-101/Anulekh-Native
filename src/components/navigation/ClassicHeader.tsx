@@ -3,7 +3,7 @@
  *
  * Saved for future reference and alternative design presentation per user request.
  * Contains:
- * - Brand squircle Pen_Logo box (44x44, borderRadius 14, subtle shadow)
+ * - Brand squircle Anulekh logo box (44x44, borderRadius 14, subtle shadow)
  * - Inset vertical divider line (#CBD5E1)
  * - Wordmark title "Anulekh." with uppercase colored subtitle ("STUDENT PORTAL" / "SCRIBE PORTAL")
  * - Circular notification bell action button with unread badge counter
@@ -15,13 +15,18 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Image,
   StyleProp,
   ViewStyle,
 } from 'react-native';
+// Network photos use expo-image: cached on disk and in memory, so they load once.
+import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '@/core/translation';
+import { AnulekhLogo } from '@/components/ui/AnulekhLogo';
+
+/** Dark navy used by the header's bell button (idle icon, active fill). */
+const NAVY = '#1E3A8A';
 
 export interface ClassicHeaderProps {
   /** Role theme: 'student' (blue accents) or 'scribe' (green accents). */
@@ -65,7 +70,6 @@ export function ClassicHeader({
   const subtitleColor = isScribe ? '#16A34A' : '#2563EB';
   const dotColor = isScribe ? '#16A34A' : '#2563EB';
 
-  const userInitial = (fullName?.trim()?.[0] || 'U').toUpperCase();
 
   return (
     <SafeAreaView
@@ -75,11 +79,7 @@ export function ClassicHeader({
           backgroundColor: '#ffffff',
           borderBottomWidth: 1,
           borderBottomColor: 'rgba(0,0,0,0.06)',
-          shadowColor: '#0f172a',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.05,
-          shadowRadius: 12,
-          elevation: 4,
+          boxShadow: '0px 4px 12px rgba(15,23,42,0.05)',
           zIndex: 10,
         },
         style,
@@ -97,32 +97,8 @@ export function ClassicHeader({
       >
         {/* Logo & Modern Brand Wordmark with Subtitle */}
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          {/* Brand Logo with shiny white border and deep shade */}
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 14,
-              backgroundColor: '#ffffff',
-              borderWidth: 2,
-              borderColor: '#ffffff',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 1.5,
-              overflow: 'hidden',
-              shadowColor: '#0f172a',
-              shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: 0.16,
-              shadowRadius: 14,
-              elevation: 6,
-            }}
-          >
-            <Image
-              source={require('../../../assets/images/custom/Pen_Logo.jpg')}
-              style={{ width: '100%', height: '100%', borderRadius: 10 }}
-              resizeMode="cover"
-            />
-          </View>
+          {/* Brand logo — the badge image as designed (it has its own white tile and shadow) */}
+          <AnulekhLogo size={44} />
 
           {/* Inset vertical divider line */}
           <View style={{ width: 1.5, height: 24, backgroundColor: '#CBD5E1', marginHorizontal: 12 }} />
@@ -181,39 +157,36 @@ export function ClassicHeader({
             accessibilityRole="button"
             accessibilityLabel={`Notifications, ${unreadCount} unread`}
             style={{
-              width: 42,
-              height: 42,
-              borderRadius: 14,
-              backgroundColor: isNotificationActive ? '#0f172a' : '#ffffff',
-              borderWidth: 1.5,
-              borderColor: isNotificationActive ? '#0f172a' : '#cbd5e1',
+              width: 46,
+              height: 46,
+              borderRadius: 23,
+              backgroundColor: isNotificationActive ? NAVY : '#ffffff',
+              borderWidth: 1,
+              borderColor: isNotificationActive ? NAVY : '#E2E8F0',
               alignItems: 'center',
               justifyContent: 'center',
-              shadowColor: '#0f172a',
-              shadowOffset: { width: 0, height: isNotificationActive ? 4 : 2 },
-              shadowOpacity: isNotificationActive ? 0.25 : 0.08,
-              shadowRadius: isNotificationActive ? 8 : 6,
-              elevation: isNotificationActive ? 4 : 2,
+              boxShadow: isNotificationActive ? '0px 4px 10px rgba(30,58,138,0.28)' : '0px 4px 12px rgba(15,23,42,0.08)',
               position: 'relative',
             }}
           >
             <Ionicons
               name="notifications"
               size={20}
-              color={isNotificationActive ? '#ffffff' : '#0f172a'}
+              color={isNotificationActive ? '#ffffff' : NAVY}
             />
             {unreadCount > 0 && (
+              // Small red dot when there are unread notifications (the count is in the accessibility label).
               <View
                 style={{
                   position: 'absolute',
-                  top: 5,
-                  right: 5,
-                  width: 9,
-                  height: 9,
-                  borderRadius: 4.5,
-                  backgroundColor: '#ef4444',
+                  top: 10,
+                  right: 11,
+                  width: 10,
+                  height: 10,
+                  borderRadius: 5,
+                  backgroundColor: '#EF4444',
                   borderWidth: 1.5,
-                  borderColor: '#ffffff',
+                  borderColor: isNotificationActive ? NAVY : '#ffffff',
                 }}
               />
             )}
@@ -227,46 +200,40 @@ export function ClassicHeader({
             accessibilityRole="button"
             accessibilityLabel={`Profile, ${fullName || 'User'}`}
             style={{
-              width: 42,
-              height: 42,
-              borderRadius: 14,
+              width: 46,
+              height: 46,
+              borderRadius: 23,
               backgroundColor: '#ffffff',
-              borderWidth: 1.5,
-              borderColor: '#cbd5e1',
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
               alignItems: 'center',
               justifyContent: 'center',
               overflow: 'hidden',
-              shadowColor: '#0f172a',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.08,
-              shadowRadius: 8,
-              elevation: 3,
+              boxShadow: '0px 4px 12px rgba(15,23,42,0.08)',
               position: 'relative',
             }}
           >
             {profilePhoto && typeof profilePhoto === 'string' && profilePhoto.trim().length > 0 && !imgError ? (
               <Image
                 source={{ uri: profilePhoto }}
-                style={{ width: '100%', height: '100%', borderRadius: 12 }}
+                style={{ width: '100%', height: '100%', borderRadius: 23 }}
                 onError={() => setImgError(true)}
               />
             ) : (
               <View
                 style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 10,
-                  backgroundColor: isScribe ? '#ecfdf5' : '#eff6ff',
-                  borderWidth: 1,
-                  borderColor: isScribe ? '#bbf7d0' : '#bfdbfe',
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: isScribe ? '#DCF7E5' : '#E3ECFF',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
                 <Ionicons
                   name="person"
-                  size={17}
-                  color={isScribe ? '#059669' : '#2563eb'}
+                  size={19}
+                  color={isScribe ? '#166534' : '#1E40AF'}
                 />
               </View>
             )}
@@ -275,8 +242,8 @@ export function ClassicHeader({
             <View
               style={{
                 position: 'absolute',
-                bottom: 2,
-                right: 2,
+                bottom: 6,
+                right: 6,
                 width: 9,
                 height: 9,
                 borderRadius: 4.5,

@@ -8,18 +8,19 @@
  *  - scribe:  shows requests they are committed to (`exam_requests.scribe_id`)
  *
  * Data: reads the user's `role` and `full_name` from `profiles`, then all
- * matching rows of `exam_requests`, newest first, via the `supabase` shim
- * (a custom client for the Rust/Axum backend, not real Supabase).
+ * matching rows of `exam_requests`, newest first, via the `api` client
+ * (a custom client for the Rust/Axum backend
  * Supports pull-to-refresh. The bottom tab bar replaces the route with the
  * student console (`/console/student`) and selects a tab via the `tab` param.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Alert } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 
 /**
  * Local shape of an `exam_requests` row — only the columns this screen
@@ -63,14 +64,14 @@ export default function MyRequests() {
   const fetchRequests = async () => {
     try {
       // No session (signed out) -> just stop the spinner and show the empty list.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         setLoading(false);
         return;
       }
 
       // Step 1: role decides which column the requests are filtered on.
-      const { data: profile } = await supabase
+      const { data: profile } = await api
         .from('profiles')
         .select('role, full_name')
         .eq('id', session.user.id)
@@ -81,7 +82,7 @@ export default function MyRequests() {
       setFullName(profile?.full_name || '');
 
       // Step 2: build the role-specific `exam_requests` query, newest first.
-      let query = supabase.from('exam_requests').select('*');
+      let query = api.from('exam_requests').select('*');
       
       if (userRole === 'student') {
         query = query.eq('student_id', session.user.id);
@@ -268,7 +269,7 @@ export default function MyRequests() {
                   <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderColor: '#f1f5f9' }}>
                     <TouchableOpacity
                       onPress={() => {
-                        Alert.alert(
+                        alertBox(
                           'Cancel & Delete Exam Request',
                           'Are you sure you want to cancel and delete this exam request? This action cannot be undone.',
                           [
@@ -277,7 +278,7 @@ export default function MyRequests() {
                               text: 'Delete Request',
                               style: 'destructive',
                               onPress: async () => {
-                                await supabase.from('exam_requests').delete().eq('id', item.id);
+                                await api.from('exam_requests').delete().eq('id', item.id);
                                 fetchRequests();
                               },
                             },

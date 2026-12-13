@@ -3,33 +3,37 @@
  *
  * Rendered inside `<TabPane active={activeTab === 'settings'}>` (keep-alive tab body, see
  * components/ui/TabPane.tsx) by app/console/student/index.tsx, app/console/scribe/index.tsx and their
- * desktop counterparts components/pc_view/ConsoleStudentPC.tsx and ConsoleScribePC.tsx. The colour theme
+ * desktop counterparts desktop/ConsoleStudentPC.tsx and ConsoleScribePC.tsx. The colour theme
  * follows the account's role (STUDENT_THEME or SCRIBE_THEME from core/portalTheme.ts).
  *
  * Sections: profile header with the profile photo (uploaded to storage, `profiles.avatar_url`), editable "Basic Information" (with scribe-only
  * languages / availability / first-time options), app language picker, a demo card for test push
  * notifications, and Save / Sign Out / Delete Account buttons.
  *
- * Data: `supabase` is the custom shim in core/supabase.ts that sends queries to the Rust/Axum backend
- * (`POST /api/query`); it is not real Supabase. Reads and updates the user's `profiles` row; account
+ * Data: `api` is the custom shim in core/api.ts that sends queries to the Rust/Axum backend
+ * (`POST /api/query`); it is Reads and updates the user's `profiles` row; account
  * deletion calls the backend directly at `POST /api/auth/delete-account`. The welcome flags live only
  * in AsyncStorage; the photo URL is cached there too (`profile_photo_<userId>`).
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Image, Pressable, Switch, Modal } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Pressable, Switch, Modal } from 'react-native';
+// Network photos use expo-image: cached on disk and in memory, so they load once.
+import { Image } from 'expo-image';
+import { shadowCss } from '@/core/shadow';
+import { alertBox } from '@/core/alertBox';
 import { Feather, FontAwesome5, Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { router } from 'expo-router';
-import { supabase, API_URL } from '@/core/supabase';
+import { api, API_URL } from '@/core/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLanguage, LanguageType } from '@/core/translation';
 import * as ImagePicker from 'expo-image-picker';
 import { triggerTestNotification } from '@/core/notifications';
-import { fileLabel, storageService } from '@/services/storageService';
+import { fileLabel, openVerificationDocument, storageService } from '@/services/storageService';
 import { haptic, HapticKind, loadHapticsEnabled, setHapticsEnabled } from '@/core/haptics';
 import { announceForAccessibility } from '@/core/a11y';
 import { gradient, portalCardStyle, PortalTheme, SCRIBE_THEME, STUDENT_THEME } from '@/core/portalTheme';
-import { useInDesktopShell } from '@/components/ui/DesktopShell';
+import { useInDesktopShell } from '@/desktop/layout';
 
 // ---- Shared style helper and small presentational components used by the cards below ----
 
@@ -65,11 +69,7 @@ const inputStyle = (isFieldEditable = true, inEditMode = false) => {
     color: isCurrentlyEditing ? '#0f172a' : '#475569',
     fontWeight: '600' as const,
     ...(isCurrentlyEditing ? {
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.05,
-      shadowRadius: 3,
-      elevation: 1,
+      boxShadow: '0px 1px 3px rgba(0,0,0,0.05)',
     } : {}),
   };
 };
@@ -136,7 +136,7 @@ function Chip({ theme, label, selected, onPress }: { theme: PortalTheme; label: 
  * their `profiles` row (which also picks the colour theme and shows the scribe-only options).
  */
 export default function SharedSettingsView() {
-  // Inside the desktop console: no own page background, wider layout (see ui/DesktopShell).
+  // Inside the desktop console: no own page background, wider layout (see desktop/layout).
   const inShell = useInDesktopShell();
   const scrollViewRef = useRef<ScrollView>(null);
   // Translation: current language, language switcher and the t() string lookup.
@@ -146,6 +146,12 @@ export default function SharedSettingsView() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [showEmailOtpBox, setShowEmailOtpBox] = useState(false);
+  const [emailOtpInput, setEmailOtpInput] = useState('');
+  const [sendingEmailOtp, setSendingEmailOtp] = useState(false);
+  const [verifyingEmailOtp, setVerifyingEmailOtp] = useState(false);
+  const [emailOtpError, setEmailOtpError] = useState('');
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
 
   // Expanded Detail fields
@@ -261,7 +267,7 @@ export default function SharedSettingsView() {
    */
   const fetchUserData = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         router.replace('/auth/login');
         return;
@@ -274,6 +280,7 @@ export default function SharedSettingsView() {
         rawEmail.toLowerCase().startsWith('phone_') ||
         rawEmail.toLowerCase().startsWith('user_');
       setEmail(isSynthetic ? '' : rawEmail);
+      setEmailVerified(Boolean(session.user.email_verified) && !isSynthetic && rawEmail.length > 0);
 
       // Check any active 7-day deletion hold for this account
       checkDeletionHold(session.user.id);
@@ -285,7 +292,7 @@ export default function SharedSettingsView() {
       }
 
       // The user's profile row from the backend.
-      const { data: profile, error } = await supabase
+      const { data: profile, error } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -308,9 +315,9 @@ export default function SharedSettingsView() {
         setLocation(profile.location || 'Ahmedabad, Gujarat');
         setOccupation(profile.occupation || 'Working Professional');
         setEducationLevel(profile.education_level || 'Undergraduate - Completed');
-        setAadharNumber(profile.aadhar_number || '8102917340');
-        setCertificationProof(profile.certification_proof || 'educational_certificate.pdf');
-        setAadharImageProof(profile.aadhar_image_proof || 'government_id_proof.jpg');
+        setAadharNumber(profile.aadhar_number || '');
+        setCertificationProof(profile.certification_proof || '');
+        setAadharImageProof(profile.aadhar_image_proof || '');
 
         // Scribe specific fields
         setFirstTime(profile.first_time === 'yes');
@@ -342,7 +349,7 @@ export default function SharedSettingsView() {
       // Photo-library permission is required before opening the picker.
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Please allow photo library access to upload a profile photo.');
+        alertBox('Permission Required', 'Please allow photo library access to upload a profile photo.');
         return;
       }
       // Square crop at reduced quality keeps the photo small.
@@ -360,15 +367,15 @@ export default function SharedSettingsView() {
       const isPng = asset.uri.toLowerCase().endsWith('.png') || asset.mimeType === 'image/png';
       const res = await storageService.uploadFile(asset.uri, { kind: 'avatar', contentType: isPng ? 'image/png' : 'image/jpeg' });
       if (!res.publicUrl) {
-        Alert.alert('Upload failed', res.error || 'Could not upload the photo.');
+        alertBox('Upload failed', res.error || 'Could not upload the photo.');
         return;
       }
-      const { error } = await supabase.from('profiles').update({ avatar_url: res.publicUrl }).eq('id', user.id);
+      const { error } = await api.from('profiles').update({ avatar_url: res.publicUrl }).eq('id', user.id);
       if (error) throw error;
       setProfilePhoto(res.publicUrl);
       await AsyncStorage.setItem(`profile_photo_${user.id}`, res.publicUrl);
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to update the photo.');
+      alertBox('Error', e.message || 'Failed to update the photo.');
     }
   };
 
@@ -380,7 +387,7 @@ export default function SharedSettingsView() {
   const handleSaveSettings = async () => {
     // Name and phone are required.
     if (!fullName.trim() || !phone.trim()) {
-      Alert.alert(t('error'), t('enter_name') + ' & ' + t('enter_phone'));
+      alertBox(t('error'), t('enter_name') + ' & ' + t('enter_phone'));
       return;
     }
 
@@ -404,34 +411,41 @@ export default function SharedSettingsView() {
         updateData.availability_slots = availabilitySlots.join(', ');
       }
 
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update(updateData)
         .eq('id', user.id);
 
       if (error) throw error;
 
-      // Keep local session email in sync if updated
-      if (email.trim() && user?.email !== email.trim()) {
+      // Update optional email on users table if it changed
+      const cleanEmail = email.trim().toLowerCase();
+      const prevEmail = (user?.email || '').trim().toLowerCase();
+      if (cleanEmail !== prevEmail) {
+        const emailRes = await fetch(`${API_URL}/api/auth/update-email`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: user.id, email: cleanEmail }),
+        });
+        if (!emailRes.ok) {
+          const errText = await emailRes.text();
+          throw new Error(errText || 'Failed to update email address.');
+        }
+        setEmail(cleanEmail);
+        setEmailVerified(false);
+        setShowEmailOtpBox(false);
         try {
-          const val = await AsyncStorage.getItem('local_db_session');
-          if (val) {
-            const parsed = JSON.parse(val);
-            if (parsed?.user) {
-              parsed.user.email = email.trim();
-              await AsyncStorage.setItem('local_db_session', JSON.stringify(parsed));
-              setUser(parsed.user);
-            }
-          }
-        } catch (_) {}
+          const updated = await api.auth.updateSessionUser({ email: cleanEmail, email_verified: false });
+          if (updated) setUser(updated);
+        } catch {}
       }
 
       // Lock back into view mode on successful save
       setIsEditing(false);
 
-      Alert.alert(t('success'), t('save_success_desc'));
+      alertBox(t('success'), t('save_success_desc'));
     } catch (error: any) {
-      Alert.alert(t('error'), error.message || 'Error updating profile.');
+      alertBox(t('error'), error.message || 'Error updating profile.');
     } finally {
       setUpdating(false);
     }
@@ -442,7 +456,7 @@ export default function SharedSettingsView() {
    * the screen caches) and returns to /landing.
    */
   const handleSignOut = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to log out?', [
+    alertBox('Sign Out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign Out',
@@ -450,7 +464,7 @@ export default function SharedSettingsView() {
         onPress: async () => {
           await AsyncStorage.removeItem('welcome_toast_shown');
           await AsyncStorage.removeItem('scribe_welcome_shown');
-          await supabase.auth.signOut();
+          await api.auth.signOut();
           router.replace('/landing');
         }
       }
@@ -486,7 +500,7 @@ export default function SharedSettingsView() {
         });
         await AsyncStorage.removeItem(`account_deletion_hold_${userId}`);
         await AsyncStorage.clear();
-        await supabase.auth.signOut();
+        await api.auth.signOut();
         router.replace('/landing');
         return;
       }
@@ -583,7 +597,7 @@ export default function SharedSettingsView() {
       setVerifyPassword('');
       setDeleteStep(1);
 
-      Alert.alert(
+      alertBox(
         t('status_hold_deletion'),
         t('hold_warning_text'),
         [{ text: 'OK' }]
@@ -605,9 +619,72 @@ export default function SharedSettingsView() {
         await AsyncStorage.removeItem(`account_deletion_hold_${user.id}`);
       }
       setDeletionHold(null);
-      Alert.alert(t('success'), t('account_recovered_success'));
-    } catch (err) {
-      Alert.alert(t('error'), 'Could not recover account. Please try again.');
+      alertBox(t('success'), t('account_recovered_success'));
+    } catch {
+      alertBox(t('error'), 'Could not recover account. Please try again.');
+    }
+  };
+
+  const handleSendEmailOtp = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      alertBox(t('error'), 'Please enter a valid email address first.');
+      return;
+    }
+    setSendingEmailOtp(true);
+    setEmailOtpError('');
+    try {
+      const res = await fetch(`${API_URL}/api/auth/send-email-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user?.id, email: cleanEmail }),
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || 'Failed to send verification code.');
+      }
+      setShowEmailOtpBox(true);
+      setEmailOtpInput('');
+      alertBox(t('success'), `Verification code sent to ${cleanEmail}`);
+    } catch (err: any) {
+      alertBox(t('error'), err?.message || 'Could not send verification email.');
+    } finally {
+      setSendingEmailOtp(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    const otp = emailOtpInput.trim();
+    if (!otp || otp.length < 4) {
+      setEmailOtpError('Please enter the 6-digit verification code.');
+      return;
+    }
+    setVerifyingEmailOtp(true);
+    setEmailOtpError('');
+    try {
+      const res = await fetch(`${API_URL}/api/auth/verify-email-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user.id, email: cleanEmail, otp }),
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || 'Invalid verification code.');
+      }
+      setEmail(cleanEmail);
+      setEmailVerified(true);
+      setShowEmailOtpBox(false);
+      setEmailOtpInput('');
+      try {
+        const updated = await api.auth.updateSessionUser({ email: cleanEmail, email_verified: true });
+        if (updated) setUser(updated);
+      } catch {}
+      alertBox(t('success'), 'Your email address is now verified.');
+    } catch (err: any) {
+      setEmailOtpError(err?.message || 'Verification failed.');
+    } finally {
+      setVerifyingEmailOtp(false);
     }
   };
 
@@ -635,7 +712,7 @@ export default function SharedSettingsView() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || data.error || 'Failed to send OTP.');
       setForgotStep(2);
-      Alert.alert(t('success'), `Verification code sent to ${targetEmail}`);
+      alertBox(t('success'), `Verification code sent to ${targetEmail}`);
     } catch (err: any) {
       setForgotError(err?.message || 'Failed to send verification code.');
     } finally {
@@ -675,7 +752,7 @@ export default function SharedSettingsView() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || data.error || 'Failed to update password.');
 
-      Alert.alert(t('success'), t('password_updated_success'));
+      alertBox(t('success'), t('password_updated_success'));
       setPasswordModalVisible(false);
       setForgotStep(1);
       setForgotOtp('');
@@ -707,7 +784,7 @@ export default function SharedSettingsView() {
       {!inShell && <View pointerEvents="none" style={{ position: 'absolute', top: -70, right: -80, width: 240, height: 240, borderRadius: 120, backgroundColor: theme.orb }} />}
 
     {/* Scrollable column of cards; each card rises in with rise(index) */}
-    <ScrollView ref={scrollViewRef} style={{ flex: 1, paddingHorizontal: inShell ? 0 : 20 }} contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={scrollViewRef} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: inShell ? 0 : 16, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
 
       {/* Profile Header Card (soft gradient banner) */}
       <Animated.View entering={rise(0)} style={[{
@@ -719,11 +796,7 @@ export default function SharedSettingsView() {
         justifyContent: 'space-between',
         borderWidth: 1,
         borderColor: theme.softBorder,
-        shadowColor: theme.shadow,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.12,
-        shadowRadius: 18,
-        elevation: 4,
+        boxShadow: shadowCss(theme.shadow, 0.12, 0, 8, 18),
         marginTop: 12,
         marginBottom: 16,
       }, gradient(theme.heroGradient)]}>
@@ -739,11 +812,7 @@ export default function SharedSettingsView() {
             alignItems: 'center',
             justifyContent: 'center',
             overflow: 'hidden',
-            shadowColor: theme.shadow,
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.15,
-            shadowRadius: 10,
-            elevation: 3,
+            boxShadow: shadowCss(theme.shadow, 0.15, 0, 4, 10),
           }}>
             {profilePhoto ? (
               <Image source={{ uri: profilePhoto }} style={{ width: '100%', height: '100%' }} />
@@ -901,22 +970,86 @@ export default function SharedSettingsView() {
               entering={reduceMotion ? undefined : FadeInDown.duration(260)}
               style={{ gap: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#eef2f7', marginTop: 4 }}
             >
-              {/* Email Address - Primary Read-Only */}
+              {/* Email Address - Editable & Optionally Verifiable */}
               <View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
-                  <FieldLabel theme={theme} icon="mail" label={t('email_address_readonly')} />
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#f1f5f9', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' }}>
-                    <Feather name="lock" size={9} color="#64748b" />
-                    <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#64748b' }}>Primary</Text>
-                  </View>
+                  <FieldLabel theme={theme} icon="mail" label="Email Address (Optional)" />
+                  {emailVerified && email.trim() ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#dcfce7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#bbf7d0' }}>
+                      <Feather name="check-circle" size={9} color="#15803d" />
+                      <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#15803d' }}>Verified</Text>
+                    </View>
+                  ) : email.trim() ? (
+                    <TouchableOpacity
+                      onPress={handleSendEmailOtp}
+                      disabled={sendingEmailOtp}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#eff6ff', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#bfdbfe' }}
+                    >
+                      {sendingEmailOtp ? (
+                        <ActivityIndicator size="small" color="#2563eb" />
+                      ) : (
+                        <>
+                          <Feather name="shield" size={9} color="#2563eb" />
+                          <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#2563eb' }}>Verify Email</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  ) : (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#f1f5f9', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' }}>
+                      <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#64748b' }}>Optional</Text>
+                    </View>
+                  )}
                 </View>
                 <TextInput
                   value={email}
-                  placeholder="Not provided"
+                  onChangeText={(val) => {
+                    setEmail(val);
+                    if (emailVerified) setEmailVerified(false);
+                    if (showEmailOtpBox) setShowEmailOtpBox(false);
+                  }}
+                  placeholder="Add email address (optional)"
                   placeholderTextColor="#94a3b8"
-                  editable={false}
-                  style={[inputStyle(false, false), { backgroundColor: '#f1f5f9', color: email ? '#0f172a' : '#64748b' }]}
+                  editable={isEditing}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={inputStyle(true, isEditing)}
                 />
+                {showEmailOtpBox && (
+                  <View style={{ marginTop: 8, padding: 10, borderRadius: 10, backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0', gap: 8 }}>
+                    <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#334155' }}>
+                      Enter the 6-digit code sent to {email.trim().toLowerCase()}
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                      <TextInput
+                        value={emailOtpInput}
+                        onChangeText={(v) => {
+                          setEmailOtpInput(v);
+                          if (emailOtpError) setEmailOtpError('');
+                        }}
+                        placeholder="6-digit OTP"
+                        placeholderTextColor="#94a3b8"
+                        keyboardType="number-pad"
+                        maxLength={6}
+                        style={[inputStyle(true, true), { flex: 1, paddingVertical: 8 }]}
+                      />
+                      <TouchableOpacity
+                        onPress={handleVerifyEmailOtp}
+                        disabled={verifyingEmailOtp}
+                        style={{ backgroundColor: theme.solid, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 }}
+                      >
+                        {verifyingEmailOtp ? (
+                          <ActivityIndicator size="small" color="#ffffff" />
+                        ) : (
+                          <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 12 }}>Verify</Text>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                    {emailOtpError ? (
+                      <Text style={{ fontSize: 11, color: '#dc2626', fontWeight: '600' }}>{emailOtpError}</Text>
+                    ) : null}
+                  </View>
+                )}
               </View>
 
               {/* Date of Birth */}
@@ -1002,26 +1135,32 @@ export default function SharedSettingsView() {
                 <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 }}>
                   {t('verification_documents')}
                 </Text>
-                {[fileLabel(aadharImageProof || 'government_id_proof.jpg'), fileLabel(certificationProof || 'educational_certificate.pdf')].map((fileName, i) => (
-                  <View key={i} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.soft, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: theme.softBorder }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
-                      <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
-                        <Feather name="file-text" size={15} color={theme.accentText} />
+                {[
+                  { label: 'Government ID Proof', value: aadharImageProof },
+                  { label: 'Educational Certificate', value: certificationProof },
+                ].map((doc, i) => {
+                  const fileName = fileLabel(doc.value, 'Not uploaded');
+                  return (
+                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.soft, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: theme.softBorder }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
+                        <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+                          <Feather name="file-text" size={15} color={theme.accentText} />
+                        </View>
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#334155', flexShrink: 1 }} numberOfLines={1}>
+                          {fileName}
+                        </Text>
                       </View>
-                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#334155', flexShrink: 1 }} numberOfLines={1}>
-                        {fileName}
-                      </Text>
+                      <TouchableOpacity
+                        onPress={() => openVerificationDocument(doc.value, doc.label)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`View ${doc.label}`}
+                        style={{ backgroundColor: theme.solid, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 10 }}
+                      >
+                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#ffffff' }}>{t('view')}</Text>
+                      </TouchableOpacity>
                     </View>
-                    <TouchableOpacity
-                      onPress={() => Alert.alert('Preview', 'Simulated document viewer opening.')}
-                      accessibilityRole="button"
-                      accessibilityLabel={`View ${fileName}`}
-                      style={{ backgroundColor: theme.solid, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 10 }}
-                    >
-                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#ffffff' }}>{t('view')}</Text>
-                    </TouchableOpacity>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
 
               {/* Scribe Specific Configuration */}
@@ -1105,7 +1244,7 @@ export default function SharedSettingsView() {
 
         {/* Language options; choosing one calls changeLanguage (core/translation) and closes the list */}
         {isLangDropdownOpen && (
-          <View style={{ marginTop: 8, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: theme.softBorder, borderRadius: 14, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 3, overflow: 'hidden' }}>
+          <View style={{ marginTop: 8, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: theme.softBorder, borderRadius: 14, boxShadow: shadowCss(theme.shadow, 0.08, 0, 4, 10), overflow: 'hidden' }}>
             {(['English', 'Hindi', 'Gujarati'] as LanguageType[]).map((l) => (
               <TouchableOpacity
                 key={l}
@@ -1163,11 +1302,7 @@ export default function SharedSettingsView() {
               borderRadius: 9,
               alignItems: 'center',
               backgroundColor: notifSubTab === 'settings' ? '#ffffff' : 'transparent',
-              shadowColor: notifSubTab === 'settings' ? '#000' : 'transparent',
-              shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: notifSubTab === 'settings' ? 0.08 : 0,
-              shadowRadius: 2,
-              elevation: notifSubTab === 'settings' ? 1 : 0,
+              boxShadow: shadowCss(notifSubTab === 'settings' ? '#000' : 'transparent', notifSubTab === 'settings' ? 0.08 : 0, 0, 1, 2),
             }}
           >
             <Text style={{
@@ -1187,11 +1322,7 @@ export default function SharedSettingsView() {
               borderRadius: 9,
               alignItems: 'center',
               backgroundColor: notifSubTab === 'test' ? '#ffffff' : 'transparent',
-              shadowColor: notifSubTab === 'test' ? '#000' : 'transparent',
-              shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: notifSubTab === 'test' ? 0.08 : 0,
-              shadowRadius: 2,
-              elevation: notifSubTab === 'test' ? 1 : 0,
+              boxShadow: shadowCss(notifSubTab === 'test' ? '#000' : 'transparent', notifSubTab === 'test' ? 0.08 : 0, 0, 1, 2),
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -1507,7 +1638,7 @@ export default function SharedSettingsView() {
           accessibilityLabel={updating ? "Saving settings, please wait" : t('save_settings')}
           accessibilityState={{ busy: updating, disabled: updating }}
           activeOpacity={0.85}
-          style={[{ backgroundColor: theme.solid, paddingVertical: 15, borderRadius: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.25, shadowRadius: 14, elevation: 5 }, gradient(theme.buttonGradient)]}
+          style={[{ backgroundColor: theme.solid, paddingVertical: 15, borderRadius: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, boxShadow: shadowCss(theme.shadow, 0.25, 0, 8, 14)}, gradient(theme.buttonGradient)]}
         >
           {updating ? (
             <ActivityIndicator size="small" color="#ffffff" />
@@ -1567,11 +1698,7 @@ export default function SharedSettingsView() {
           width: '100%',
           maxWidth: 420,
           padding: 22,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 10 },
-          shadowOpacity: 0.25,
-          shadowRadius: 20,
-          elevation: 10,
+          boxShadow: '0px 10px 20px rgba(0,0,0,0.25)',
         }}>
           {deleteStep === 1 ? (
             /* ── STEP 1: IMPACT EXPLANATION & 7-DAY HOLD NOTICE ── */
@@ -1761,11 +1888,7 @@ export default function SharedSettingsView() {
           width: '100%',
           maxWidth: 420,
           padding: 22,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 10 },
-          shadowOpacity: 0.25,
-          shadowRadius: 20,
-          elevation: 10,
+          boxShadow: '0px 10px 20px rgba(0,0,0,0.25)',
         }}>
           {forgotStep === 1 ? (
             /* ── STEP 1: SEND VERIFICATION CODE ── */

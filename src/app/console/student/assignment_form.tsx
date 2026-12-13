@@ -10,8 +10,8 @@
  * calendar + time modal and stored as the string "YYYY-MM-DD hh:mm AM|PM"),
  * description, and optional reference attachments (PDFs/docs/images).
  *
- * Data (via the `supabase` shim in core/supabase.ts, which calls the Rust/Axum
- * backend's /api/query endpoint — not real Supabase):
+ * Data (via the `api` client in core/api.ts, which calls the Rust/Axum
+ * backend's /api/query endpoint —:
  *   - reads the student's `profiles` row (name used for attachment file names)
  *   - edit mode: reads the existing `assignment_requests` row
  *   - save: inserts or updates `assignment_requests` with status 'pending'
@@ -26,10 +26,11 @@
  * After a successful save it returns to /console/student with the Requests tab open.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert, TextInput, Modal, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, Modal, StyleSheet } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { FormSection, RequestHeader, RequestPage, SubmitButton } from '@/components/student/RequestKit';
@@ -112,14 +113,14 @@ export default function AssignmentRequestForm() {
   const fetchProfile = async () => {
     setLoading(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
-      const { data: profileData } = await supabase.from('profiles').select('*').eq('id', session.user.id).single();
+      const { data: profileData } = await api.from('profiles').select('*').eq('id', session.user.id).single();
       setProfile(profileData);
 
       // Edit mode: copy the saved request into the form.
       if (isEditing) {
-        const { data: requestData } = await supabase.from('assignment_requests').select('*').eq('id', params.id).single();
+        const { data: requestData } = await api.from('assignment_requests').select('*').eq('id', params.id).single();
         if (requestData) {
           setSubject(requestData.subject || '');
           setTitle(requestData.assignment_title || '');
@@ -142,7 +143,7 @@ export default function AssignmentRequestForm() {
         }
       }
     } catch (err: any) {
-      console.log('Error loading form:', err.message);
+      console.warn('Error loading form:', err.message);
     } finally {
       setLoading(false);
     }
@@ -203,7 +204,7 @@ export default function AssignmentRequestForm() {
       if (result.canceled || !result.assets?.length) return;
       const newFiles = result.assets.map((a) => ({ uri: a.uri, name: a.name || `file_${Date.now()}`, mimeType: a.mimeType || 'application/pdf', size: a.size }));
       await addFiles(newFiles);
-    } catch (e: any) { Alert.alert('Error', e.message || 'Failed to pick file.'); }
+    } catch (e: any) { alertBox('Error', e.message || 'Failed to pick file.'); }
   };
 
   /**
@@ -213,7 +214,7 @@ export default function AssignmentRequestForm() {
   const pickImage = async () => {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') { Alert.alert('Permission Required', 'Please allow access to your photo library.'); return; }
+      if (status !== 'granted') { alertBox('Permission Required', 'Please allow access to your photo library.'); return; }
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsMultipleSelection: true, quality: 0.6 });
       if (result.canceled || !result.assets?.length) return;
       const newFiles = result.assets.map((a) => {
@@ -221,7 +222,7 @@ export default function AssignmentRequestForm() {
         return { uri: a.uri, name: a.fileName || `image_${Date.now()}.${ext}`, mimeType: ext === 'png' ? 'image/png' : 'image/jpeg', size: a.fileSize };
       });
       await addFiles(newFiles);
-    } catch (e: any) { Alert.alert('Error', e.message || 'Failed to pick image.'); }
+    } catch (e: any) { alertBox('Error', e.message || 'Failed to pick image.'); }
   };
 
   /** Removes an attachment by its URI (mobile list; the desktop list removes by index). */
@@ -249,13 +250,13 @@ export default function AssignmentRequestForm() {
    */
   const handleSave = async () => {
     // Validation: subject and deadline are required, and file reading must have finished.
-    if (!subject.trim()) { Alert.alert('Error', 'Subject is required.'); return; }
-    if (!deadline.trim()) { Alert.alert('Error', 'Deadline is required.'); return; }
-    if (uploadingFiles) { Alert.alert('Please Wait', 'Files are still uploading.'); return; }
+    if (!subject.trim()) { alertBox('Error', 'Subject is required.'); return; }
+    if (!deadline.trim()) { alertBox('Error', 'Deadline is required.'); return; }
+    if (uploadingFiles) { alertBox('Please Wait', 'Files are still uploading.'); return; }
 
     setLoading(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) throw new Error('You must be logged in.');
 
       // Title is optional in the UI; fall back to the subject so the request always has one.
@@ -280,18 +281,18 @@ export default function AssignmentRequestForm() {
       // Single save helper: UPDATE by id when editing, INSERT a new row otherwise.
       const save = async (payload: any) =>
         isEditing
-          ? supabase.from('assignment_requests').update(payload).eq('id', params.id)
-          : supabase.from('assignment_requests').insert(payload);
+          ? api.from('assignment_requests').update(payload).eq('id', params.id)
+          : api.from('assignment_requests').insert(payload);
 
       const res = await save({ ...basePayload, attachments: attachmentEntries });
       if (res.error) throw new Error(res.error.message || 'Failed to save.');
 
       // Success: confirm and return to the student console's Requests tab.
-      Alert.alert('Success', isEditing ? 'Assignment request updated!' : 'Assignment request posted!');
+      alertBox('Success', isEditing ? 'Assignment request updated!' : 'Assignment request posted!');
       router.replace({ pathname: '/console/student' as any, params: { tab: 'requests' } });
     } catch (err: any) {
       console.error('[AssignmentForm] Save error:', err);
-      Alert.alert('Error', err.message || 'Failed to save request.');
+      alertBox('Error', err.message || 'Failed to save request.');
     } finally {
       setLoading(false);
     }
@@ -318,7 +319,7 @@ export default function AssignmentRequestForm() {
    * (day and month zero-padded) and closes the modal. Past dates are not rejected.
    */
   const handleConfirmDateTime = () => {
-    if (!selectedDay) { Alert.alert('Required', 'Please select a day.'); return; }
+    if (!selectedDay) { alertBox('Required', 'Please select a day.'); return; }
     const d = selectedDay < 10 ? `0${selectedDay}` : selectedDay;
     const mo = calendarMonth + 1 < 10 ? `0${calendarMonth + 1}` : calendarMonth + 1;
     setDeadline(`${calendarYear}-${mo}-${d} ${selectedHour}:${selectedMinute} ${selectedAmPm}`);
@@ -577,7 +578,7 @@ export default function AssignmentRequestForm() {
                 <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#475569' }}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={handleConfirmDateTime}
-                style={{ flex: 1, backgroundColor: '#2563eb', borderRadius: 14, paddingVertical: 12, alignItems: 'center', shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 3 }}>
+                style={{ flex: 1, backgroundColor: '#2563eb', borderRadius: 14, paddingVertical: 12, alignItems: 'center', boxShadow: '0px 4px 8px rgba(37,99,235,0.2)'}}>
                 <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#fff' }}>Confirm</Text>
               </TouchableOpacity>
             </View>
@@ -606,6 +607,6 @@ const s = StyleSheet.create({
   attachIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   removeBtn: { width: 26, height: 26, borderRadius: 8, backgroundColor: 'rgba(100,116,139,0.1)', alignItems: 'center', justifyContent: 'center' },
   pickerBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1.5, borderColor: '#e2e8f0', borderRadius: 14, paddingVertical: 13, backgroundColor: '#f8fafc' },
-  pickerModal: { backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, padding: 22, borderWidth: 1, borderColor: '#f1f5f9', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 20, elevation: 6 },
+  pickerModal: { backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, padding: 22, borderWidth: 1, borderColor: '#f1f5f9', boxShadow: '0px 0px 20px rgba(0,0,0,0.12)'},
   navBtn: { padding: 8, backgroundColor: '#f8fafc', borderRadius: 10, borderWidth: 1, borderColor: '#e2e8f0' },
 });

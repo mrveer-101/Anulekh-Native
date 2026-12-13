@@ -9,8 +9,7 @@
  *   2. Disability type and a disability certificate.
  *
  * On submit it reads the session, then inserts or updates the user's `profiles` row via the
- * `supabase` shim (a custom client for the Rust/Axum backend's POST /api/query, not real
- * Supabase), setting `verification_status: 'approved'` immediately. A success overlay is shown
+ * `api` client (a custom client for the Rust/Axum backend's POST /api/query), setting `verification_status: 'approved'` immediately. A success overlay is shown
  * and the user is redirected to `/console/student` after 3 seconds.
  *
  * Uploads: the ID document and certificate are picked with the file picker and uploaded straight to
@@ -19,12 +18,13 @@
  * Styling mixes NativeWind `className` utilities and inline `style` objects.
  */
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, FlatList } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, FlatList } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { announceForAccessibility } from '@/core/a11y';
 import { storageService } from '@/services/storageService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -84,7 +84,7 @@ export default function StudentCompleteProfileForm() {
     setUploadingSlot(null);
     if (!res) return; // cancelled
     if (res.error || !res.value) {
-      Alert.alert('Upload failed', res.error || 'Please try again.');
+      alertBox('Upload failed', res.error || 'Please try again.');
       return;
     }
     if (slot === 'doc') {
@@ -103,10 +103,10 @@ export default function StudentCompleteProfileForm() {
   const handleQuickSkip = async () => {
     try {
       setLoading(true);
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (session) {
         await AsyncStorage.setItem(`onboarding_skipped_${session.user.id}`, 'true');
-        await supabase.from('profiles').update({
+        await api.from('profiles').update({
           verification_status: 'approved',
         }).eq('id', session.user.id);
       }
@@ -124,7 +124,7 @@ export default function StudentCompleteProfileForm() {
   const handleSkipSubmit = async () => {
     setLoading(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) throw new Error("No active session found.");
 
       await AsyncStorage.setItem(`onboarding_skipped_${session.user.id}`, 'true');
@@ -138,7 +138,7 @@ export default function StudentCompleteProfileForm() {
         verification_status: 'approved',
       };
 
-      const { data: existingProfile } = await supabase
+      const { data: existingProfile } = await api
         .from('profiles')
         .select('id')
         .eq('id', session.user.id)
@@ -148,14 +148,14 @@ export default function StudentCompleteProfileForm() {
         const defaultName = (session.user.email && !session.user.email.endsWith('@anulekh.app') && !session.user.email.startsWith('phone_'))
           ? session.user.email.split('@')[0]
           : 'Student';
-        await supabase.from('profiles').insert({
+        await api.from('profiles').insert({
           id: session.user.id,
           role: 'student',
           full_name: defaultName,
           ...profilePayload,
         });
       } else {
-        await supabase
+        await api
           .from('profiles')
           .update(profilePayload)
           .eq('id', session.user.id);
@@ -182,7 +182,7 @@ export default function StudentCompleteProfileForm() {
     setLoading(true);
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) throw new Error("No active session found.");
 
       await AsyncStorage.setItem(`onboarding_skipped_${session.user.id}`, 'true');
@@ -196,7 +196,7 @@ export default function StudentCompleteProfileForm() {
         verification_status: 'approved',
       };
 
-      const { data: existingProfile } = await supabase
+      const { data: existingProfile } = await api
         .from('profiles')
         .select('id')
         .eq('id', session.user.id)
@@ -206,14 +206,14 @@ export default function StudentCompleteProfileForm() {
         const defaultName = (session.user.email && !session.user.email.endsWith('@anulekh.app') && !session.user.email.startsWith('phone_'))
           ? session.user.email.split('@')[0]
           : 'Student';
-        await supabase.from('profiles').insert({
+        await api.from('profiles').insert({
           id: session.user.id,
           role: 'student',
           full_name: defaultName,
           ...profilePayload,
         });
       } else {
-        const { error } = await supabase
+        const { error } = await api
           .from('profiles')
           .update(profilePayload)
           .eq('id', session.user.id);
@@ -230,7 +230,7 @@ export default function StudentCompleteProfileForm() {
       }, 3000);
 
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to submit profile.');
+      alertBox('Error', err.message || 'Failed to submit profile.');
     } finally {
       setLoading(false);
     }
@@ -355,11 +355,7 @@ export default function StudentCompleteProfileForm() {
                       borderWidth: 1.5,
                       borderColor: '#f1f5f9',
                       borderRadius: 14,
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: 0.05,
-                      shadowRadius: 5,
-                      elevation: 2,
+                      boxShadow: '0px 2px 5px rgba(0,0,0,0.05)',
                       overflow: 'hidden'
                     }}>
                       {DOCUMENT_TYPES.map((item) => (
@@ -484,11 +480,7 @@ export default function StudentCompleteProfileForm() {
                     borderWidth: 1.5,
                     borderColor: '#f1f5f9',
                     borderRadius: 14,
-                    shadowColor: '#000',
-                    shadowOffset: { width: 0, height: 2 },
-                    shadowOpacity: 0.05,
-                    shadowRadius: 5,
-                    elevation: 2,
+                    boxShadow: '0px 2px 5px rgba(0,0,0,0.05)',
                     maxHeight: 180,
                     overflow: 'hidden'
                   }}>

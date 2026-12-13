@@ -5,8 +5,8 @@
  * Small typed `fetch` wrapper used by the REST service modules in services/api/
  * (authService, examService, ...) and by services/versionService.ts.
  *
- * It talks to the project's Rust/Axum backend — the same server the `supabase`
- * shim in core/supabase.ts calls — and never throws: every call resolves to an
+ * It talks to the project's Rust/Axum backend — the same server the `api`
+ * shim in core/api.ts calls — and never throws: every call resolves to an
  * `{ data, error }` pair so callers can branch on `error` without try/catch.
  * No auth token or cookie is attached; the backend identifies users by the ids
  * sent in the request body.
@@ -17,18 +17,19 @@ import { Platform } from 'react-native';
 /**
  * Base URL of the Axum backend.
  *
- * - Web build opened on localhost / 127.0.0.1 → the local dev server on port 3000.
+ * - Web build opened on localhost / 127.0.0.1 → `EXPO_PUBLIC_API_URL` if set (e.g. the hosted
+ *   Render backend), otherwise the local dev server on port 3000.
  * - Everything else (native apps, deployed web) → `EXPO_PUBLIC_API_URL` if set,
  *   otherwise the hosted Render instance.
  *
- * Mirrors `API_URL` in core/supabase.ts; keep the two in sync.
+ * Mirrors `API_URL` in core/api.ts; keep the two in sync.
  */
 export const API_BASE_URL = (
   Platform.OS === 'web' &&
   typeof window !== 'undefined' &&
   (window?.location?.hostname === 'localhost' || window?.location?.hostname === '127.0.0.1')
 )
-  ? 'http://localhost:3000'
+  ? (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000')
   : (process.env.EXPO_PUBLIC_API_URL || 'https://anulekh-axum.onrender.com');
 
 /**

@@ -15,8 +15,8 @@
  *
  * Data: reads the student's `profiles` row and, when editing, the `exam_requests` row; on submit it
  * updates that row or inserts one `exam_requests` row per subject (status 'pending'), then returns to
- * the console's Requests tab. All DB access goes through the `supabase` shim (core/supabase.ts), a custom
- * client for the Rust/Axum backend's `POST /api/query`, not real Supabase.
+ * the console's Requests tab. All DB access goes through the `api` client (core/api.ts), a custom
+ * client for the Rust/Axum backend's `POST /api/query`
  *
  * Notes: the admit card is saved only as the picked file NAME in `admit_card_proof`; the file is sent to
  * the AI parser but not stored. Page frame, header, section cards, submit button, tab bar and the
@@ -25,15 +25,16 @@
  * NativeWind `className` utilities.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Modal, Platform, Animated } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Modal, Platform, Animated } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 // SDK 56: readAsStringAsync lives in the "legacy" entry (the main entry throws on phones).
 import * as FileSystem from 'expo-file-system/legacy';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { FormSection, RequestHeader, RequestPage, RequestTabBar, RequestTypeChooser, SubmitButton } from '@/components/student/RequestKit';
 import VoiceExamWizard from '@/components/student/VoiceExamWizard';
 import { announceForAccessibility } from '@/core/a11y';
@@ -205,11 +206,11 @@ export default function ScribeRequestForm() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session } } = await api.auth.getSession();
         if (!session) return;
 
         // 1. Fetch Profile
-        const { data: profileData } = await supabase
+        const { data: profileData } = await api
           .from('profiles')
           .select('*')
           .eq('id', session.user.id)
@@ -221,7 +222,7 @@ export default function ScribeRequestForm() {
 
         // 2. Fetch Request details if in edit mode
         if (isEditing && params.id) {
-          const { data: examData } = await supabase
+          const { data: examData } = await api
             .from('exam_requests')
             .select('*')
             .eq('id', params.id)
@@ -276,7 +277,7 @@ export default function ScribeRequestForm() {
    */
   const handleConfirmDateTime = () => {
     if (!selectedDay) {
-      Alert.alert('Selection Required', 'Please select a day on the calendar.');
+      alertBox('Selection Required', 'Please select a day on the calendar.');
       return;
     }
     // Zero-pad day and month; this string is what gets saved in exam_requests.exam_date.
@@ -373,7 +374,7 @@ export default function ScribeRequestForm() {
       // Ask for foreground location permission; the student types the address if it is denied.
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Denied', 'Permission to access location was denied. Please enter address manually.');
+        alertBox('Permission Denied', 'Permission to access location was denied. Please enter address manually.');
         return;
       }
 
@@ -410,10 +411,10 @@ export default function ScribeRequestForm() {
           updateExtraSubject(extraIndex, 'google_maps_url', mapsUrl);
         }
       } else {
-        Alert.alert('Error', 'Unable to resolve your geocoded address.');
+        alertBox('Error', 'Unable to resolve your geocoded address.');
       }
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to get your current location.');
+      alertBox('Error', e.message || 'Failed to get your current location.');
     } finally {
       setIsLocating(false);
     }
@@ -558,7 +559,7 @@ export default function ScribeRequestForm() {
 
       // Exam type is optional. Subject, venue, and date are required for confident auto-submit.
       if (!filledSubject || !filledVenue || !filledDate) {
-        Alert.alert('Hall Ticket Partially Read', 'We couldn\'t confidently read every field. Please review and complete the form before submitting.');
+        alertBox('Hall Ticket Partially Read', 'We couldn\'t confidently read every field. Please review and complete the form before submitting.');
         return;
       }
 
@@ -575,7 +576,7 @@ export default function ScribeRequestForm() {
       // On failure keep the file attached so the student can finish the form by hand.
       setAdmitCardImage(fileName);
       setAdmitCardFileName(fileName);
-      Alert.alert('Auto-Fill Failed', err.message || 'Could not read details from this file. Your hall ticket was still attached — please fill the fields manually.');
+      alertBox('Auto-Fill Failed', err.message || 'Could not read details from this file. Your hall ticket was still attached — please fill the fields manually.');
     } finally {
       setIsParsingHallTicket(false);
     }
@@ -583,7 +584,7 @@ export default function ScribeRequestForm() {
 
   /** Asks whether to upload the hall ticket as a photo or a PDF, then opens the matching picker. */
   const handlePickAdmitCard = () => {
-    Alert.alert(
+    alertBox(
       'Upload Hall Ticket',
       'Choose how you want to upload your admit card.',
       [
@@ -598,7 +599,7 @@ export default function ScribeRequestForm() {
   const pickAdmitCardImage = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Permission Required', 'Please allow photo library access to upload your hall ticket.');
+      alertBox('Permission Required', 'Please allow photo library access to upload your hall ticket.');
       return;
     }
 
@@ -660,7 +661,7 @@ export default function ScribeRequestForm() {
   }) => {
     // The profile supplies the student's name, DOB, phones and Aadhaar for the payload.
     if (!profile) {
-      Alert.alert('Error', 'Your profile details could not be loaded. Please try again.');
+      alertBox('Error', 'Your profile details could not be loaded. Please try again.');
       return;
     }
 
@@ -674,7 +675,7 @@ export default function ScribeRequestForm() {
 
     // Hall ticket / admit card is compulsory
     if (!finalAdmitCard || !finalAdmitCard.trim()) {
-      Alert.alert(
+      alertBox(
         'Hall Ticket Required',
         'Please upload your admit card or hall ticket to submit your exam request.'
       );
@@ -683,7 +684,7 @@ export default function ScribeRequestForm() {
 
     // Required fields: subject, exam date, venue, and at least one language. Specific exam type is optional!
     if (!finalSubject.trim() || !finalExamDate.trim() || !finalVenue.trim() || examLanguages.length === 0) {
-      Alert.alert(
+      alertBox(
         'Missing Fields',
         'Please fill in all required exam fields and select at least one language.'
       );
@@ -696,7 +697,7 @@ export default function ScribeRequestForm() {
         row => !row.subject.trim() || !row.examDate.trim() || !row.examVenue.trim()
       );
       if (incomplete) {
-        Alert.alert('Missing Fields', 'Please complete the subject, date, and venue for every additional exam you added.');
+        alertBox('Missing Fields', 'Please complete the subject, date, and venue for every additional exam you added.');
         return;
       }
     }
@@ -705,7 +706,7 @@ export default function ScribeRequestForm() {
 
     try {
       // The session gives the student id stored on each request.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
 
       if (!session) {
         throw new Error("You must be logged in to create a request.");
@@ -742,13 +743,13 @@ export default function ScribeRequestForm() {
 
       // Edit: update the existing row in place.
       if (isEditing) {
-        const { error } = await supabase
+        const { error } = await api
           .from('exam_requests')
           .update(requestPayload)
           .eq('id', params.id);
 
         if (error) throw error;
-        Alert.alert('Success', 'Your scribe request has been updated successfully!');
+        alertBox('Success', 'Your scribe request has been updated successfully!');
       } else {
         // Split the primary subject plus every additional subject into individual requests.
         const allRows = [
@@ -764,11 +765,11 @@ export default function ScribeRequestForm() {
 
         // Insert one row at a time; the first error stops the loop and is shown to the student.
         for (const row of allRows) {
-          const { error } = await supabase.from('exam_requests').insert(row);
+          const { error } = await api.from('exam_requests').insert(row);
           if (error) throw error;
         }
 
-        Alert.alert(
+        alertBox(
           'Success',
           allRows.length > 1
             ? `${allRows.length} scribe requests have been posted successfully!`
@@ -781,7 +782,7 @@ export default function ScribeRequestForm() {
       // (e.g. straight from the auto-fill flow), so always replace instead.
       router.replace({ pathname: '/console/student' as any, params: { tab: 'requests' } });
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Failed to save request.');
+      alertBox('Error', err.message || 'Failed to save request.');
     } finally {
       setLoading(false);
     }
@@ -800,7 +801,7 @@ export default function ScribeRequestForm() {
         profile={profile}
         onCancel={() => setEntryMode('choice')}
         onSuccess={() => {
-          Alert.alert(t('success'), 'Exam request created successfully via Voice Assistant!');
+          alertBox(t('success'), 'Exam request created successfully via Voice Assistant!');
           router.replace('/console/student/' as any);
         }}
       />
@@ -1105,7 +1106,7 @@ export default function ScribeRequestForm() {
                       onPress={() => openGoogleMaps(googleMapsUrl || examVenue)}
                       className="flex-row items-center gap-1 bg-white border border-emerald-300 px-2.5 py-1 rounded-lg shadow-sm"
                     >
-                      <Feather name="navigation" size={11} color="#059669" />
+                      <MaterialCommunityIcons name="google-maps" size={14} color="#059669" />
                       <Text className="text-[11px] font-bold text-emerald-700">Open ↗</Text>
                     </TouchableOpacity>
                   </View>
@@ -1252,7 +1253,7 @@ export default function ScribeRequestForm() {
                           onPress={() => openGoogleMaps(row.google_maps_url || row.examVenue)}
                           className="flex-row items-center gap-1 bg-white border border-emerald-300 px-2 py-0.5 rounded shadow-sm"
                         >
-                          <Feather name="navigation" size={10} color="#059669" />
+                          <MaterialCommunityIcons name="google-maps" size={13} color="#059669" />
                           <Text className="text-[10px] font-bold text-emerald-700">Open ↗</Text>
                         </TouchableOpacity>
                       </View>
@@ -1543,7 +1544,7 @@ export default function ScribeRequestForm() {
                         onPress={() => openGoogleMaps(loc.mapsUrl || loc.name + ', ' + loc.address)}
                         className="flex-row items-center gap-1"
                       >
-                        <Feather name="navigation" size={11} color="#059669" />
+                        <MaterialCommunityIcons name="google-maps" size={14} color="#059669" />
                         <Text className="text-[10px] font-bold text-emerald-700">Preview on Maps ↗</Text>
                       </TouchableOpacity>
 
@@ -1605,11 +1606,7 @@ export default function ScribeRequestForm() {
               backgroundColor: '#ffffff',
               borderRadius: 22,
               padding: 18,
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 10 },
-              shadowOpacity: 0.15,
-              shadowRadius: 24,
-              elevation: 8,
+              boxShadow: '0px 10px 24px rgba(0,0,0,0.15)',
             }}
           >
             {/* Header */}
@@ -1962,7 +1959,7 @@ export default function ScribeRequestForm() {
                               if (examLanguages.length > 1) {
                                 setExamLanguages(examLanguages.filter((l) => l !== lang));
                               } else {
-                                Alert.alert('Required', 'Please keep at least one language selected.');
+                                alertBox('Required', 'Please keep at least one language selected.');
                               }
                             } else {
                               setExamLanguages([...examLanguages, lang]);
@@ -2135,7 +2132,7 @@ function HallTicketScanningAnimation() {
       <Animated.View
         style={{
           position: 'absolute', left: 0, right: 0, height: 2,
-          backgroundColor: '#93c5fd', shadowColor: '#60a5fa', shadowOpacity: 0.8, shadowRadius: 6,
+          backgroundColor: '#93c5fd', boxShadow: '0px 0px 6px rgba(96,165,250,0.8)',
           transform: [{ translateY: scanTranslateY }],
         }}
       />

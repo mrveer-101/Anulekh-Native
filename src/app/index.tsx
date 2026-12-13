@@ -10,16 +10,16 @@
  *   - verified scribe                   -> /console/scribe
  *   - verified student (default role)   -> /console/student
  *
- * Data: reads the session via `supabase.auth.getSession()` and one row of the
- * `profiles` table. Note `supabase` here is the app's own shim (core/supabase.ts)
- * that talks to the Rust/Axum backend, not the real Supabase SDK.
+ * Data: reads the session via `api.auth.getSession()` and one row of the
+ * `profiles` table. Note `api` here is the app's own shim (core/api.ts)
+ * that talks to the Rust/Axum backend.
  */
 import React, { useEffect } from 'react';
-import { View, Platform } from 'react-native';
+import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Redirect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { SPLASH_PAPER, SplashBackground, SplashLogo, SplashTitle } from '@/components/ui/BrandSplash';
 
 
@@ -46,25 +46,12 @@ export default function AppEntry() {
    */
   const checkSession = async () => {
     try {
-      let { data: { session } } = await supabase.auth.getSession();
-
-      // On web app: if no session exists yet, default to test student so the web app opens directly to the Home dashboard
-      if (!session && Platform.OS === 'web') {
-        const defaultSession = {
-          user: {
-            id: 'std_test_id',
-            email: 'student@test.com',
-            role: 'student',
-          },
-        };
-        await AsyncStorage.setItem('local_db_session', JSON.stringify(defaultSession));
-        session = defaultSession as any;
-      }
+      const { data: { session } } = await api.auth.getSession();
 
       if (session) {
         // Fetch only the fields needed to decide role and verification state.
         const [{ data: profile }, skippedFlag] = await Promise.all([
-          supabase
+          api
             .from('profiles')
             .select('role, verification_status, aadhar_number, aadhar_image_proof, disability_certificate, location')
             .eq('id', session.user.id)

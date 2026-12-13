@@ -5,8 +5,8 @@
  * (the student console's Settings tab is the main account UI). It still works if
  * opened directly.
  *
- * Data (via the `supabase` shim in core/supabase.ts, which calls the Rust/Axum
- * backend rather than real Supabase):
+ * Data (via the `api` client in core/api.ts, which calls the Rust/Axum
+ * backend):
  *   - reads the session (redirects to /auth/login if none) and the user's `profiles` row
  *   - on save, updates `profiles.full_name` and `profiles.phone`
  * The colour theme switches between blue (student) and emerald (scribe) from
@@ -14,12 +14,13 @@
  * `tab` param (home / requests / plan / settings), which that screen reads to open the tab.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 
 /**
  * Account screen component (default export used by Expo Router for this route).
@@ -47,7 +48,7 @@ export default function ProfileScreen() {
    */
   const fetchProfile = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) {
         router.replace('/auth/login');
         return;
@@ -61,7 +62,7 @@ export default function ProfileScreen() {
         rawEmail.toLowerCase().startsWith('user_');
       setEmail(isSynthetic ? '' : rawEmail);
 
-      const { data: profile, error } = await supabase
+      const { data: profile, error } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -76,7 +77,7 @@ export default function ProfileScreen() {
       }
     } catch (error: any) {
       console.error('Error fetching profile:', error.message);
-      Alert.alert('Error', 'Failed to load profile details.');
+      alertBox('Error', 'Failed to load profile details.');
     } finally {
       setLoading(false);
     }
@@ -89,16 +90,16 @@ export default function ProfileScreen() {
   const handleUpdateProfile = async () => {
     // Validation: both editable fields must be non-blank.
     if (!fullName.trim() || !phone.trim()) {
-      Alert.alert('Missing Fields', 'Full Name and Phone Number are required.');
+      alertBox('Missing Fields', 'Full Name and Phone Number are required.');
       return;
     }
 
     setUpdating(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({
           full_name: fullName.trim(),
@@ -108,9 +109,9 @@ export default function ProfileScreen() {
 
       if (error) throw error;
 
-      Alert.alert('Success', 'Profile updated successfully!');
+      alertBox('Success', 'Profile updated successfully!');
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to update profile.');
+      alertBox('Error', error.message || 'Failed to update profile.');
     } finally {
       setUpdating(false);
     }

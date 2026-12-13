@@ -8,12 +8,13 @@
  */
 import React from 'react';
 import { View, Text, Pressable, ActivityIndicator, Platform } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { gradient, portalCardStyle, STUDENT_THEME as THEME } from '@/core/portalTheme';
-import { useInDesktopFrame } from '@/components/ui/DesktopShell';
+import { useInDesktopFrame } from '@/desktop/layout';
 import { useLanguage } from '@/core/translation';
 
 type FeatherName = React.ComponentProps<typeof Feather>['name'];
@@ -41,7 +42,7 @@ export function RequestPage({ children }: { children: React.ReactNode }) {
 /** Top bar: round back button, title and an optional one-line subtitle. */
 export function RequestHeader({ title, subtitle, onBack }: { title: string; subtitle?: string; onBack: () => void }) {
   return (
-    <SafeAreaView edges={['top']} style={{ backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.06)', shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 3 }}>
+    <SafeAreaView edges={['top']} style={{ backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.06)', boxShadow: shadowCss(THEME.shadow, 0.05, 0, 4, 10)}}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingVertical: 14 }}>
         <Pressable
           onPress={onBack}
@@ -105,11 +106,7 @@ export function SubmitButton({
           paddingVertical: 16,
           alignItems: 'center',
           justifyContent: 'center',
-          shadowColor: bg,
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.35,
-          shadowRadius: 14,
-          elevation: 5,
+          boxShadow: shadowCss(bg, 0.35, 0, 6, 14),
           opacity: off ? 0.65 : 1,
           transform: [{ scale: pressed ? 0.98 : 1 }],
           marginTop: 12,
@@ -148,11 +145,7 @@ export function RequestTabBar() {
         backgroundColor: '#ffffff',
         borderTopWidth: 1,
         borderTopColor: 'rgba(0,0,0,0.05)',
-        shadowColor: '#0f172a',
-        shadowOffset: { width: 0, height: -3 },
-        shadowOpacity: 0.04,
-        shadowRadius: 12,
-        elevation: 6,
+        boxShadow: '0px -3px 12px rgba(15,23,42,0.04)',
         zIndex: 100,
       }}
     >
@@ -272,11 +265,7 @@ function ChoiceCard({
           borderWidth: 1.5,
           borderColor: cardBorder,
           backgroundColor: isFilled ? tint : '#ffffff',
-          shadowColor: tint,
-          shadowOffset: { width: 0, height: isFilled ? 6 : 4 },
-          shadowOpacity: isFilled ? 0.28 : 0.08,
-          shadowRadius: isFilled ? 14 : 10,
-          elevation: isFilled ? 5 : 2,
+          boxShadow: shadowCss(tint, isFilled ? 0.28 : 0.08, 0, isFilled ? 6 : 4, isFilled ? 14 : 10),
           transform: [{ scale: pressed ? 0.98 : 1 }],
         },
       ]}

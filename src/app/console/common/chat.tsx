@@ -4,7 +4,7 @@
  * this screen currently ignores). Opened from the student/scribe Home, Requests, Plan and
  * Commitments views.
  *
- * Data (via the `supabase` shim, which calls the Rust/Axum backend rather than real Supabase):
+ * Data (via the `api` client, which calls the Rust/Axum backend):
  *   - reads `profiles` (current user and the other party) and the request from `exam_requests`
  *     (assignment requests are not looked up here);
  *   - reads/writes `chat_messages` for the request. There is no realtime socket: messages are
@@ -24,23 +24,31 @@
  *   - Bottom tab bar is hidden to provide a focused, full-screen conversation view with a floating input bar.
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Alert, Linking, Modal, Image, LayoutAnimation, UIManager } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, Modal, LayoutAnimation, UIManager } from 'react-native';
+// Network photos use expo-image: cached on disk and in memory, so they load once.
+import { Image } from 'expo-image';
+import { shadowCss } from '@/core/shadow';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
-import { isExamToday, isExamPast, isWithin24HoursOfExam } from '@/core/examDate';
+import { isExamPast, isWithin24HoursOfExam } from '@/core/examDate';
 import { showInAppAlert } from '@/core/inAppAlert';
 import { CallSheetModal } from '@/components/common/modals/CallSheetModal';
 
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { storageService, UploadKind } from '@/services/storageService';
+import { shareDeclaration } from '@/core/declaration';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import { ChatDoodlePattern } from '@/components/ui/ChatDoodlePattern';
 import { sendActionNotification, setActiveChatRequestId } from '@/core/notificationWatcher';
+import { startPolling } from '@/core/polling';
+
+import { VoiceMessageBubble } from '../../../components/voice_msg/VoiceMessageBubble';
 
 /**
  * A row of the `chat_messages` table.
@@ -62,8 +70,6 @@ interface Message {
   voice_url?: string;
   voice_duration?: number;
 }
-
-import { VoiceMessageBubble } from '../../../components/voice_msg/VoiceMessageBubble';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -89,7 +95,7 @@ export default function ChatRoomScreen() {
   const [otherPartyName, setOtherPartyName] = useState('User');
   const [otherPartyRole, setOtherPartyRole] = useState('');
   // Passive online/offline status (defaults to offline without active polling)
-  const [isOtherPartyOnline, setIsOtherPartyOnline] = useState<boolean>(false);
+  const [isOtherPartyOnline] = useState<boolean>(false);
   
   const targetRequestId = exam?.id ?? (activeRequestId ? parseInt(activeRequestId, 10) : null);
 
@@ -142,7 +148,7 @@ export default function ChatRoomScreen() {
      */
     const initializeChat = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session } } = await api.auth.getSession();
         if (!session) {
           router.replace('/auth/login');
           return;
@@ -150,7 +156,7 @@ export default function ChatRoomScreen() {
         setCurrentUser(session.user);
 
         // Current user's profile (its `role` drives the theme and the bottom tab bar).
-        const { data: profileData } = await supabase
+        const { data: profileData } = await api
           .from('profiles')
           .select('*')
           .eq('id', session.user.id)
@@ -167,21 +173,21 @@ export default function ChatRoomScreen() {
         const isAssignmentRequested = params.type === 'assignment';
 
         if (isAssignmentRequested) {
-          const { data } = await supabase
+          const { data } = await api
             .from('assignment_requests')
             .select('*')
             .eq('id', activeRequestId)
             .single();
           reqData = data;
         } else {
-          const { data } = await supabase
+          const { data } = await api
             .from('exam_requests')
             .select('*')
             .eq('id', activeRequestId)
             .single();
           reqData = data;
           if (!reqData) {
-            const { data: asgData } = await supabase
+            const { data: asgData } = await api
               .from('assignment_requests')
               .select('*')
               .eq('id', activeRequestId)
@@ -210,7 +216,7 @@ export default function ChatRoomScreen() {
             setOtherPartyRole('Volunteer');
             
             if (reqData.scribe_id) {
-              const { data: scribeProfile } = await supabase
+              const { data: scribeProfile } = await api
                 .from('profiles')
                 .select('*')
                 .eq('id', reqData.scribe_id)
@@ -226,7 +232,7 @@ export default function ChatRoomScreen() {
             setOtherPartyName(reqData.student_name || 'Student');
             setOtherPartyRole('Student');
             
-            const { data: studentProfile } = await supabase
+            const { data: studentProfile } = await api
               .from('profiles')
               .select('*')
               .eq('id', reqData.student_id)
@@ -250,38 +256,53 @@ export default function ChatRoomScreen() {
     initializeChat();
   }, [activeRequestId]);
 
-  /** Fetches every `chat_messages` row for this request, oldest first, and replaces `messages`. Errors are logged only. */
+  // Highest message id loaded so far (0 = nothing yet). Messages are never edited or deleted, so after
+  // the first full load only rows with a bigger id need fetching.
+  const lastMessageIdRef = useRef(0);
+
+  /**
+   * First call: loads the whole conversation (oldest first). Later calls: only messages newer than the
+   * last one, appended; the list (and the scroll position) only changes when something new arrived.
+   */
   const loadMessages = async () => {
     const reqId = targetRequestId;
     if (!reqId) return;
     try {
-      const { data } = await supabase
-        .from('chat_messages')
-        .select('*')
-        .eq('request_id', reqId)
-        .order('created_at', { ascending: true });
-      
-      if (data) {
-        setMessages(data);
+      const lastId = lastMessageIdRef.current;
+      const base = api.from('chat_messages').select('*').eq('request_id', reqId);
+      const { data } = lastId
+        ? await base.gt('id', lastId).order('id', { ascending: true })
+        : await base.order('created_at', { ascending: true });
+      if (!data) return;
+      if (data.length) lastMessageIdRef.current = Math.max(lastId, ...data.map((m: any) => Number(m.id) || 0));
+      if (!lastId) {
+        setMessages(data); // first load replaces the list (also clears it for an empty chat)
+      } else if (data.length) {
+        setMessages((prev) => {
+          const known = new Set(prev.map((m: any) => m.id));
+          const fresh = data.filter((m: any) => !known.has(m.id));
+          return fresh.length ? [...prev, ...fresh] : prev;
+        });
       }
     } catch (e) {
       console.error('Error loading messages:', e);
     }
   };
 
-  // Poll for new messages every 2 s while the screen is mounted (no push/realtime channel exists).
+  // Poll for new messages every 3 s while the screen is open (no push/realtime channel exists);
+  // paused while the app is in the background.
   useEffect(() => {
     if (!targetRequestId) return;
+    lastMessageIdRef.current = 0;
     setActiveChatRequestId(targetRequestId);
-    loadMessages();
-    const interval = setInterval(loadMessages, 2000);
+    const poller = startPolling(loadMessages, (appState) => (appState === 'active' ? 3000 : null));
     return () => {
-      clearInterval(interval);
+      poller.stop();
       setActiveChatRequestId(null);
     };
   }, [targetRequestId]);
 
-  // Keep the newest message in view. Because each poll sets a new array, this also fires every 2 s.
+  // Keep the newest message in view (runs only when messages were added).
   useEffect(() => {
     setTimeout(() => {
       scrollViewRef.current?.scrollToEnd({ animated: true });
@@ -300,7 +321,7 @@ export default function ChatRoomScreen() {
     setNewMessage('');
 
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('chat_messages')
         .insert({
           request_id: targetRequestId,
@@ -311,7 +332,7 @@ export default function ChatRoomScreen() {
 
       if (error) {
         console.error('Failed to send message:', error);
-        Alert.alert('Send Failed', typeof error === 'string' ? error : (error as any).message || 'Could not send message.');
+        alertBox('Send Failed', typeof error === 'string' ? error : (error as any).message || 'Could not send message.');
         setNewMessage(msgText);
         return;
       }
@@ -331,7 +352,7 @@ export default function ChatRoomScreen() {
       }
     } catch (e: any) {
       console.error('Error sending message:', e);
-      Alert.alert('Send Failed', e?.message || 'Network error while sending message.');
+      alertBox('Send Failed', e?.message || 'Network error while sending message.');
       setNewMessage(msgText);
     }
   };
@@ -366,7 +387,7 @@ export default function ChatRoomScreen() {
       return;
     }
 
-    const { error } = await supabase.from('chat_messages').insert({
+    const { error } = await api.from('chat_messages').insert({
       request_id: exam.id,
       sender_id: currentUser.id,
       message: item.label,
@@ -464,7 +485,7 @@ export default function ChatRoomScreen() {
     try {
       const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Microphone needed', 'Allow microphone access to send voice notes.');
+        alertBox('Microphone needed', 'Allow microphone access to send voice notes.');
         return;
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
@@ -475,7 +496,7 @@ export default function ChatRoomScreen() {
       recordInterval.current = setInterval(() => setRecordDuration((s) => s + 1), 1000);
     } catch (e) {
       console.error('Could not start recording:', e);
-      Alert.alert('Recording failed', 'Could not start the microphone.');
+      alertBox('Recording failed', 'Could not start the microphone.');
     }
   };
 
@@ -565,7 +586,6 @@ export default function ChatRoomScreen() {
   // Exact Brand Palette from Reference (Bright Blue & Orange Chat UI):
   // Bright White: #FFFFFF, Vibrant Blue: #1676D2, Bright Orange: #F07820, Cool White: #F3F8FC
   const themeColor = isStudent ? '#1676D2' : '#00a884'; // Vibrant Blue for student, WhatsApp Green for scribe
-  const accentOrange = '#F07820'; // Bright Orange
   const screenBg = isStudent ? '#F3F8FC' : '#efeae2'; // Cool White
   const headerBg = isStudent ? '#FFFFFF' : '#00a884';
   const bubbleBg = isStudent ? '#1676D2' : '#00a884';
@@ -596,11 +616,7 @@ export default function ChatRoomScreen() {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        shadowColor: '#0f172a',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-        elevation: 3,
+        boxShadow: '0px 4px 10px rgba(15,23,42,0.05)',
         borderWidth: 1,
         borderColor: isStudent ? '#E2E8F0' : 'transparent',
       }}>
@@ -700,11 +716,7 @@ export default function ChatRoomScreen() {
                 borderColor: isStudent ? '#DBEAFE' : 'rgba(255,255,255,0.3)',
                 alignItems: 'center',
                 justifyContent: 'center',
-                shadowColor: '#0F172A',
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: isStudent ? 0.05 : 0,
-                shadowRadius: 4,
-                elevation: isStudent ? 2 : 0,
+                boxShadow: shadowCss('#0F172A', isStudent ? 0.05 : 0, 0, 2, 4),
               }}
             >
               <Ionicons name="document-text" size={19} color={isStudent ? '#1D4ED8' : 'white'} />
@@ -748,11 +760,7 @@ export default function ChatRoomScreen() {
               borderRadius: 999,
               borderWidth: 1,
               borderColor: '#E2E8F0',
-              shadowColor: '#0f172a',
-              shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: 0.03,
-              shadowRadius: 3,
-              elevation: 1,
+              boxShadow: '0px 1px 3px rgba(15,23,42,0.03)',
             }}>
               <Text style={{ fontFamily: 'Roboto', fontSize: 10, fontWeight: '800', color: '#64748B', letterSpacing: 0.8 }}>
                 TODAY
@@ -762,7 +770,7 @@ export default function ChatRoomScreen() {
 
           {messages.length === 0 ? (
             <View style={{ justifyContent: 'center', paddingVertical: 10, marginTop: 40, alignItems: 'center' }}>
-              <View style={{ backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: 1, borderColor: '#E2E8F0', paddingHorizontal: 18, paddingVertical: 14, borderRadius: 20, maxWidth: 280, shadowColor: '#0f172a', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.03, shadowRadius: 4, elevation: 1 }}>
+              <View style={{ backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: 1, borderColor: '#E2E8F0', paddingHorizontal: 18, paddingVertical: 14, borderRadius: 20, maxWidth: 280, boxShadow: '0px 2px 4px rgba(15,23,42,0.03)'}}>
                 <Text style={{ fontFamily: 'Roboto', color: '#64748B', fontSize: 12.5, textAlign: 'center', lineHeight: 18, fontWeight: '600' }}>
                   {t('start_chat_desc')}
                 </Text>
@@ -787,9 +795,6 @@ export default function ChatRoomScreen() {
               if (msg.message.startsWith('[file/image;')) {
                 const parts = msg.message.split(';base64]');
                 imageName = parts[0].replace('[file/image;name=', '');
-                if (!imageUrl) {
-                  imageUrl = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=500&auto=format&fit=crop&q=60';
-                }
               }
 
               const isPdf = msg.message_type === 'pdf' || msg.message.startsWith('[file/pdf;');
@@ -808,11 +813,7 @@ export default function ChatRoomScreen() {
                     <View
                       style={{
                         maxWidth: '78%', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18,
-                        shadowColor: isMine ? (isStudent ? '#1D4ED8' : bubbleBg) : '#0f172a',
-                        shadowOffset: { width: 0, height: 1 },
-                        shadowOpacity: isMine ? 0.12 : 0.04,
-                        shadowRadius: 3,
-                        elevation: 1,
+                        boxShadow: shadowCss(isMine ? (isStudent ? '#1D4ED8' : bubbleBg) : '#0f172a', isMine ? 0.12 : 0.04, 0, 1, 3),
                         borderWidth: isMine ? 0 : 1,
                         backgroundColor: isMine ? (isStudent ? '#1D4ED8' : bubbleBg) : '#FFFFFF',
                         borderColor: isMine ? 'transparent' : '#E2E8F0',
@@ -832,10 +833,16 @@ export default function ChatRoomScreen() {
                         />
                       ) : isImage ? (
                         <View style={{ width: 200, gap: 6 }}>
-                          <Image 
-                            source={{ uri: imageUrl }} 
-                            style={{ width: '100%', height: 130, borderRadius: 12, backgroundColor: '#f8fafc' }} 
-                          />
+                          {imageUrl ? (
+                            <Image 
+                              source={{ uri: imageUrl }} 
+                              style={{ width: '100%', height: 130, borderRadius: 12, backgroundColor: '#f8fafc' }} 
+                            />
+                          ) : (
+                            <View style={{ width: '100%', height: 90, borderRadius: 12, backgroundColor: isMine ? 'rgba(255,255,255,0.12)' : '#f8fafc', alignItems: 'center', justifyContent: 'center' }}>
+                              <Feather name="image" size={24} color={isMine ? '#fff' : '#94a3b8'} />
+                            </View>
+                          )}
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 2 }}>
                             <Feather name="image" size={12} color={isMine ? 'rgba(255,255,255,0.8)' : '#64748b'} />
                             <Text style={{ fontFamily: 'Roboto', fontSize: 11, fontWeight: '700', color: isMine ? '#fff' : '#1e293b' }} numberOfLines={1}>
@@ -859,9 +866,9 @@ export default function ChatRoomScreen() {
                           <TouchableOpacity 
                             onPress={() => {
                               if (pdfUrl) {
-                                Linking.openURL(pdfUrl).catch(() => Alert.alert('Error', 'Cannot open document'));
+                                Linking.openURL(pdfUrl).catch(() => alertBox('Error', 'Cannot open document'));
                               } else {
-                                Alert.alert(t('download') || 'Download', `Downloading ${pdfName}...`);
+                                alertBox(t('download') || 'Download', `Downloading ${pdfName}...`);
                               }
                             }}
                             style={{ backgroundColor: isMine ? 'rgba(255,255,255,0.2)' : '#f1f5f9', paddingVertical: 8, borderRadius: 10, alignItems: 'center' }}
@@ -953,11 +960,7 @@ export default function ChatRoomScreen() {
           borderRadius: 26,
           borderWidth: 1,
           borderColor: '#E2E8F0',
-          shadowColor: '#0f172a',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.06,
-          shadowRadius: 10,
-          elevation: 3,
+          boxShadow: '0px 4px 10px rgba(15,23,42,0.06)',
           paddingHorizontal: 8,
           paddingVertical: 6,
         }}>
@@ -1134,7 +1137,7 @@ export default function ChatRoomScreen() {
       {/* ── EXAMS DETAIL MODAL ── */}
       <Modal animationType="fade" transparent visible={isDetailsOpen} onRequestClose={() => setIsDetailsOpen(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.35)', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)', shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.15, shadowRadius: 30, elevation: 15 }}>
+          <View style={{ backgroundColor: '#fff', width: '100%', maxWidth: 360, borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)', boxShadow: '0px 20px 30px rgba(0,0,0,0.15)'}}>
             <View style={{ paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#0f172a', textTransform: 'uppercase' }}>{t('exam_details')}</Text>
               <TouchableOpacity onPress={() => setIsDetailsOpen(false)} style={{ padding: 4 }}>
@@ -1193,11 +1196,7 @@ export default function ChatRoomScreen() {
             overflow: 'hidden',
             borderWidth: 1,
             borderColor: '#E2E8F0',
-            shadowColor: '#0F172A',
-            shadowOffset: { width: 0, height: 12 },
-            shadowOpacity: 0.14,
-            shadowRadius: 24,
-            elevation: 10,
+            boxShadow: '0px 12px 24px rgba(15,23,42,0.14)',
           }}>
             {/* Header */}
             <View style={{
@@ -1417,7 +1416,16 @@ export default function ChatRoomScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                onPress={() => Alert.alert(t('download'), t('download_declaration'))}
+                onPress={() => shareDeclaration({
+                  studentName: isStudent ? profile?.full_name : otherProfileData?.full_name,
+                  scribeName: isStudent ? otherProfileData?.full_name : profile?.full_name,
+                  subject: exam?.subject,
+                  examDate: exam?.exam_date,
+                  venue: exam?.exam_venue,
+                  agreementText: t('declaration_agreement_text'),
+                  fallbackTitle: t('download'),
+                  fallbackMessage: t('download_declaration'),
+                })}
                 activeOpacity={0.8}
                 style={{
                   flex: 1.3,
@@ -1428,11 +1436,7 @@ export default function ChatRoomScreen() {
                   flexDirection: 'row',
                   justifyContent: 'center',
                   gap: 6,
-                  shadowColor: '#0F172A',
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.1,
-                  shadowRadius: 6,
-                  elevation: 2,
+                  boxShadow: '0px 2px 6px rgba(15,23,42,0.1)',
                 }}
               >
                 <Feather name="download" size={14} color="#FFFFFF" />
@@ -1449,7 +1453,7 @@ export default function ChatRoomScreen() {
       {/* ── ATTACHMENT CHOICE MODAL ── */}
       <Modal animationType="slide" transparent visible={isAttachmentModalOpen} onRequestClose={() => setIsAttachmentModalOpen(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.3)', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, shadowColor: '#000', shadowOffset: { width: 0, height: -10 }, shadowOpacity: 0.1, shadowRadius: 10, elevation: 10 }}>
+          <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, boxShadow: '0px -10px 10px rgba(0,0,0,0.1)'}}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
               <Text style={{ fontFamily: 'Roboto', fontSize: 16, fontWeight: '800', color: '#0f172a' }}>{t('send_attachment')}</Text>
               <TouchableOpacity onPress={() => setIsAttachmentModalOpen(false)} style={{ padding: 4 }}>

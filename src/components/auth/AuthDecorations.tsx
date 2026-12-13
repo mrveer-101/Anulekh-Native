@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, StyleProp, ViewStyle } from 'react-native';
-import Svg, { Path, Circle, Line } from 'react-native-svg';
+import Svg, { Path, Line } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 
 /**

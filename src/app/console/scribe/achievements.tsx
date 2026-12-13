@@ -5,7 +5,7 @@
  * Shows the signed-in scribe's milestone badges with progress bars, a small
  * stats card, and their volunteering certificate.
  *
- * Data (via the `supabase` shim, which calls the Rust/Axum backend):
+ * Data (via the `api` client, which calls the Rust/Axum backend):
  * - the auth session (current user id),
  * - `profiles` row of the scribe (for the display name),
  * - `exam_requests` with status 'completed' assigned to this scribe (only the count is used).
@@ -17,16 +17,21 @@
  * opened, the link is shown in an alert instead.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Linking } from 'react-native';
+import { shadowCss } from '@/core/shadow';
+import { alertBox } from '@/core/alertBox';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PortalTabBar } from '@/components/navigation/PortalTabBar';
+import { api } from '@/core/api';
 
 /**
  * Screen component (default export used by expo-router). Takes no props.
  * Loads data once on mount; shows a full-screen spinner until loading ends.
  */
 export default function ScribeAchievementsPage() {
+  const insets = useSafeAreaInsets();
   // Loaded data: auth user, profile row and number of completed exams.
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
@@ -47,12 +52,12 @@ export default function ScribeAchievementsPage() {
   const fetchData = async () => {
     try {
       // 1. Current user from the auth session; nothing to load when signed out.
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       setUser(session.user);
 
       // 2. Scribe's profile row (display name on badges and certificate).
-      const { data: prof } = await supabase
+      const { data: prof } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -60,7 +65,7 @@ export default function ScribeAchievementsPage() {
       setProfile(prof);
 
       // 3. Exams this scribe has completed; only the row count drives the badges.
-      const { data: completed } = await supabase
+      const { data: completed } = await api
         .from('exam_requests')
         .select('id')
         .eq('status', 'completed')
@@ -68,7 +73,7 @@ export default function ScribeAchievementsPage() {
 
       setCompletedExamsCount(completed ? completed.length : 0);
     } catch (e) {
-      console.log('Error fetching achievements:', e);
+      console.warn('Error fetching achievements:', e);
     } finally {
       setLoading(false);
     }
@@ -111,7 +116,7 @@ export default function ScribeAchievementsPage() {
   return (
     <View style={{ flex: 1, backgroundColor: '#f8fafc' }}>
       {/* Top Header Bar */}
-      <View style={{ backgroundColor: '#ffffff', paddingTop: 50, paddingBottom: 16, paddingHorizontal: 20, borderWidth: 1, borderColor: '#e2e8f0', flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View style={{ backgroundColor: '#ffffff', paddingTop: insets.top + 12, paddingBottom: 14, paddingHorizontal: 20, borderWidth: 1, borderColor: '#e2e8f0', flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <TouchableOpacity onPress={() => router.back()} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' }}>
           <Feather name="arrow-left" size={18} color="#0f172a" />
         </TouchableOpacity>
@@ -121,9 +126,9 @@ export default function ScribeAchievementsPage() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 }}>
         {/* Overview Stats Header Card */}
-        <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.06, shadowRadius: 16, elevation: 3, marginBottom: 24 }}>
+        <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 6px 16px rgba(100,116,139,0.06)', marginBottom: 24 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
             <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(234,179,8,0.12)', alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="trophy" size={22} color="#eab308" />
@@ -171,11 +176,7 @@ export default function ScribeAchievementsPage() {
                   borderWidth: 1.5,
                   borderColor: badge.unlocked ? badge.color : '#e2e8f0',
                   padding: 16,
-                  shadowColor: '#64748b',
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: badge.unlocked ? 0.06 : 0,
-                  shadowRadius: 12,
-                  elevation: badge.unlocked ? 2 : 0,
+                  boxShadow: shadowCss('#64748b', badge.unlocked ? 0.06 : 0, 0, 4, 12),
                   opacity: badge.unlocked ? 1 : 0.65,
                 }}
               >
@@ -224,7 +225,7 @@ export default function ScribeAchievementsPage() {
             <Text style={{ fontFamily: 'Roboto', fontSize: 11, fontWeight: '700', color: '#2563eb' }}>QR Verified</Text>
           </View>
 
-          <View style={{ backgroundColor: '#ffffff', borderRadius: 24, borderWidth: 2, borderColor: '#eab308', padding: 20, shadowColor: '#eab308', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 4 }}>
+          <View style={{ backgroundColor: '#ffffff', borderRadius: 24, borderWidth: 2, borderColor: '#eab308', padding: 20, boxShadow: '0px 6px 16px rgba(234,179,8,0.12)'}}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(37,99,235,0.1)', alignItems: 'center', justifyContent: 'center' }}>
@@ -260,16 +261,19 @@ export default function ScribeAchievementsPage() {
             <TouchableOpacity
               onPress={() => {
                 Linking.openURL(certUrl).catch(() => {
-                  Alert.alert("Certificate Link", certUrl);
+                  alertBox("Certificate Link", certUrl);
                 });
               }}
-              style={{ backgroundColor: '#2563eb', paddingVertical: 12, borderRadius: 14, alignItems: 'center', justifyContent: 'center', shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 10, elevation: 3 }}
+              style={{ backgroundColor: '#2563eb', paddingVertical: 12, borderRadius: 14, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 4px 10px rgba(37,99,235,0.2)'}}
             >
               <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '900', color: '#ffffff' }}>View Verified Certificate PDF 📜</Text>
             </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
+
+      {/* Same bottom bar as the portal; this page belongs to Home */}
+      <PortalTabBar role="scribe" activeTab="home" onSelect={(id) => router.replace(`/console/scribe?tab=${id}` as any)} />
     </View>
   );
 }

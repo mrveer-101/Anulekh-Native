@@ -5,16 +5,19 @@
  * and a small form to edit the student's full name and phone number; email is read-only.
  *
  * Data:
- * - reads/updates the student's `profiles` row (`full_name`, `phone`) via the `supabase`
- *   shim (a custom client for the Rust/Axum backend, not real Supabase);
+ * - reads/updates the student's `profiles` row (`full_name`, `phone`) via the `api`
+ *   shim (a custom client for the Rust/Axum backend;
  * - the profile photo is stored ONLY on the device, as a base64 data URI in AsyncStorage
  *   under `profile_photo_<userId>` (the student console header reads the same key).
  *   It is never uploaded to the backend.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Image } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+// Network photos use expo-image: cached on disk and in memory, so they load once.
+import { Image } from 'expo-image';
+import { alertBox } from '@/core/alertBox';
 import { Feather } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import { useLanguage } from '@/core/translation';
@@ -45,7 +48,7 @@ export default function StudentProfileView() {
    */
   const fetchProfile = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
       // Email comes from the auth session, not the profiles row.
@@ -65,7 +68,7 @@ export default function StudentProfileView() {
       }
 
       // Editable fields from the `profiles` table.
-      const { data: profile, error } = await supabase
+      const { data: profile, error } = await api
         .from('profiles')
         .select('*')
         .eq('id', session.user.id)
@@ -107,7 +110,7 @@ export default function StudentProfileView() {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert(t('permission_required'), t('photo_permission_desc'));
+        alertBox(t('permission_required'), t('photo_permission_desc'));
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -124,7 +127,7 @@ export default function StudentProfileView() {
         await AsyncStorage.setItem(`profile_photo_${user.id}`, dataUri);
       }
     } catch (e: any) {
-      Alert.alert(t('error'), e.message || 'Failed to select image.');
+      alertBox(t('error'), e.message || 'Failed to select image.');
     }
   };
 
@@ -132,16 +135,16 @@ export default function StudentProfileView() {
   const handleUpdateProfile = async () => {
     // Both fields are required.
     if (!fullName.trim() || !phone.trim()) {
-      Alert.alert(t('missing_fields'), t('name_phone_required'));
+      alertBox(t('missing_fields'), t('name_phone_required'));
       return;
     }
 
     setUpdating(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
 
-      const { error } = await supabase
+      const { error } = await api
         .from('profiles')
         .update({
           full_name: fullName.trim(),
@@ -151,9 +154,9 @@ export default function StudentProfileView() {
 
       if (error) throw error;
 
-      Alert.alert(t('success'), t('profile_updated_success'));
+      alertBox(t('success'), t('profile_updated_success'));
     } catch (error: any) {
-      Alert.alert(t('error'), error.message || 'Failed to update profile.');
+      alertBox(t('error'), error.message || 'Failed to update profile.');
     } finally {
       setUpdating(false);
     }
@@ -169,7 +172,7 @@ export default function StudentProfileView() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, paddingHorizontal: 20 }} contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
       {/* Profile Header Card (3-Column Layout) */}
       <View style={{
         backgroundColor: '#ffffff',
@@ -180,11 +183,7 @@ export default function StudentProfileView() {
         justifyContent: 'space-between',
         borderWidth: 1.5,
         borderColor: '#e2e8f0',
-        shadowColor: '#64748b',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.12,
-        shadowRadius: 16,
-        elevation: 4,
+        boxShadow: '0px 6px 16px rgba(100,116,139,0.12)',
         marginTop: 12,
         marginBottom: 16,
       }}>
@@ -242,7 +241,7 @@ export default function StudentProfileView() {
       </View>
 
       {/* Editable Account Information Card */}
-      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', shadowColor: '#64748b', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 4, marginBottom: 16 }}>
+      <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, borderWidth: 1.5, borderColor: '#e2e8f0', boxShadow: '0px 6px 16px rgba(100,116,139,0.12)', marginBottom: 16 }}>
         <Text style={{ fontSize: 12, fontWeight: '800', color: '#64748b', textTransform: 'uppercase', marginBottom: 14, letterSpacing: 0.5 }}>{t('basic_information')}</Text>
         
         <View style={{ gap: 14 }}>
@@ -285,7 +284,7 @@ export default function StudentProfileView() {
         <TouchableOpacity
           onPress={handleUpdateProfile}
           disabled={updating}
-          style={{ backgroundColor: '#2563eb', paddingVertical: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', shadowColor: '#2563eb', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.18, shadowRadius: 12, elevation: 4, marginTop: 18 }}
+          style={{ backgroundColor: '#2563eb', paddingVertical: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 12px rgba(37,99,235,0.18)', marginTop: 18 }}
         >
           {updating ? (
             <ActivityIndicator size="small" color="#ffffff" />

@@ -7,9 +7,10 @@
  */
 import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable, FlatList } from 'react-native';
+import { shadowCss } from '@/core/shadow';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { gradient, STUDENT_THEME as THEME } from '@/core/portalTheme';
-import { DesktopCell, desktopRowStyle, useDesktopColumns, useInDesktopShell } from '@/components/ui/DesktopShell';
+import { DesktopCell, desktopRowStyle, useDesktopColumns, useInDesktopShell } from '@/desktop/layout';
 
 type Props = {
   scribes: any[];                      // `profiles` rows of scribes from the student's past exams
@@ -36,7 +37,7 @@ function ScribeCard({ scribe, onViewProfile, onInvite }: { scribe: any } & Omit<
   const reviews = `${scribe.reviews_count || 0} review${scribe.reviews_count === 1 ? '' : 's'}`;
 
   return (
-    <View style={{ backgroundColor: '#ffffff', borderRadius: 22, borderWidth: 1.5, borderColor: THEME.cardBorder, padding: 16, marginBottom: 14, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.07, shadowRadius: 14, elevation: 3 }}>
+    <View style={{ backgroundColor: '#ffffff', borderRadius: 22, borderWidth: 1.5, borderColor: THEME.cardBorder, padding: 16, marginBottom: 14, boxShadow: shadowCss(THEME.shadow, 0.07, 0, 6, 14)}}>
       {/* Identity + rating */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={[{ width: 50, height: 50, borderRadius: 25, backgroundColor: THEME.hero, alignItems: 'center', justifyContent: 'center' }, gradient(THEME.heroGradient)]}>

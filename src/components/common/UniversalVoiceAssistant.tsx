@@ -22,6 +22,7 @@ import {
   ExpoSpeechRecognitionModule,
   useSpeechRecognitionEvent,
 } from 'expo-speech-recognition';
+import { SPEECH_HINTS, phrase } from '@/core/voice';
 import {
   speakAloud,
   stopSpeech,
@@ -40,24 +41,17 @@ export function openVoiceAssistant(initialPrompt?: string) {
   listeners.forEach((fn) => fn(true, initialPrompt));
 }
 
-export function closeVoiceAssistant() {
-  listeners.forEach((fn) => fn(false));
-}
-
-const DEFAULT_GREETING =
-  'Hi! What would you like to do? You can Create Request, Edit Request, Delete Request, or Check Scribe Applications.';
 
 export function UniversalVoiceAssistant() {
   const [visible, setVisible] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [assistantReply, setAssistantReply] = useState(DEFAULT_GREETING);
+  const [assistantReply, setAssistantReply] = useState(() => phrase('ai_greeting'));
 
   // Pulsing animation for microphone orb
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const waveAnim1 = useRef(new Animated.Value(0.4)).current;
-  const waveAnim2 = useRef(new Animated.Value(0.7)).current;
 
   // Speech Recognition Hooks
   useSpeechRecognitionEvent('start', () => {
@@ -89,7 +83,7 @@ export function UniversalVoiceAssistant() {
       setVisible(open);
       if (open) {
         setTranscript('');
-        const promptToUse = initialPrompt || DEFAULT_GREETING;
+        const promptToUse = initialPrompt || phrase('ai_greeting');
         setAssistantReply(promptToUse);
         speakAloud(promptToUse);
         startListeningSession();
@@ -160,9 +154,10 @@ export function UniversalVoiceAssistant() {
         const perms = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
         if (perms.granted) {
           ExpoSpeechRecognitionModule.start({
-            lang: 'en-US',
+            lang: 'en-IN',
             interimResults: true,
             continuous: false,
+            contextualStrings: SPEECH_HINTS,
           });
         }
       }
@@ -178,7 +173,7 @@ export function UniversalVoiceAssistant() {
         ExpoSpeechRecognitionModule.stop();
       }
       setIsListening(false);
-    } catch (e) {
+    } catch {
       // quiet
     }
   };
@@ -209,7 +204,7 @@ export function UniversalVoiceAssistant() {
       ) {
         setTimeout(() => setVisible(false), 900);
       }
-    } catch (e: any) {
+    } catch {
       setAssistantReply('Could not complete action. Please try again.');
     } finally {
       setIsProcessing(false);
@@ -230,7 +225,7 @@ export function UniversalVoiceAssistant() {
         // Close overlay so user is placed in target view
         setTimeout(() => setVisible(false), 900);
       }
-    } catch (e: any) {
+    } catch {
       setAssistantReply('Sorry, I could not understand that. Please try again.');
     } finally {
       setIsProcessing(false);
@@ -312,11 +307,7 @@ export function UniversalVoiceAssistant() {
                   backgroundColor: isListening ? '#2563eb' : '#4f46e5',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  shadowColor: '#2563eb',
-                  shadowOffset: { width: 0, height: 8 },
-                  shadowOpacity: 0.5,
-                  shadowRadius: 20,
-                  elevation: 12,
+                  boxShadow: '0px 8px 20px rgba(37,99,235,0.5)',
                 }}
               >
                 {isProcessing ? (

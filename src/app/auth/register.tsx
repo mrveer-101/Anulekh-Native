@@ -10,6 +10,7 @@
  *   - Elevated card with NAME, PHONE (+ Add Email ID toggle), and PASSWORD.
  *   - Custom squircle Terms & Conditions checkbox with PolicyModal integration.
  *   - Dynamic "Create Student Account →" / "Create Scribe Account →" pill button.
+ *   - "Sign in with Google" pill (components/auth/SocialSignIn) using the selected role; Android only for now.
  *   - Ambient dot matrix background decorations.
  */
 import React, { useEffect, useState } from 'react';
@@ -22,13 +23,13 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Alert,
   StyleSheet,
 } from 'react-native';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
-import { supabase, friendlyAuthError, API_URL } from '@/core/supabase';
+import { api, friendlyAuthError, API_URL } from '@/core/api';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import PolicyModal from '@/components/modals/PolicyModal';
 import { announceForAccessibility } from '@/core/a11y';
@@ -43,6 +44,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { DotCluster, UserPlusSparkleIcon } from '@/components/auth/AuthDecorations';
+import { SocialSignIn } from '@/components/auth/SocialSignIn';
 
 const WEB_NO_OUTLINE = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as object;
 
@@ -55,7 +57,6 @@ export default function RegisterScreen() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [showEmailField, setShowEmailField] = useState(false);
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
@@ -155,7 +156,7 @@ export default function RegisterScreen() {
 
       if (resData.user?.id) {
         try {
-          const { error: profileError } = await supabase
+          const { error: profileError } = await api
             .from('profiles')
             .update({
               full_name: fullName.trim(),
@@ -165,7 +166,7 @@ export default function RegisterScreen() {
             .eq('id', resData.user.id);
 
           if (profileError) {
-            await supabase.from('profiles').insert([
+            await api.from('profiles').insert([
               {
                 id: resData.user.id,
                 full_name: fullName.trim(),
@@ -188,7 +189,7 @@ export default function RegisterScreen() {
         );
         router.replace('/auth/login');
       } else {
-        Alert.alert(
+        alertBox(
           'Account Created',
           `Welcome to Anulekh as a ${
             isStudent ? 'Student' : 'Scribe'
@@ -251,16 +252,9 @@ export default function RegisterScreen() {
         style={{ position: 'absolute', bottom: 30, left: 16 }}
       />
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1 }}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Top Bar: Back & Sign In Buttons */}
+      {/* Top Bar: Back & Sign In Buttons — fixed under the status bar / notch (outside the
+          ScrollView, so it never slides under the iPhone Dynamic Island when the page scrolls or the
+          keyboard opens). SafeAreaView already adds the status-bar inset above it. */}
           <Animated.View entering={enter(FadeIn.duration(300))} style={styles.topBar}>
             <TouchableOpacity
               onPress={() => {
@@ -290,6 +284,16 @@ export default function RegisterScreen() {
               <Feather name="arrow-right" size={15} color="#FFFFFF" />
             </TouchableOpacity>
           </Animated.View>
+
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
 
           {/* Heading Section: Create account 👤✨ */}
           <Animated.View entering={enter(FadeInDown.duration(400).delay(80))} style={styles.headerSection}>
@@ -389,13 +393,13 @@ export default function RegisterScreen() {
                 <Feather
                   name="user"
                   size={18}
-                  color={focusedField === 'name' ? accentColor : '#94A3B8'}
+                  color={focusedField === 'name' ? accentColor : '#64748B'}
                   style={{ marginRight: 8 }}
                 />
                 <TextInput
                   style={[styles.input, WEB_NO_OUTLINE]}
                   placeholder="Enter your full name"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#64748B"
                   value={fullName}
                   onChangeText={(val) => {
                     setFullName(val);
@@ -423,13 +427,13 @@ export default function RegisterScreen() {
                 <Feather
                   name="phone"
                   size={18}
-                  color={focusedField === 'phone' ? accentColor : '#94A3B8'}
+                  color={focusedField === 'phone' ? accentColor : '#64748B'}
                   style={{ marginRight: 8 }}
                 />
                 <TextInput
                   style={[styles.input, WEB_NO_OUTLINE]}
                   placeholder="Enter your 10-digit mobile"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#64748B"
                   value={phone}
                   onChangeText={(val) => {
                     setPhone(val);
@@ -457,13 +461,13 @@ export default function RegisterScreen() {
                 <Feather
                   name="mail"
                   size={18}
-                  color={focusedField === 'email' ? accentColor : '#94A3B8'}
+                  color={focusedField === 'email' ? accentColor : '#64748B'}
                   style={{ marginRight: 8 }}
                 />
                 <TextInput
                   style={[styles.input, WEB_NO_OUTLINE]}
                   placeholder="Enter your email address (optional)"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#64748B"
                   value={email}
                   onChangeText={(val) => {
                     setEmail(val);
@@ -492,13 +496,13 @@ export default function RegisterScreen() {
                 <Feather
                   name="lock"
                   size={18}
-                  color={focusedField === 'password' ? accentColor : '#94A3B8'}
+                  color={focusedField === 'password' ? accentColor : '#64748B'}
                   style={{ marginRight: 8 }}
                 />
                 <TextInput
                   style={[styles.input, WEB_NO_OUTLINE]}
                   placeholder="Create a strong password"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#64748B"
                   secureTextEntry={!showPass}
                   value={password}
                   onChangeText={(val) => {
@@ -517,7 +521,7 @@ export default function RegisterScreen() {
                   <Feather
                     name={showPass ? 'eye-off' : 'eye'}
                     size={18}
-                    color="#94A3B8"
+                    color="#64748B"
                   />
                 </TouchableOpacity>
               </View>
@@ -575,6 +579,20 @@ export default function RegisterScreen() {
                 </>
               )}
             </TouchableOpacity>
+
+            {/* or · Sign in with Google (new accounts get the role selected above) */}
+            <SocialSignIn
+              role={role}
+              onError={setErrorMessage}
+              disabled={loading}
+              beforeStart={() => {
+                if (agreedToTerms) return true;
+                setErrorMessage(
+                  `Please agree to the ${isStudent ? 'Student' : 'Scribe'} Terms & Conditions to proceed.`
+                );
+                return false;
+              }}
+            />
           </Animated.View>
 
           {/* Bottom Switcher: Already have an account? Sign In */}
@@ -614,23 +632,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 10,
+    // SafeAreaView already adds the status-bar / notch inset; this is just the gap below it.
+    paddingTop: 8,
+    paddingBottom: 8,
   },
   backButton: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    paddingVertical: 8,
+    // 44 pt tall: minimum touch target on iPhone (Android asks 48 dp including spacing).
+    height: 44,
     paddingHorizontal: 16,
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: '#CBD5E1',
+    boxShadow: '0px 2px 6px rgba(15,23,42,0.04)',
     gap: 6,
   },
   backButtonText: {
@@ -643,14 +659,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#2563EB',
-    paddingVertical: 8,
+    height: 44,
     paddingHorizontal: 16,
-    borderRadius: 20,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
+    borderRadius: 22,
+    boxShadow: '0px 3px 8px rgba(15,23,42,0.15)',
     gap: 6,
   },
   signInPillText: {
@@ -699,11 +711,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    boxShadow: '0px 2px 8px rgba(15,23,42,0.04)',
   },
   roleTab: {
     flex: 1,
@@ -716,19 +724,11 @@ const styles = StyleSheet.create({
   },
   roleTabActiveStudent: {
     backgroundColor: '#2563EB',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 3,
+    boxShadow: '0px 2px 6px rgba(37,99,235,0.25)',
   },
   roleTabActiveScribe: {
     backgroundColor: '#16A34A',
-    shadowColor: '#16A34A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 3,
+    boxShadow: '0px 2px 6px rgba(22,163,74,0.25)',
   },
   roleTabText: {
     fontFamily: 'Roboto',
@@ -765,11 +765,8 @@ const styles = StyleSheet.create({
     padding: 22,
     borderWidth: 1.5,
     borderColor: '#F1F5F9',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.05,
-    shadowRadius: 22,
-    elevation: 4,
+    // boxShadow (same look on web) instead of Android elevation, which darkens while fading in.
+    boxShadow: '0px 10px 22px rgba(15,23,42,0.05)',
     gap: 18,
   },
   fieldGroup: {
@@ -777,10 +774,10 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontFamily: 'Roboto',
-    fontSize: 10.5,
+    fontSize: 11.5,
     fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.8,
+    color: '#475569',
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
   phoneLabelRow: {
@@ -804,7 +801,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    // Visible field outline (the old #E2E8F0 nearly vanished against #F8FAFC).
+    borderColor: '#CBD5E1',
     paddingHorizontal: 14,
     height: 52,
   },
@@ -853,11 +851,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 3,
+    boxShadow: '0px 4px 10px rgba(15,23,42,0.2)',
     marginTop: 4,
   },
   createAccountButtonText: {

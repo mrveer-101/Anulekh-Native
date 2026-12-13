@@ -5,7 +5,7 @@
  * with ratings, lets the student search by name / education / location / languages, expand a card for
  * the 5-category rating breakdown, and invite a scribe to one of their pending requests.
  *
- * Data (via the `supabase` shim in core/supabase.ts, which calls the Rust/Axum backend — not real Supabase):
+ * Data (via the `api` client in core/api.ts, which calls the Rust/Axum backend —:
  *   - reads  `profiles` (role 'scribe', verification_status 'approved') — the directory itself
  *   - reads  `scribe_reviews` — averaged client-side into per-scribe ratings
  *   - POST   /api/recommendations (Axum matching engine) — optional smart-match scores that override
@@ -19,11 +19,13 @@
  * picker sub-modal lets them choose the exam/assignment to invite the scribe to.
  */
 import React, { useState, useEffect } from 'react';
-import { View, Text, Modal, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, Alert, FlatList, Platform } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, FlatList, Platform } from 'react-native';
+import { shadowCss } from '@/core/shadow';
+import { alertBox } from '@/core/alertBox';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { supabase } from '@/core/supabase';
-import { useIsDesktopWeb } from '@/components/ui/DesktopShell';
+import { api } from '@/core/api';
+import { useIsDesktopWeb } from '@/desktop/layout';
 
 /**
  * Props for ScribesDirectoryModal.
@@ -87,7 +89,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
     setLoading(true);
     try {
       // 1. Fetch Scribe Profiles
-      const { data: scribeData, error: scribeErr } = await supabase
+      const { data: scribeData, error: scribeErr } = await api
         .from('profiles')
         .select('*')
         .eq('role', 'scribe')
@@ -96,7 +98,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
       if (scribeErr) throw scribeErr;
 
       // 2. Fetch all Scribe Reviews to compute 5 rating distinctions
-      const { data: reviewData, error: reviewErr } = await supabase
+      const { data: reviewData, error: reviewErr } = await api
         .from('scribe_reviews')
         .select('scribe_id, rating_punctuality, rating_communication, rating_speed, rating_behavior, rating_overall');
 
@@ -174,10 +176,10 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
           }
         }
       } catch (err) {
-        console.log('Rust recommendation engine fallback:', err);
+        console.warn('Rust recommendation engine fallback:', err);
       }
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to load scribes database.');
+      alertBox('Error', e.message || 'Failed to load scribes database.');
     } finally {
       setLoading(false);
     }
@@ -187,14 +189,14 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
   const fetchStudentRequests = async () => {
     try {
       // Fetch student's unmatched exam requests
-      const { data: exams } = await supabase
+      const { data: exams } = await api
         .from('exam_requests')
         .select('*')
         .eq('student_id', studentId)
         .eq('status', 'pending');
 
       // Fetch student's unmatched assignment requests
-      const { data: assignments } = await supabase
+      const { data: assignments } = await api
         .from('assignment_requests')
         .select('*')
         .eq('student_id', studentId)
@@ -203,7 +205,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
       setStudentRequests(exams || []);
       setStudentAssignments(assignments || []);
     } catch (e: any) {
-      console.log('Error fetching student requests:', e.message);
+      console.warn('Error fetching student requests:', e.message);
     }
   };
 
@@ -214,7 +216,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
   const fetchSentInvites = async () => {
     if (!preSelectedRequest) return;
     try {
-      const { data } = await supabase
+      const { data } = await api
         .from('scribe_applications')
         .select('scribe_id')
         .eq('request_id', preSelectedRequest.id)
@@ -224,7 +226,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
         setSentInvites(new Set(data.map((row: any) => row.scribe_id)));
       }
     } catch (e: any) {
-      console.log('Error fetching sent invites:', e.message);
+      console.warn('Error fetching sent invites:', e.message);
     }
   };
 
@@ -235,7 +237,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
   const handleOpenInvite = (scribe: any) => {
     setInvitingScribe(scribe);
     if (preSelectedRequest) {
-      Alert.alert(
+      alertBox(
         'Confirm Invitation',
         `Would you like to invite ${scribe.full_name} to help with "${preSelectedRequest.subject}"?`,
         [
@@ -259,13 +261,13 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
    */
   const sendInvitation = async (scribe: any, request: any, type: 'exam' | 'assignment') => {
     if (!scribe) {
-      Alert.alert('Error', 'No scribe selected.');
+      alertBox('Error', 'No scribe selected.');
       return;
     }
     setActionLoading(true);
     try {
       // 1. Check if application/invitation already exists
-      const { data: existing } = await supabase
+      const { data: existing } = await api
         .from('scribe_applications')
         .select('*')
         .eq('request_id', request.id)
@@ -274,13 +276,13 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
         .single();
 
       if (existing) {
-        Alert.alert('Already Sent', 'An invitation or application already exists for this scribe and request.');
+        alertBox('Already Sent', 'An invitation or application already exists for this scribe and request.');
         setActionLoading(false);
         return;
       }
 
       // 2. Create scribe_applications row with status 'invited'
-      const { error: insertErr } = await supabase
+      const { error: insertErr } = await api
         .from('scribe_applications')
         .insert({
           request_id: request.id,
@@ -294,7 +296,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
       if (insertErr) throw insertErr;
 
       // 3. Create notification for the scribe
-      const { error: notifErr } = await supabase
+      const { error: notifErr } = await api
         .from('notifications')
         .insert({
           user_id: scribe.id,
@@ -306,13 +308,13 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
 
       if (notifErr) throw notifErr;
 
-      Alert.alert('Invitation Sent', `You have successfully invited ${scribe.full_name}!`);
+      alertBox('Invitation Sent', `You have successfully invited ${scribe.full_name}!`);
       // Optimistically mark as sent
       setSentInvites(prev => new Set([...prev, scribe.id]));
       setShowInvitePicker(false);
       setInvitingScribe(null);
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to send invitation');
+      alertBox('Error', e.message || 'Failed to send invitation');
     } finally {
       setActionLoading(false);
     }
@@ -374,11 +376,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
             borderColor: '#cbd5e1',
             paddingHorizontal: 14,
             paddingVertical: Platform.OS === 'ios' ? 10 : 6,
-            shadowColor: '#475569',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.08,
-            shadowRadius: 10,
-            elevation: 2,
+            boxShadow: '0px 4px 10px rgba(71,85,105,0.08)',
           }}>
             <Feather name="search" size={18} color="#2563eb" style={{ marginRight: 10 }} />
             <TextInput
@@ -430,11 +428,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
                   borderRadius: 24,
                   borderWidth: 1.5,
                   borderColor: '#cbd5e1',
-                  shadowColor: '#475569',
-                  shadowOffset: { width: 0, height: 6 },
-                  shadowOpacity: 0.1,
-                  shadowRadius: 14,
-                  elevation: 4,
+                  boxShadow: '0px 6px 14px rgba(71,85,105,0.1)',
                   marginBottom: 16,
                   padding: 18,
                 }}>
@@ -499,12 +493,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
                         paddingVertical: 6,
                         borderRadius: 14,
                         gap: 5,
-                        shadowColor: '#2563eb',
-                        shadowOffset: { width: 0, height: 3 },
-                        shadowOpacity: 0.25,
-                        shadowRadius: 6,
-                        elevation: 3
-                      }}
+                        boxShadow: '0px 3px 6px rgba(37,99,235,0.25)'}}
                     >
                       <Text style={{ fontFamily: 'Roboto', fontSize: 11.5, fontWeight: '900', color: '#ffffff' }}>
                         {isExpanded ? 'Collapse' : 'Details'}
@@ -633,8 +622,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
                         borderRadius: 14,
                         alignItems: 'center',
                         justifyContent: 'center',
-                        shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 },
-                        shadowOpacity: 0.25, shadowRadius: 8, elevation: 3,
+                        boxShadow: '0px 4px 8px rgba(37,99,235,0.25)',
                       }}
                       activeOpacity={0.85}
                     >
@@ -652,7 +640,7 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
         {/* Invitation Picker Sub-Modal */}
         <Modal animationType="fade" transparent={true} visible={showInvitePicker} onRequestClose={() => setShowInvitePicker(false)}>
           <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-            <View style={{ backgroundColor: '#ffffff', width: '100%', maxWidth: 380, borderRadius: 28, padding: 22, borderWidth: 1, borderColor: '#f1f5f9', shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 15, elevation: 5 }}>
+            <View style={{ backgroundColor: '#ffffff', width: '100%', maxWidth: 380, borderRadius: 28, padding: 22, borderWidth: 1, borderColor: '#f1f5f9', boxShadow: '0px 0px 15px rgba(0,0,0,0.1)'}}>
               
               {/* Picker title + close button */}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
@@ -668,13 +656,13 @@ export default function ScribesDirectoryModal({ visible, onClose, studentId, pre
               <View style={{ flexDirection: 'row', backgroundColor: '#f1f5f9', padding: 3, borderRadius: 12, marginBottom: 16 }}>
                 <TouchableOpacity
                   onPress={() => setInvitationType('exam')}
-                  style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center', backgroundColor: invitationType === 'exam' ? '#fff' : 'transparent', shadowColor: invitationType === 'exam' ? '#000' : undefined, shadowOpacity: invitationType === 'exam' ? 0.05 : 0, elevation: invitationType === 'exam' ? 2 : 0 }}
+                  style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center', backgroundColor: invitationType === 'exam' ? '#fff' : 'transparent', boxShadow: shadowCss(invitationType === 'exam' ? '#000' : undefined, invitationType === 'exam' ? 0.05 : 0, 0, 0, 0)}}
                 >
                   <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '800', color: invitationType === 'exam' ? '#2563eb' : '#64748b' }}>Exams</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setInvitationType('assignment')}
-                  style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center', backgroundColor: invitationType === 'assignment' ? '#fff' : 'transparent', shadowColor: invitationType === 'assignment' ? '#000' : undefined, shadowOpacity: invitationType === 'assignment' ? 0.05 : 0, elevation: invitationType === 'assignment' ? 2 : 0 }}
+                  style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center', backgroundColor: invitationType === 'assignment' ? '#fff' : 'transparent', boxShadow: shadowCss(invitationType === 'assignment' ? '#000' : undefined, invitationType === 'assignment' ? 0.05 : 0, 0, 0, 0)}}
                 >
                   <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '800', color: invitationType === 'assignment' ? '#2563eb' : '#64748b' }}>Assignments</Text>
                 </TouchableOpacity>

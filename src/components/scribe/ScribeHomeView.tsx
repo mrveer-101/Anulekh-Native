@@ -1,17 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, Modal, Linking } from 'react-native';
-import { Feather, Ionicons, FontAwesome5 } from '@expo/vector-icons';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
+import { shadowCss } from '@/core/shadow';
+import { alertBox } from '@/core/alertBox';
+import { Feather, Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
+import { subjectIcon } from '@/core/subjectIcon';
 import { router, useFocusEffect } from 'expo-router';
-import { supabase } from '@/core/supabase';
+import { api } from '@/core/api';
+import { getStudentReviews } from '@/core/profileLookup';
+import { loadIfStale } from '@/core/freshness';
 import { useLanguage } from '@/core/translation';
-import PolicyModal from '@/components/modals/PolicyModal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { gradient, SCRIBE_THEME as THEME } from '@/core/portalTheme';
-import { DesktopGrid, useInDesktopShell } from '@/components/ui/DesktopShell';
+import { DesktopGrid, useInDesktopShell } from '@/desktop/layout';
 import { useTabActive } from '@/components/ui/TabPane';
 import { readScreenCache, writeScreenCache } from '@/core/screenCache';
 import { CallSheetModal } from '@/components/common/modals/CallSheetModal';
-import { isWithin24HoursOfExam } from '@/core/examDate';
+import { isWithin24HoursOfExam, isExamDayOver } from '@/core/examDate';
 import { openGoogleMaps } from '@/core/maps';
 import { CallRestrictionBanner } from '@/components/common/CallRestrictionBanner';
 import Animated, {
@@ -55,12 +59,11 @@ interface ScribeHomeSnapshot {
   scribeCommitments: any[];
   pendingApplicationsCount: number;
   completedExamsCount: number;
-  reviews: any[];
   incomingInvitations: any[];
 }
 
 export default function ScribeHomeView() {
-  // Inside the desktop console: no own page background, wider layout (see ui/DesktopShell).
+  // Inside the desktop console: no own page background, wider layout (see desktop/layout).
   const inShell = useInDesktopShell();
   const { t } = useLanguage();
   // True while this tab is visible (TabPane keep-alive): refresh only then, and pause animations when hidden.
@@ -73,11 +76,9 @@ export default function ScribeHomeView() {
   const [incomingInvitations, setIncomingInvitations] = useState<any[]>([]);
   const [pendingApplicationsCount, setPendingApplicationsCount] = useState(0);
   const [completedExamsCount, setCompletedExamsCount] = useState(0);
-  const [reviews, setReviews] = useState<any[]>([]);
   const [expandedMatchIds, setExpandedMatchIds] = useState<Set<number>>(new Set());
   const [isSosRegistered, setIsSosRegistered] = useState(true);
   const [togglingSos, setTogglingSos] = useState(false);
-  const [showAchievementsModal, setShowAchievementsModal] = useState(false);
 
   const handleToggleSos = async () => {
     if (!user) return;
@@ -85,12 +86,12 @@ export default function ScribeHomeView() {
     setIsSosRegistered(nextVal);
     setTogglingSos(true);
     try {
-      await supabase
+      await api
         .from('profiles')
         .update({ is_sos_registered: nextVal ? 1 : 0 })
         .eq('id', user.id);
     } catch (e) {
-      console.log('Error toggling SOS status:', e);
+      console.warn('Error toggling SOS status:', e);
     } finally {
       setTogglingSos(false);
     }
@@ -105,18 +106,9 @@ export default function ScribeHomeView() {
   };
 
   const [expandedInviteIds, setExpandedInviteIds] = useState<Set<number | string>>(new Set());
-  const [expandedAvailableIds, setExpandedAvailableIds] = useState<Set<number>>(new Set());
 
   const toggleInviteCard = (id: number | string) => {
     setExpandedInviteIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleAvailableCard = (id: number) => {
-    setExpandedAvailableIds(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
@@ -127,10 +119,6 @@ export default function ScribeHomeView() {
   const [callExam, setCallExam] = useState<any>(null);
   const [isCallOpen, setIsCallOpen] = useState(false);
   const [callBannerVisible, setCallBannerVisible] = useState(false);
-  const [agreedGuidelines, setAgreedGuidelines] = useState(false);
-  const [showGuidelinesModal, setShowGuidelinesModal] = useState(false);
-  const [pendingTargetAction, setPendingTargetAction] = useState<{ exam: any; isInvite: boolean } | null>(null);
-  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
 
   // ── Motion polish ──
   // Honour the OS "Reduce Motion" setting: when on, content simply appears without animation.
@@ -175,7 +163,7 @@ export default function ScribeHomeView() {
   useFocusEffect(
     useCallback(() => {
       if (!isActive) return;
-      fetchSession();
+      loadIfStale('scribe_home', fetchSession);
     }, [isActive])
   );
 
@@ -185,11 +173,11 @@ export default function ScribeHomeView() {
     if (snap.profile && snap.profile.is_sos_registered !== undefined && snap.profile.is_sos_registered !== null) {
       setIsSosRegistered(snap.profile.is_sos_registered !== 0);
     }
-    setAvailableExams(snap.availableExams);
+    // Exams whose day is over are no longer open to scribes (kept only as records)
+    setAvailableExams((snap.availableExams || []).filter((e: any) => !isExamDayOver(e.exam_date)));
     setScribeCommitments(snap.scribeCommitments);
     setPendingApplicationsCount(snap.pendingApplicationsCount);
     setCompletedExamsCount(snap.completedExamsCount);
-    setReviews(snap.reviews);
     setIncomingInvitations(snap.incomingInvitations);
   };
 
@@ -202,7 +190,7 @@ export default function ScribeHomeView() {
    */
   const fetchSession = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await api.auth.getSession();
       if (!session) return;
       const userId = session.user.id;
       setUser(session.user);
@@ -214,14 +202,10 @@ export default function ScribeHomeView() {
       }
 
       // 1. Profile (+ locally stored photo) — gates access to the dashboard
-      const [localPhoto, { data: profileData }, skippedFlag] = await Promise.all([
-        AsyncStorage.getItem(`profile_photo_${userId}`),
-        supabase.from('profiles').select('*').eq('id', userId).single(),
+      const [{ data: profileData }, skippedFlag] = await Promise.all([
+        api.from('profiles').select('*').eq('id', userId).single(),
         AsyncStorage.getItem(`onboarding_skipped_${userId}`).catch(() => null),
       ]);
-      if (localPhoto) {
-        setProfilePhoto(localPhoto);
-      }
 
       const hasIdProof = !!(profileData?.aadhar_number || profileData?.aadhar_image_proof || profileData?.location);
       const isApproved = profileData?.verification_status === 'approved' || hasIdProof || skippedFlag === 'true';
@@ -232,7 +216,7 @@ export default function ScribeHomeView() {
       }
 
       if (profileData && hasIdProof && profileData.verification_status !== 'approved') {
-        supabase.from('profiles').update({ verification_status: 'approved' }).eq('id', userId);
+        api.from('profiles').update({ verification_status: 'approved' }).eq('id', userId);
         profileData.verification_status = 'approved';
       }
 
@@ -244,17 +228,15 @@ export default function ScribeHomeView() {
         { data: myAppsData },      // this scribe's applications (all statuses)
         { data: committed },       // confirmed commitments ("My Plans")
         { data: completed },       // completed exams (count)
-        { data: reviewsData },     // reviews of this scribe
         { data: invitations },     // private invitations awaiting a reply
       ] = await Promise.all([
-        supabase.from('exam_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
-        supabase.from('student_reviews').select('student_id, rating_overall'),
-        supabase.from('exam_requests').select('student_id').eq('scribe_id', userId),
-        supabase.from('scribe_applications').select('request_id, status').eq('scribe_id', userId),
-        supabase.from('exam_requests').select('*').eq('status', 'matched').eq('scribe_id', userId).order('created_at', { ascending: false }),
-        supabase.from('exam_requests').select('id').eq('status', 'completed').eq('scribe_id', userId),
-        supabase.from('scribe_reviews').select('*').eq('scribe_id', userId),
-        supabase.from('scribe_applications').select('*').eq('scribe_id', userId).eq('status', 'invited'),
+        api.from('exam_requests').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
+        getStudentReviews(), // remembered for 5 min (core/profileLookup)
+        api.from('exam_requests').select('student_id').eq('scribe_id', userId),
+        api.from('scribe_applications').select('request_id, status').eq('scribe_id', userId),
+        api.from('exam_requests').select('*').eq('status', 'matched').eq('scribe_id', userId).order('created_at', { ascending: false }),
+        api.from('exam_requests').select('id').eq('status', 'completed').eq('scribe_id', userId),
+        api.from('scribe_applications').select('*').eq('scribe_id', userId).eq('status', 'invited'),
       ]);
 
       // Average rating per student (students with no reviews get the maximum, so new students aren't buried)
@@ -306,14 +288,21 @@ export default function ScribeHomeView() {
           return getStudentAvgRating(b.student_id) - getStudentAvgRating(a.student_id);
         });
 
-      // Attach the exam/assignment each invitation refers to (in parallel)
-      const enrichedInvitations = await Promise.all(
-        (invitations || []).map(async (invite: any) => {
-          const table = invite.type === 'assignment' ? 'assignment_requests' : 'exam_requests';
-          const { data } = await supabase.from(table).select('*').eq('id', invite.request_id).single();
-          return { ...invite, details: data };
-        })
-      );
+      // Attach the exam/assignment each invitation refers to: two requests in total (`in` filter)
+      const invites = invitations || [];
+      const inviteIds = (type: 'exam' | 'assignment') => invites.filter((i: any) => (i.type === 'assignment') === (type === 'assignment')).map((i: any) => i.request_id);
+      const [{ data: inviteExams }, { data: inviteAssigns }] = await Promise.all([
+        api.from('exam_requests').select('*').in('id', inviteIds('exam')),
+        api.from('assignment_requests').select('*').in('id', inviteIds('assignment')),
+      ]);
+      const inviteDetails = new Map<string, any>([
+        ...(inviteExams || []).map((e: any) => [`exam-${e.id}`, e] as [string, any]),
+        ...(inviteAssigns || []).map((a: any) => [`assignment-${a.id}`, a] as [string, any]),
+      ]);
+      const enrichedInvitations: any[] = invites.map((invite: any) => ({
+        ...invite,
+        details: inviteDetails.get(`${invite.type === 'assignment' ? 'assignment' : 'exam'}-${invite.request_id}`) ?? null,
+      }));
 
       // Only confirmed commitments where this scribe hasn't rejected the request and is not still unaccepted (invited/pending)
       const validCommitments = (committed || []).filter((exam: any) => {
@@ -333,14 +322,13 @@ export default function ScribeHomeView() {
         scribeCommitments: validCommitments,
         pendingApplicationsCount: pendingCount,
         completedExamsCount: completed ? completed.length : 0,
-        reviews: reviewsData || [],
         incomingInvitations: enrichedInvitations.filter(inv => inv.details !== null && !rejectedRequestIds.has(inv.request_id)),
       };
       applySnapshot(snapshot);
       writeScreenCache('scribe_home', userId, snapshot);
 
     } catch (err: any) {
-      console.log('Error fetching volunteer session:', err.message);
+      console.warn('Error fetching volunteer session:', err.message);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -349,7 +337,7 @@ export default function ScribeHomeView() {
 
   const handleAcceptInvitation = async (invite: any) => {
     try {
-      const { error: appErr } = await supabase
+      const { error: appErr } = await api
         .from('scribe_applications')
         .update({ status: 'accepted' })
         .eq('id', invite.id);
@@ -357,14 +345,14 @@ export default function ScribeHomeView() {
       if (appErr) throw appErr;
 
       const table = invite.type === 'assignment' ? 'assignment_requests' : 'exam_requests';
-      const { error: reqErr } = await supabase
+      const { error: reqErr } = await api
         .from(table)
         .update({ status: 'matched', scribe_id: profile.id })
         .eq('id', invite.request_id);
 
       if (reqErr) throw reqErr;
 
-      await supabase
+      await api
         .from('notifications')
         .insert({
           user_id: invite.details.student_id,
@@ -374,16 +362,16 @@ export default function ScribeHomeView() {
           created_at: new Date().toISOString()
         });
 
-      Alert.alert('Success', 'You have accepted this invitation.');
+      alertBox('Success', 'You have accepted this invitation.');
       fetchSession();
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to accept invitation.');
+      alertBox('Error', e.message || 'Failed to accept invitation.');
     }
   };
 
   const handleRejectInvitation = async (invite: any) => {
     try {
-      const { error } = await supabase
+      const { error } = await api
         .from('scribe_applications')
         .update({ status: 'rejected' })
         .eq('id', invite.id);
@@ -393,7 +381,7 @@ export default function ScribeHomeView() {
       // Revert the request back to pending (so the student can receive other scribes)
       // and clear the scribe_id & private_scribe_id so this scribe no longer appears as a commitment.
       const table = invite.type === 'assignment' ? 'assignment_requests' : 'exam_requests';
-      await supabase
+      await api
         .from(table)
         .update({ status: 'pending', scribe_id: null, private_scribe_id: null })
         .eq('id', invite.request_id);
@@ -402,7 +390,7 @@ export default function ScribeHomeView() {
       setIncomingInvitations(prev => prev.filter(inv => inv.id !== invite.id));
       setScribeCommitments(prev => prev.filter(c => c.id !== invite.request_id));
 
-      await supabase
+      await api
         .from('notifications')
         .insert({
           user_id: invite.details.student_id,
@@ -412,120 +400,10 @@ export default function ScribeHomeView() {
           created_at: new Date().toISOString()
         });
 
-      Alert.alert('Invitation Declined', 'You have declined this invitation.');
+      alertBox('Invitation Declined', 'You have declined this invitation.');
       fetchSession();
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to decline invitation.');
-    }
-  };
-
-  const handleAcceptInviteDirect = async (exam: any) => {
-    setLoading(true);
-    try {
-      // 1. Get application row for this invitation
-      const { data: apps } = await supabase
-        .from('scribe_applications')
-        .select('id')
-        .eq('request_id', exam.id)
-        .eq('scribe_id', profile.id)
-        .eq('status', 'invited')
-        .eq('type', 'exam');
-      
-      const appId = apps?.[0]?.id;
-      if (appId) {
-        await supabase
-          .from('scribe_applications')
-          .update({ status: 'accepted' })
-          .eq('id', appId);
-      } else {
-        await supabase
-          .from('scribe_applications')
-          .insert({
-            request_id: exam.id,
-            scribe_id: profile.id,
-            scribe_name: profile.official_name || profile.full_name,
-            status: 'accepted',
-            type: 'exam'
-          });
-      }
-
-      // 2. Update request status to matched
-      await supabase
-        .from('exam_requests')
-        .update({ status: 'matched', scribe_id: profile.id })
-        .eq('id', exam.id);
-
-      // 3. Notify student
-      await supabase
-        .from('notifications')
-        .insert({
-          user_id: exam.student_id,
-          title: '📅 Scribe Match Confirmed',
-          message: `${profile.official_name || profile.full_name} accepted your invitation for "${exam.subject}".`,
-          is_read: 0,
-          created_at: new Date().toISOString()
-        });
-
-      Alert.alert('Success', 'You have accepted this request. It is now added to your plans!');
-      fetchSession();
-    } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to accept invitation.');
-      setLoading(false);
-    }
-  };
-
-  const handleApplyDirect = async (exam: any) => {
-    if (profile?.verification_status !== 'approved') {
-      Alert.alert(
-        'Verification Required',
-        'Your profile must be completed before you can apply.'
-      );
-      return;
-    }
-
-    setLoading(true);
-    try {
-      // Check if already applied
-      const { data: existingApps } = await supabase
-        .from('scribe_applications')
-        .select('id')
-        .eq('request_id', exam.id)
-        .eq('scribe_id', profile.id)
-        .eq('type', 'exam');
-
-      if (existingApps && existingApps.length > 0) {
-        Alert.alert('Already Applied', 'You have already submitted an application for this exam request.');
-        setLoading(false);
-        return;
-      }
-
-      // 1. Insert pending application for manual student review
-      await supabase
-        .from('scribe_applications')
-        .insert({
-          request_id: exam.id,
-          scribe_id: profile.id,
-          scribe_name: profile.official_name || profile.full_name,
-          status: 'pending',
-          type: 'exam'
-        });
-
-      // 2. Notify student
-      await supabase
-        .from('notifications')
-        .insert({
-          user_id: exam.student_id,
-          title: 'New Scribe Application',
-          message: `${profile.official_name || profile.full_name} has applied to scribe for your "${exam.subject || 'Exam'}" exam.`,
-          is_read: 0,
-          created_at: new Date().toISOString()
-        });
-
-      Alert.alert('Application Sent!', 'Your application has been sent to the student for manual review.');
-      fetchSession();
-    } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to submit application.');
-      setLoading(false);
+      alertBox('Error', e.message || 'Failed to decline invitation.');
     }
   };
 
@@ -543,8 +421,6 @@ export default function ScribeHomeView() {
 
   const TEXT = '#0f172a';
   const MUTED = '#64748b';
-  const BLUE = '#2563eb';
-  const BLUE_BG_LIGHT = 'rgba(37,99,235,0.08)';
 
   return (
     <>
@@ -552,8 +428,8 @@ export default function ScribeHomeView() {
       {/* Soft colour orb for depth behind the cards */}
       {!inShell && <View pointerEvents="none" style={{ position: 'absolute', top: -70, right: -80, width: 240, height: 240, borderRadius: 120, backgroundColor: THEME.orb }} />}
       <ScrollView
-        style={{ flex: 1, paddingHorizontal: inShell ? 0 : 24, paddingVertical: 12 }}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: inShell ? 0 : 16, paddingTop: 12, paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#059669']} />
@@ -572,11 +448,7 @@ export default function ScribeHomeView() {
         padding: 16,
         borderWidth: 1,
         borderColor: THEME.softBorder,
-        shadowColor: THEME.shadow,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.12,
-        shadowRadius: 18,
-        elevation: 4,
+        boxShadow: shadowCss(THEME.shadow, 0.12, 0, 8, 18),
       }}>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -604,11 +476,7 @@ export default function ScribeHomeView() {
             borderColor: '#ffffff',
             alignItems: 'center',
             justifyContent: 'center',
-            shadowColor: ACCENT.bright,
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.15,
-            shadowRadius: 8,
-            elevation: 3,
+            boxShadow: shadowCss(ACCENT.bright, 0.15, 0, 4, 8),
           }}>
             <FontAwesome5 name="pen-nib" size={20} color={ACCENT.main} />
           </View>
@@ -637,7 +505,7 @@ export default function ScribeHomeView() {
       {/* 1. Complete Profile Onboarding Card */}
       <Animated.View entering={rise(1)}>
       {isUnverified && (
-        <View style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#fef3c7', padding: 20, borderRadius: 24, shadowColor: '#d97706', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2, marginBottom: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#fef3c7', padding: 20, borderRadius: 24, boxShadow: '0px 4px 10px rgba(217,119,6,0.05)', marginBottom: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flex: 1, paddingRight: 16 }}>
             <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '800', color: '#92400e' }}>{t('complete_profile')}</Text>
             <Text style={{ fontFamily: 'Roboto', fontSize: 12, color: MUTED, marginTop: 4, lineHeight: 18 }}>
@@ -655,10 +523,10 @@ export default function ScribeHomeView() {
 
       </Animated.View>
 
-      {/* 2. Verification Pending Card with Simulation Tool */}
+      {/* 2. Verification Pending Card */}
       <Animated.View entering={rise(1)}>
       {isPending && (
-        <View style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#dbeafe', padding: 20, borderRadius: 24, shadowColor: '#2563eb', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2, marginBottom: 20 }}>
+        <View style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: '#dbeafe', padding: 20, borderRadius: 24, boxShadow: '0px 4px 10px rgba(37,99,235,0.05)', marginBottom: 20 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 }}>
             <Feather name="clock" size={18} color="#2563eb" />
             <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '800', color: '#1e40af' }}>{t('verification_pending')}</Text>
@@ -717,11 +585,7 @@ export default function ScribeHomeView() {
                   borderRadius: 20, 
                   borderWidth: 1.5, 
                   borderColor: '#fbcfe8', 
-                  shadowColor: '#0f172a', 
-                  shadowOffset: { width: 0, height: 4 }, 
-                  shadowOpacity: 0.05, 
-                  shadowRadius: 12, 
-                  elevation: 2, 
+                  boxShadow: '0px 4px 12px rgba(15,23,42,0.05)', 
                   marginBottom: 12,
                   overflow: 'hidden'
                 }}
@@ -853,8 +717,7 @@ export default function ScribeHomeView() {
         alignItems: 'center',
         justifyContent: 'space-around',
         marginBottom: 20,
-        shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.08, shadowRadius: 16, elevation: 3,
+        boxShadow: shadowCss(THEME.shadow, 0.08, 0, 6, 16),
       }}>
         {/* Contributions Stats (Blue) */}
         <View style={{ flex: 1, alignItems: 'center' }}>
@@ -907,7 +770,7 @@ export default function ScribeHomeView() {
         </View>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           {/* Card 1: Hours Contributed */}
-          <View style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 16, elevation: 2 }}>
+          <View style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, boxShadow: shadowCss(THEME.shadow, 0.05, 0, 6, 16)}}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <Feather name="clock" size={16} color={ACCENT.main} />
               <View style={{ backgroundColor: ACCENT.tint08, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
@@ -918,7 +781,7 @@ export default function ScribeHomeView() {
           </View>
 
           {/* Card 2: Requests Completed */}
-          <View style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 16, elevation: 2 }}>
+          <View style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, boxShadow: shadowCss(THEME.shadow, 0.05, 0, 6, 16)}}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <Feather name="award" size={16} color="#d97706" />
               <View style={{ backgroundColor: 'rgba(217,119,6,0.08)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
@@ -945,12 +808,7 @@ export default function ScribeHomeView() {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        shadowColor: THEME.shadow,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.06,
-        shadowRadius: 10,
-        elevation: 2
-      }}>
+        boxShadow: shadowCss(THEME.shadow, 0.06, 0, 4, 10)}}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
           <View style={{
             width: 32,
@@ -983,7 +841,7 @@ export default function ScribeHomeView() {
             alignItems: 'flex-start',
             justifyContent: 'center',
           }, sosTrackStyle]}>
-            <Animated.View style={[{ width: 18, height: 18, borderRadius: 9, backgroundColor: '#ffffff', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.2, shadowRadius: 2, elevation: 2 }, sosKnobStyle]} />
+            <Animated.View style={[{ width: 18, height: 18, borderRadius: 9, backgroundColor: '#ffffff', boxShadow: '0px 1px 2px rgba(0,0,0,0.2)'}, sosKnobStyle]} />
           </Animated.View>
         </TouchableOpacity>
       </View>
@@ -1013,11 +871,7 @@ export default function ScribeHomeView() {
                   borderRadius: 20, 
                   borderWidth: 1.5, 
                   borderColor: isEmergency ? '#fca5a5' : '#e2e8f0',
-                  shadowColor: '#0f172a', 
-                  shadowOffset: { width: 0, height: 4 }, 
-                  shadowOpacity: isEmergency ? 0.06 : 0.05, 
-                  shadowRadius: 12, 
-                  elevation: 2, 
+                  boxShadow: shadowCss('#0f172a', isEmergency ? 0.06 : 0.05, 0, 4, 12), 
                   marginBottom: 12,
                   overflow: 'hidden'
                 }}
@@ -1034,13 +888,12 @@ export default function ScribeHomeView() {
                   {/* Subject icon */}
                   <View style={{
                     width: 42, height: 42, borderRadius: 13,
-                    backgroundColor: isEmergency ? '#fef2f2' : BLUE_BG_LIGHT,
+                    backgroundColor: isEmergency ? '#fef2f2' : subjectIcon(exam.subject, exam.exam_type).bg,
                     alignItems: 'center', justifyContent: 'center',
                     borderWidth: 1,
-                    borderColor: isEmergency ? '#fee2e2' : 'rgba(37,99,235,0.15)',
+                    borderColor: isEmergency ? '#fee2e2' : 'transparent',
                   }}>
-                    <Feather name={isEmergency ? 'alert-triangle' : 'book-open'} size={17}
-                      color={isEmergency ? '#dc2626' : BLUE} />
+                    {isEmergency ? <Feather name="alert-triangle" size={17} color="#dc2626" /> : <MaterialCommunityIcons name={subjectIcon(exam.subject, exam.exam_type).icon} size={21} color={subjectIcon(exam.subject, exam.exam_type).color} />}
                   </View>
 
                   {/* Subject Name */}
@@ -1114,7 +967,7 @@ export default function ScribeHomeView() {
                               borderColor: '#bfdbfe',
                             }}
                           >
-                            <Feather name="navigation" size={10} color="#2563eb" />
+                            <MaterialCommunityIcons name="google-maps" size={13} color="#2563eb" />
                             <Text style={{ fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', color: '#2563eb' }}>
                               Maps ↗
                             </Text>
@@ -1153,11 +1006,7 @@ export default function ScribeHomeView() {
                           justifyContent: 'center',
                           flexDirection: 'row',
                           gap: 6,
-                          shadowColor: '#2563eb',
-                          shadowOffset: { width: 0, height: 4 },
-                          shadowOpacity: 0.18,
-                          shadowRadius: 6,
-                          elevation: 2,
+                          boxShadow: '0px 4px 6px rgba(37,99,235,0.18)',
                         }}
                         activeOpacity={0.85}
                       >
@@ -1225,9 +1074,9 @@ export default function ScribeHomeView() {
         <View style={{ flexDirection: 'row', gap: 12 }}>
           {/* Card 1: Badges Earned */}
           <TouchableOpacity 
-            onPress={() => setShowAchievementsModal(true)}
+            onPress={() => router.push('/console/scribe/achievements' as any)}
             activeOpacity={0.85}
-            style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 16, elevation: 2 }}
+            style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, boxShadow: shadowCss(THEME.shadow, 0.05, 0, 6, 16)}}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <Ionicons name="trophy-outline" size={16} color="#d97706" />
@@ -1242,9 +1091,9 @@ export default function ScribeHomeView() {
 
           {/* Card 2: Verified Certificates */}
           <TouchableOpacity 
-            onPress={() => setShowAchievementsModal(true)}
+            onPress={() => router.push('/console/scribe/achievements' as any)}
             activeOpacity={0.85}
-            style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.05, shadowRadius: 16, elevation: 2 }}
+            style={{ flex: 1, backgroundColor: '#ffffff', borderWidth: 1.5, borderColor: THEME.cardBorder, borderRadius: 24, padding: 18, boxShadow: shadowCss(THEME.shadow, 0.05, 0, 6, 16)}}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <Ionicons name="ribbon-outline" size={16} color="#2563eb" />
@@ -1276,8 +1125,7 @@ export default function ScribeHomeView() {
             backgroundColor: '#ffffff',
             padding: 24, borderRadius: 24,
             borderWidth: 1.5, borderColor: THEME.cardBorder,
-            shadowColor: THEME.shadow, shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.08, shadowRadius: 16, elevation: 3,
+            boxShadow: shadowCss(THEME.shadow, 0.08, 0, 6, 16),
             alignItems: 'center', justifyContent: 'center'
           }}>
             <Feather name="inbox" size={28} color="#94a3b8" />
@@ -1285,7 +1133,6 @@ export default function ScribeHomeView() {
           </View>
         ) : (
           <DesktopGrid>{availableExams.map((exam) => {
-            const isExpanded = expandedAvailableIds.has(exam.id);
             const isEmergency = exam.is_emergency === 'yes';
 
             return (
@@ -1296,18 +1143,17 @@ export default function ScribeHomeView() {
                   borderRadius: 20, 
                   borderWidth: 1.5, 
                   borderColor: isEmergency ? '#fca5a5' : (exam.private_scribe_id ? '#fbcfe8' : '#e2e8f0'),
-                  shadowColor: '#0f172a', 
-                  shadowOffset: { width: 0, height: 4 }, 
-                  shadowOpacity: isEmergency ? 0.06 : 0.05, 
-                  shadowRadius: 12, 
-                  elevation: 2, 
+                  boxShadow: shadowCss('#0f172a', isEmergency ? 0.06 : 0.05, 0, 4, 12), 
                   marginBottom: 12,
                   overflow: 'hidden'
                 }}
               >
                 {/* ── Collapsed Header Row ── */}
                 <TouchableOpacity
-                  onPress={() => toggleAvailableCard(exam.id)}
+                  onPress={() => (isVerified ? router.push(`/console/scribe/apply?id=${exam.id}&type=exam` as any) : alertBox(t('error'), t('verify_first_error')))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${exam.subject || 'Exam'}, ${exam.exam_date || ''}`}
+                  accessibilityHint={t('view_details_apply')}
                   activeOpacity={0.8}
                   style={{
                     flexDirection: 'row', alignItems: 'center',
@@ -1317,13 +1163,12 @@ export default function ScribeHomeView() {
                   {/* Subject icon */}
                   <View style={{
                     width: 42, height: 42, borderRadius: 13,
-                    backgroundColor: isEmergency ? '#fef2f2' : BLUE_BG_LIGHT,
+                    backgroundColor: isEmergency ? '#fef2f2' : subjectIcon(exam.subject, exam.exam_type).bg,
                     alignItems: 'center', justifyContent: 'center',
                     borderWidth: 1,
-                    borderColor: isEmergency ? '#fee2e2' : 'rgba(37,99,235,0.15)',
+                    borderColor: isEmergency ? '#fee2e2' : 'transparent',
                   }}>
-                    <Feather name={isEmergency ? 'alert-triangle' : 'book-open'} size={17}
-                      color={isEmergency ? '#dc2626' : BLUE} />
+                    {isEmergency ? <Feather name="alert-triangle" size={17} color="#dc2626" /> : <MaterialCommunityIcons name={subjectIcon(exam.subject, exam.exam_type).icon} size={21} color={subjectIcon(exam.subject, exam.exam_type).color} />}
                   </View>
 
                   {/* Subject Name */}
@@ -1331,6 +1176,10 @@ export default function ScribeHomeView() {
                     <Text style={{ fontFamily: 'Roboto', fontSize: 15, fontWeight: '900', color: TEXT }} numberOfLines={1}>
                       {exam.subject || 'Exam'}
                     </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 }}>
+              <Feather name="calendar" size={12} color="#64748b" />
+              <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }} numberOfLines={1}>{exam.exam_date || t('date_not_specified')}</Text>
+            </View>
                   </View>
 
                   {/* Badges container */}
@@ -1352,107 +1201,13 @@ export default function ScribeHomeView() {
                   {/* Chevron Button */}
                   <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#f8fafc', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#f1f5f9' }}>
                     <Feather
-                      name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                      name="chevron-right"
                       size={14} color="#64748b"
                     />
                   </View>
                 </TouchableOpacity>
 
-                {/* ── Expanded Detail Panel ── */}
-                {isExpanded && (
-                  <Animated.View entering={enter(FadeInDown.duration(260))}>
-                  <View style={{ borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, gap: 12 }}>
-                    {/* Remaining details stacked */}
-                    <View style={{ gap: 6 }}>
-                      {/* 1. Level of exam */}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Feather name="award" size={12} color="#64748b" style={{ width: 14 }} />
-                        <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }}>
-                          Level: {exam.exam_type}
-                        </Text>
-                      </View>
-
-                      {/* 2. Date and time */}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Feather name="calendar" size={12} color="#64748b" style={{ width: 14 }} />
-                        <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }}>
-                          Date & Time: {exam.exam_date || t('date_not_specified')}
-                        </Text>
-                      </View>
-
-                      {/* 3. Location */}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Feather name="map-pin" size={12} color="#64748b" style={{ width: 14 }} />
-                        <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: '#475569' }} numberOfLines={1}>
-                          Location: {exam.exam_venue || t('venue_not_specified')}
-                        </Text>
-                      </View>
-
-                      {/* 4. Student profile */}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Feather name="user" size={12} color="#64748b" style={{ width: 14 }} />
-                        <Text style={{ fontFamily: 'Roboto', color: '#475569', fontSize: 12, fontWeight: '600' }}>
-                          {t('candidate_student')}: {exam.student_name} ({exam.education_grade})
-                        </Text>
-                      </View>
-
-                      {/* 5. Language */}
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Feather name="globe" size={12} color={MUTED} style={{ width: 14 }} />
-                        <Text style={{ fontFamily: 'Roboto', color: '#475569', fontSize: 12, fontWeight: '600' }}>
-                          {t('exam_language')}: {exam.exam_language}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {/* Apply action button */}
-                    <TouchableOpacity 
-                      onPress={() => {
-                        if (isVerified) {
-                          if (!agreedGuidelines) {
-                            setPendingTargetAction({ exam, isInvite: !!exam.private_scribe_id });
-                            setShowGuidelinesModal(true);
-                          } else {
-                            if (exam.private_scribe_id) {
-                              handleAcceptInviteDirect(exam);
-                            } else {
-                              handleApplyDirect(exam);
-                            }
-                          }
-                        } else {
-                          Alert.alert(t('error'), t('verify_first_error'));
-                        }
-                      }}
-                      style={{ 
-                        width: '100%', 
-                        backgroundColor: exam.private_scribe_id ? '#db2777' : THEME.solid,
-                        ...(exam.private_scribe_id ? {} : gradient(THEME.buttonGradient)),
-                        paddingVertical: 12, 
-                        borderRadius: 12, 
-                        alignItems: 'center', 
-                        justifyContent: 'center', 
-                        flexDirection: 'row', 
-                        gap: 6,
-                        shadowColor: exam.private_scribe_id ? '#db2777' : THEME.shadow,
-                        shadowOffset: { width: 0, height: 4 },
-                        shadowOpacity: 0.2,
-                        shadowRadius: 8,
-                        elevation: 2,
-                      }}
-                    >
-                      <Feather name={exam.private_scribe_id ? "check-circle" : "file-text"} size={13} color="#ffffff" />
-                      <Text style={{
-                        fontFamily: 'Roboto',
-                        color: '#ffffff', 
-                        fontWeight: '800', 
-                        fontSize: 12 
-                      }}>
-                        {exam.private_scribe_id ? 'Accept Invitation' : 'Apply as Scribe'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                  </Animated.View>
-                )}
+                
               </View>
             );
           })}</DesktopGrid>
@@ -1471,11 +1226,7 @@ export default function ScribeHomeView() {
           borderColor: THEME.cardBorder,
           padding: 20,
           borderRadius: 24,
-          shadowColor: THEME.shadow,
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.07,
-          shadowRadius: 10,
-          elevation: 1.5,
+          boxShadow: shadowCss(THEME.shadow, 0.07, 0, 6, 10),
           marginTop: 10,
           marginBottom: 20,
           flexDirection: 'row',
@@ -1525,143 +1276,6 @@ export default function ScribeHomeView() {
     </ScrollView>
       </View>
 
-      {/* Guidelines Policy Modal */}
-      <PolicyModal
-        visible={showGuidelinesModal}
-        onClose={() => setShowGuidelinesModal(false)}
-        type="guidelines"
-        onAgree={() => {
-          setAgreedGuidelines(true);
-          if (pendingTargetAction) {
-            const { exam, isInvite } = pendingTargetAction;
-            setPendingTargetAction(null);
-            if (isInvite) {
-              handleAcceptInviteDirect(exam);
-            } else {
-              handleApplyDirect(exam);
-            }
-          }
-        }}
-      />
-
-      {/* 🏆 My Achievements & Verified Certificates Modal */}
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={showAchievementsModal}
-        onRequestClose={() => setShowAchievementsModal(false)}
-      >
-        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, maxHeight: '85%', shadowColor: '#000', shadowOffset: { width: 0, height: -10 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 15 }}>
-            {/* Header */}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', paddingBottom: 14 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: 'rgba(234,179,8,0.12)', alignItems: 'center', justifyContent: 'center' }}>
-                  <Ionicons name="trophy" size={20} color="#eab308" />
-                </View>
-                <View>
-                  <Text style={{ fontFamily: 'Roboto', fontSize: 18, fontWeight: '900', color: '#0f172a' }}>My Achievements</Text>
-                  <Text style={{ fontFamily: 'Roboto', fontSize: 11, color: '#64748b', marginTop: 1 }}>Badges & Verified Certificates</Text>
-                </View>
-              </View>
-              <TouchableOpacity onPress={() => setShowAchievementsModal(false)} style={{ padding: 4 }}>
-                <Feather name="x" size={20} color="#64748b" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {/* Section 1: Unlocked Milestone Badges */}
-              <View style={{ marginBottom: 24 }}>
-                <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 12 }}>
-                  🏆 Earned Volunteer Badges
-                </Text>
-
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                  {[
-                    { title: 'Bronze Volunteer', icon: 'award', color: '#cd7f32', unlocked: completedExamsCount >= 5, desc: '5 Scribe Jobs Required' },
-                    { title: 'Silver Volunteer', icon: 'shield-checkmark', color: '#94a3b8', unlocked: completedExamsCount >= 15, desc: '15 Scribe Jobs Required' },
-                    { title: 'Gold Scribe', icon: 'star', color: '#eab308', unlocked: completedExamsCount >= 30, desc: '30 Scribe Jobs Required' },
-                    { title: 'Emergency Hero', icon: 'flash', color: '#ef4444', unlocked: false, desc: '3 SOS Emergency Dispatches' },
-                    { title: 'Assignment Ally', icon: 'document-text', color: '#6366f1', unlocked: false, desc: '1 Assignment Completed' },
-                    { title: 'Submission Hero', icon: 'checkmark-done-circle', color: '#10b981', unlocked: false, desc: '5 Assignments Completed' },
-                  ].map((b, idx) => (
-                    <View key={idx} style={{
-                      width: '48%',
-                      backgroundColor: b.unlocked ? '#f8fafc' : '#f1f5f9',
-                      borderWidth: 1.5,
-                      borderColor: b.unlocked ? b.color : '#e2e8f0',
-                      borderRadius: 16,
-                      padding: 12,
-                      opacity: b.unlocked ? 1 : 0.6,
-                    }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                        <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: `${b.color}20`, alignItems: 'center', justifyContent: 'center' }}>
-                          <Ionicons name={b.icon as any} size={16} color={b.color} />
-                        </View>
-                        <Text style={{ fontFamily: 'Roboto', fontSize: 11, fontWeight: '900', color: b.unlocked ? '#0f172a' : '#64748b', flex: 1 }} numberOfLines={1}>
-                          {b.title}
-                        </Text>
-                      </View>
-                      <Text style={{ fontFamily: 'Roboto', fontSize: 9.5, color: '#64748b', fontWeight: '500' }}>
-                        {b.unlocked ? 'Unlocked ✓' : b.desc}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-
-              {/* Section 2: Verified Certificates */}
-              <View style={{ marginBottom: 16 }}>
-                <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 12 }}>
-                  📜 Verified Digital Certificates
-                </Text>
-
-                <View style={{ backgroundColor: '#ffffff', borderRadius: 20, borderWidth: 1.5, borderColor: 'rgba(37,99,235,0.25)', padding: 16 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Ionicons name="ribbon" size={20} color="#2563eb" />
-                      <Text style={{ fontFamily: 'Roboto', fontSize: 14, fontWeight: '900', color: '#0f172a' }}>Official Scribing Certificate</Text>
-                    </View>
-                    <View style={{ backgroundColor: '#10b981', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
-                      <Text style={{ fontFamily: 'Roboto', fontSize: 8, fontWeight: '900', color: '#ffffff' }}>VERIFIED QR</Text>
-                    </View>
-                  </View>
-
-                  <Text style={{ fontFamily: 'Roboto', fontSize: 11, color: '#64748b', marginBottom: 12 }}>
-                    Certificate ID: <Text style={{ fontWeight: '800', color: '#0f172a' }}>ANULEKH-CERT-2026</Text> • Authorized by Anulekh Disability Accessibility Network.
-                  </Text>
-
-                  <TouchableOpacity
-                    onPress={() => {
-                      if (user) {
-                        const apiHost = process.env.EXPO_PUBLIC_API_URL || 'https://anulekh-axum.onrender.com';
-                        const certUrl = `${apiHost}/api/certificates/view/${user.id}`;
-                        Linking.openURL(certUrl).catch(() => {
-                          Alert.alert("Certificate URL", certUrl);
-                        });
-                      }
-                    }}
-                    style={{ backgroundColor: '#2563eb', paddingVertical: 10, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    <Text style={{ fontFamily: 'Roboto', fontSize: 12, fontWeight: '800', color: '#ffffff' }}>Open Official Certificate 📜</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              {/* View Full Achievements & Detailed List Page Button */}
-              <TouchableOpacity
-                onPress={() => {
-                  setShowAchievementsModal(false);
-                  router.push('/console/scribe/achievements' as any);
-                }}
-                style={{ backgroundColor: '#0f172a', paddingVertical: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 12, marginBottom: 8 }}
-              >
-                <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '900', color: '#ffffff' }}>View Full Achievements Page →</Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
     </>
   );
 }
