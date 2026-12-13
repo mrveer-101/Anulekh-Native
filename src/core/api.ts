@@ -152,6 +152,15 @@ class QueryBuilder {
   }
 
   /**
+   * Adds a `field > value` filter (e.g. only rows newer than a known id). On a backend without
+   * support it loads without this filter and keeps only the matching rows on the phone.
+   */
+  gt(field: string, value: any) {
+    this.filters.push({ column: field, operator: 'gt', value });
+    return this;
+  }
+
+  /**
    * Adds a `field IN (values)` filter, to load related rows in one request instead of one per row.
    * Duplicates and empty values are dropped; an empty list returns no rows without a request.
    * On a backend without `in` support the select is split into one `eq` request per value (results
@@ -207,6 +216,21 @@ class QueryBuilder {
       }));
       return results.find((r) => r?.error) || { data: this.insertData, error: null };
     }
+    const gtFilter = this.filters.find((flt) => flt.operator === 'gt');
+    if (gtFilter && this.action === 'select' && !(await backendSupportsIn())) {
+      // Older backend: load without the 'gt' filter, keep only the newer rows here.
+      const q = new QueryBuilder(this.table);
+      q.filters = this.filters.filter((flt) => flt !== gtFilter);
+      q.sortField = this.sortField;
+      q.sortAscending = this.sortAscending;
+      const r = await q.execute();
+      if (r?.error) return r;
+      const above = (x: any) => {
+        const a = Number(x), b = Number(gtFilter.value);
+        return Number.isFinite(a) && Number.isFinite(b) ? a > b : String(x) > String(gtFilter.value);
+      };
+      return { data: (r?.data || []).filter((row: any) => above(row[gtFilter.column])), error: null };
+    }
     const inFilter = this.filters.find((flt) => flt.operator === 'in');
     if (inFilter && this.action === 'select') {
       if (inFilter.value.length === 0) return { data: this.isSingle ? null : [], error: null };
@@ -260,7 +284,7 @@ class QueryBuilder {
 }
 
 /**
- * Whether the backend understands the `in` filter (asked once, then remembered). Servers that support
+ * Whether the backend understands the `in` and `gt` filters (both arrived together; asked once, then remembered). Servers that support
  * it reject a non-array `in` value with "'in' filter value must be an array"; older servers treat it
  * as a normal equality and answer without an error. A network failure is not remembered.
  */

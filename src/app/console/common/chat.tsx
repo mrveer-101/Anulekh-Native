@@ -44,6 +44,7 @@ import { shareDeclaration } from '@/core/declaration';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import { ChatDoodlePattern } from '@/components/ui/ChatDoodlePattern';
 import { sendActionNotification, setActiveChatRequestId } from '@/core/notificationWatcher';
+import { startPolling } from '@/core/polling';
 
 import { VoiceMessageBubble } from '../../../components/voice_msg/VoiceMessageBubble';
 
@@ -253,38 +254,53 @@ export default function ChatRoomScreen() {
     initializeChat();
   }, [activeRequestId]);
 
-  /** Fetches every `chat_messages` row for this request, oldest first, and replaces `messages`. Errors are logged only. */
+  // Highest message id loaded so far (0 = nothing yet). Messages are never edited or deleted, so after
+  // the first full load only rows with a bigger id need fetching.
+  const lastMessageIdRef = useRef(0);
+
+  /**
+   * First call: loads the whole conversation (oldest first). Later calls: only messages newer than the
+   * last one, appended; the list (and the scroll position) only changes when something new arrived.
+   */
   const loadMessages = async () => {
     const reqId = targetRequestId;
     if (!reqId) return;
     try {
-      const { data } = await api
-        .from('chat_messages')
-        .select('*')
-        .eq('request_id', reqId)
-        .order('created_at', { ascending: true });
-      
-      if (data) {
-        setMessages(data);
+      const lastId = lastMessageIdRef.current;
+      const base = api.from('chat_messages').select('*').eq('request_id', reqId);
+      const { data } = lastId
+        ? await base.gt('id', lastId).order('id', { ascending: true })
+        : await base.order('created_at', { ascending: true });
+      if (!data) return;
+      if (data.length) lastMessageIdRef.current = Math.max(lastId, ...data.map((m: any) => Number(m.id) || 0));
+      if (!lastId) {
+        setMessages(data); // first load replaces the list (also clears it for an empty chat)
+      } else if (data.length) {
+        setMessages((prev) => {
+          const known = new Set(prev.map((m: any) => m.id));
+          const fresh = data.filter((m: any) => !known.has(m.id));
+          return fresh.length ? [...prev, ...fresh] : prev;
+        });
       }
     } catch (e) {
       console.error('Error loading messages:', e);
     }
   };
 
-  // Poll for new messages every 2 s while the screen is mounted (no push/realtime channel exists).
+  // Poll for new messages every 3 s while the screen is open (no push/realtime channel exists);
+  // paused while the app is in the background.
   useEffect(() => {
     if (!targetRequestId) return;
+    lastMessageIdRef.current = 0;
     setActiveChatRequestId(targetRequestId);
-    loadMessages();
-    const interval = setInterval(loadMessages, 2000);
+    const poller = startPolling(loadMessages, (appState) => (appState === 'active' ? 3000 : null));
     return () => {
-      clearInterval(interval);
+      poller.stop();
       setActiveChatRequestId(null);
     };
   }, [targetRequestId]);
 
-  // Keep the newest message in view. Because each poll sets a new array, this also fires every 2 s.
+  // Keep the newest message in view (runs only when messages were added).
   useEffect(() => {
     setTimeout(() => {
       scrollViewRef.current?.scrollToEnd({ animated: true });

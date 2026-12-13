@@ -17,16 +17,31 @@ import {
 } from '@/core/notifications';
 import * as Notifications from 'expo-notifications';
 import { parseExamDate } from '@/core/examDate';
+import { startPolling, type Poller } from '@/core/polling';
 
 let activeChatRequestId: number | null = null;
-let watcherInterval: any = null;
+let notificationsScreenOpen = false;
+let watcher: Poller | null = null;
+
+/** Check speed: 3 s while a chat or the Notifications tab is open, 10 s otherwise, 30 s in the background. */
+const FAST_MS = 3000;
+const NORMAL_MS = 10000;
+const BACKGROUND_MS = 30000;
 
 /**
  * Track which chat room the user is currently actively viewing, so we don't
  * spam system notification popups for messages they are already reading live.
+ * Opening a chat also switches the watcher to its fast speed.
  */
 export function setActiveChatRequestId(reqId: number | null) {
   activeChatRequestId = reqId;
+  if (reqId !== null) watcher?.kick();
+}
+
+/** Called by the Notifications tab while it is visible (fast checks while open). */
+export function setNotificationsScreenOpen(open: boolean) {
+  notificationsScreenOpen = open;
+  if (open) watcher?.kick();
 }
 
 /**
@@ -186,7 +201,7 @@ async function checkNewNotifications(userId: string) {
  * Start the notification watcher loop for the current session.
  */
 export function startNotificationWatcher() {
-  if (watcherInterval) return;
+  if (watcher) return;
 
   const runCheck = async () => {
     try {
@@ -201,9 +216,10 @@ export function startNotificationWatcher() {
     }
   };
 
-  // Run initial check immediately
-  runCheck();
-
-  // Poll every 3 seconds for fast real-time chat & update notifications
-  watcherInterval = setInterval(runCheck, 3000);
+  // Runs now, then at FAST_MS / NORMAL_MS / BACKGROUND_MS depending on what is open. It keeps
+  // running in the background (slower) because these checks are what raise the phone alerts.
+  watcher = startPolling(runCheck, (appState) => {
+    if (appState !== 'active') return BACKGROUND_MS;
+    return activeChatRequestId !== null || notificationsScreenOpen ? FAST_MS : NORMAL_MS;
+  });
 }

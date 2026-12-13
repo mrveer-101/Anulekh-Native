@@ -24,6 +24,7 @@ import { router } from 'expo-router';
 import { api } from '@/core/api';
 import { useLanguage } from '@/core/translation';
 import { useTabActive } from '@/components/ui/TabPane';
+import { setNotificationsScreenOpen } from '@/core/notificationWatcher';
 import { haptic } from '@/core/haptics';
 import { announceForAccessibility } from '@/core/a11y';
 
@@ -154,6 +155,12 @@ export default function SharedNotificationsView({ onOpenTab, onUnreadChange }: S
   useEffect(() => {
     if (isActive) fetchNotifications();
   }, [isActive, fetchNotifications]);
+
+  // While this tab is visible the notification watcher checks every 3 s instead of 10 s.
+  useEffect(() => {
+    setNotificationsScreenOpen(isActive);
+    return () => setNotificationsScreenOpen(false);
+  }, [isActive]);
 
   const unreadCount = useMemo(() => notifications.filter((n) => n.is_read === 0).length, [notifications]);
 
